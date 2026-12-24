@@ -41,6 +41,7 @@ bypass-selection = true
 "template/tools/course_mcp_tools.py" = "course_mcp_tools.py"
 "template/tools/course_optional.py" = "course_optional.py"
 "template/tools/course_quiz.py" = "course_quiz.py"
+"template/tools/course_rounds.py" = "course_rounds.py"
 "template/tools/course_serve.py" = "course_serve.py"
 "template/tools/course_site.py" = "course_site.py"
 "template/tools/course_sources.py" = "course_sources.py"

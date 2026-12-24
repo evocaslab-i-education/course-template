@@ -129,6 +129,13 @@ class Moment(TypedDict):
     when: dict[str, str]
 
 
+class Round(TypedDict):
+    """The earlier block of the same course that a block deepens, and what it adds, per language."""
+
+    block: str
+    adds: dict[str, str]
+
+
 class Block(TypedDict):
     """One atomic block of the catalogue."""
 
@@ -148,6 +155,8 @@ class Block(TypedDict):
     # `core` (the default) or `optional`; an optional block names what makes it useful.
     importance: NotRequired[str]
     needed_by: NotRequired[list[Moment]]
+    # A topic that comes back: the block that taught enough to use it, and what this one adds.
+    deepens: NotRequired[Round]
     # Old names of a renamed block: they still resolve, and no other block may take them.
     aliases: NotRequired[list[str]]
     # Only when they differ from the course's own.

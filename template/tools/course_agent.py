@@ -10,6 +10,7 @@ import yaml
 from course_check import catalogue_problems, check, file_problems, skill_problems
 from course_map import LOCK_NAME, load_all
 from course_optional import order_problems
+from course_rounds import gap_warnings
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -102,7 +103,11 @@ def findings(root: Path) -> list[Finding]:
         groups = {
             "course": set(catalogue_problems(courses)),
             "skill": {*skills[0], *skills[1]},
-            "order": {message for part in order_problems(courses) for message in part},
+            "order": {
+                message
+                for part in (*order_problems(courses), gap_warnings(courses))
+                for message in part
+            },
             "block": {*files[0], *files[1]},
         }
     except broken as error:

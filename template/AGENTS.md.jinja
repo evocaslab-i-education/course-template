@@ -48,6 +48,10 @@ dev-flow: notes. The steps are in [docs/dev-flow.md](docs/dev-flow.md); the Atla
 - A deep dive is a block with `importance: optional` and `needed_by`: the blocks that make it useful and one sentence
   per language that says when. The tree, the "Go deeper" list of a page and the study pack come from it; never write
   such a list by hand. A core block never requires an optional one.
+- A topic may come back: the first block teaches enough to use it, a later one has
+  `deepens: {block: <first>, adds: {<lang>: ...}}` and requires the first, directly or not. `adds` names what the first
+  left out; both pages and packs show it. The first text may leave things out, never say something the later one takes
+  back. Put another block between the two, and give the first a `quiz.yaml`.
 - `quiz.yaml` (`format: quiz/1`): `questions`, each with `id` (never renamed or reused), `prompt`, `choices` (`id`,
   `correct`, `text`, `why`, optional `pin`) and optional `rev`, `section` (the number of the `##` part of the text),
   `kind` (recall, apply, predict), `code`, `shuffle`. Texts are one per language, side by side. Raise `rev` when a

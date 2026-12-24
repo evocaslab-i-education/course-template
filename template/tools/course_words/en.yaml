@@ -23,6 +23,8 @@ pack:
   before: What the learner needs first
   nothing: Nothing.
   deeper: Go deeper (optional)
+  left_out: Left out on purpose, taught later (name it, do not teach it here)
+  again: 'Comes back to **{block}** and adds: {adds}'
   text: Course text
   examples: Examples
   exercises: Exercises
@@ -76,6 +78,9 @@ site:
   self-check: Self-check
   hints: Hints for the exercises
   deeper: Go deeper (optional)
+  enough: Enough for now
+  left_out: 'You can go on with what you have. Left out on purpose, it comes later:'
+  again: 'You used this topic in {block}. New here: {adds}'
   tree: Technology tree
   packs: Study packs for an AI tutor
   languages: Language

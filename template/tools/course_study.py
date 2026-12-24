@@ -38,6 +38,7 @@ from course_map import (
 from course_markdown import QUIZ_FILE, fenced, study_items
 from course_optional import deeper
 from course_quiz import pack_quiz
+from course_rounds import earlier, later
 from course_sources import archive_files, fetch
 
 SELF_CHECK, HINTS = "self-check", "hints"
@@ -248,12 +249,25 @@ def about_lines(root: Path, courses: Courses, node: Node, lang: str, text: str) 
     ]
     needs = needs_lines(root, courses, node, lang)
     lines += [f"- {say['before']}: {'' if needs else say['nothing']}".rstrip(), *needs]
-    more = [
-        f"  - **{one_line(cast('Block', find_block(courses, n))['title'].get(lang, n[1]))}**: "
-        + one_line(when)
-        for n, when in deeper(courses, node, lang)
-    ]
-    return [*lines, f"- {say['deeper']}:", *more] if more else lines
+    before = earlier(courses, node, lang)
+    if before is not None:
+        title = title_line(courses, before[0], lang)
+        lines.append(f"- {say['again'].format(block=title, adds=one_line(before[1]))}")
+    for key, found in (
+        ("left_out", later(courses, node, lang)),
+        ("deeper", deeper(courses, node, lang)),
+    ):
+        if found:
+            lines.append(f"- {say[key]}:")
+            lines += [
+                f"  - **{title_line(courses, n, lang)}**: {one_line(text)}" for n, text in found
+            ]
+    return lines
+
+
+def title_line(courses: Courses, node: Node, lang: str) -> str:
+    """Return the title of a block on one line."""
+    return one_line(cast("Block", find_block(courses, node))["title"].get(lang, node[1]))
 
 
 def needs_lines(root: Path, courses: Courses, node: Node, lang: str) -> list[str]:

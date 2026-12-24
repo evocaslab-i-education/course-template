@@ -30,8 +30,10 @@ from course_map import (
     resolve,
     word_problems,
 )
+from course_markdown import QUIZ_FILE
 from course_optional import mark_problems, order_problems
 from course_quiz import quiz_problems, quiz_warnings
+from course_rounds import gap_warnings, later, round_problems
 from course_study import local_files, missing_for_ready, study_problems
 
 if TYPE_CHECKING:
@@ -276,7 +278,7 @@ def catalogue_problems(courses: Courses) -> list[str]:
         problems.append(f"course.yaml: site is not https://<host>/<path>/: {course['site']!r}")
     problems += [problem for lang in course["languages"] for problem in word_problems(lang)]
     problems += block_problems(courses) + shared_problems(courses) + licence_problems(courses)
-    problems += mark_problems(courses)
+    problems += mark_problems(courses) + round_problems(courses)
     cycle = requires_cycle(courses)
     if cycle:
         problems.append(f"cyclic requires: {' -> '.join(cycle)}")
@@ -374,6 +376,12 @@ def file_problems(root: Path, courses: Courses) -> tuple[list[str], list[str]]:
         errors += study_problems(block, files, course["languages"])
         errors += quiz_problems(block["id"], files, course["languages"])
         warnings += quiz_warnings(block["id"], files, course["languages"])
+        if QUIZ_FILE not in files:
+            warnings += [
+                f"{block['id']}: {label(courses, node)} deepens it, but it has no {QUIZ_FILE}:"
+                " nothing recalls it in between"
+                for node, _ in later(courses, ("", block["id"]), "")
+            ]
         errors += [f"{block['id']}: {problem}" for problem in marking_problems(files)]
         # A learner solves the exercises in a copy of the course: no error here, but no pack either.
         warnings += [f"{block['id']}: {problem}" for problem in solution_problems(files)]
@@ -393,5 +401,5 @@ def check(root: Path) -> tuple[list[str], list[str]]:
     unnamed, nameless = skill_problems(courses[""])
     return (
         catalogue_problems(courses) + unnamed + errors,
-        order_problems(courses)[1] + nameless + warnings,
+        order_problems(courses)[1] + gap_warnings(courses) + nameless + warnings,
     )
