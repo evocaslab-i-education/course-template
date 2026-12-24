@@ -19,6 +19,9 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Added
 
+- A topic that comes back: `deepens` in a later block names the earlier one and what it `adds`. The earlier page says
+  "Enough for now" and what was left out, the later page says where the topic was used. `check` refuses a later round
+  that does not require the first, and warns when nothing stands between them or the first has no quiz.
 - A quiz per block: `blocks/<id>/quiz.yaml` (format `quiz/1`), every choice with an explanation in
   each language. The page asks one question at a time in a shuffled order and explains the chosen answer first;
   without a script it is a list with closed answers. `check` refuses a broken quiz. A new course has a sample one.

@@ -31,6 +31,7 @@ from course_map import (
 from course_markdown import QUIZ_FILE, study_items
 from course_optional import deeper
 from course_quiz import Placed, Renderers, due_section, parse_quiz, quiz_section
+from course_rounds import earlier, later
 from course_sources import archive_files, fetch, git_bytes
 from course_study import (
     STUDY_FILES,
@@ -417,6 +418,9 @@ def write_block_page(
     ]
     text = files[f"{lang}.md"].decode("utf-8")
     body = render(text, {address: up + target for address, target in site.pages.items()})
+    title, end, rest = body.partition("</h1>\n")
+    body = title + end + again_note(site, node, lang, up) + rest
+    body += enough_section(site, node, lang, up)
     body += block_quiz(site, node, lang, files, folder)
     source = site.courses[node[0]]
     site.blocks.update([progress_key(source, block), *old_keys(source, block)])
@@ -456,16 +460,46 @@ def block_url(site: SiteBuild, node: Node, lang: str) -> str:
     return site.pages.get(address, address)
 
 
+def block_link(site: SiteBuild, node: Node, lang: str, up: str) -> str:
+    """Return a link to a block with its title."""
+    title = cast("Block", find_block(site.courses, node))["title"].get(lang, node[1])
+    url = block_url(site, node, lang)
+    return anchor(url if url.startswith("https:") else up + url, title)
+
+
+def link_list(site: SiteBuild, found: list[tuple[Node, str]], lang: str, up: str) -> str:
+    """Return a list of blocks, each with a sentence."""
+    items = [
+        f"<li>{block_link(site, other, lang, up)}: {html.escape(text)}</li>"
+        for other, text in found
+    ]
+    return f"<ul>{''.join(items)}</ul>\n"
+
+
 def deeper_section(site: SiteBuild, node: Node, lang: str, up: str) -> str:
     """Return the optional blocks that a block makes useful, with reasons, or an empty string."""
-    items: list[str] = []
-    for other, when in deeper(site.courses, node, lang):
-        title = cast("Block", find_block(site.courses, other))["title"].get(lang, other[1])
-        url = block_url(site, other, lang)
-        link = anchor(url if url.startswith("https:") else up + url, title)
-        items.append(f"<li>{link}: {html.escape(when)}</li>")
+    found = deeper(site.courses, node, lang)
     heading = words("site", lang)["deeper"]
-    return f"<h2>{heading}</h2>\n<ul>{''.join(items)}</ul>\n" if items else ""
+    return f"<h2>{heading}</h2>\n{link_list(site, found, lang, up)}" if found else ""
+
+
+def enough_section(site: SiteBuild, node: Node, lang: str, up: str) -> str:
+    """Return what a block left out on purpose and where it comes, or an empty string."""
+    found = later(site.courses, node, lang)
+    say = words("site", lang)
+    if not found:
+        return ""
+    return f"<h2>{say['enough']}</h2>\n<p>{say['left_out']}</p>\n{link_list(site, found, lang, up)}"
+
+
+def again_note(site: SiteBuild, node: Node, lang: str, up: str) -> str:
+    """Return where the learner used the topic of a block before, or an empty string."""
+    found = earlier(site.courses, node, lang)
+    if found is None:
+        return ""
+    link = block_link(site, found[0], lang, up)
+    text = words("site", lang)["again"].format(block=link, adds=html.escape(found[1]))
+    return f"<p>{text}</p>\n"
 
 
 def write_tree(site: SiteBuild) -> None:
