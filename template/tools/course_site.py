@@ -489,9 +489,7 @@ def enough_section(site: SiteBuild, node: Node, lang: str, up: str) -> str:
     say = words("site", lang)
     if not found:
         return ""
-    return (
-        f"<h2>{say['enough']}</h2>\n<p>{say['left_out']}</p>\n{link_list(site, found, lang, up)}"
-    )
+    return f"<h2>{say['enough']}</h2>\n<p>{say['left_out']}</p>\n{link_list(site, found, lang, up)}"
 
 
 def again_note(site: SiteBuild, node: Node, lang: str, up: str) -> str:

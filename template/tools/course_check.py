@@ -377,9 +377,9 @@ def file_problems(root: Path, courses: Courses) -> tuple[list[str], list[str]]:
         errors += quiz_problems(block["id"], files, course["languages"])
         warnings += quiz_warnings(block["id"], files, course["languages"])
         if QUIZ_FILE not in files:
+            lack = f"it has no {QUIZ_FILE}: nothing recalls it in between"
             warnings += [
-                f"{block['id']}: {label(courses, node)} deepens it, but it has no {QUIZ_FILE}:"
-                " nothing recalls it in between"
+                f"{block['id']}: {label(courses, node)} deepens it, but {lack}"
                 for node, _ in later(courses, ("", block["id"]), "")
             ]
         errors += [f"{block['id']}: {problem}" for problem in marking_problems(files)]

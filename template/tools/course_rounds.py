@@ -1,4 +1,4 @@
-"""A topic that comes back: a later block names the earlier one that it `deepens`, and what it `adds`.
+"""A topic that comes back: a later block names the one that it `deepens`, and what it `adds`.
 
 The earlier block teaches enough to use the topic; what the later one adds is what the earlier one
 left out on purpose, so both pages say it from the same sentence.
@@ -6,6 +6,7 @@ left out on purpose, so both pages say it from the same sentence.
 
 from __future__ import annotations
 
+from itertools import pairwise
 from typing import cast
 
 from course_map import (
@@ -89,11 +90,9 @@ def gap_warnings(courses: Courses) -> list[str]:
         named = [resolve(courses, "", ref) for ref in path["blocks"]]
         listed = [node for node in named if node is not None]
         names = identities(courses, closure(courses, path["blocks"]))
-        for before, node in zip(listed, listed[1:], strict=False):
+        for before, node in pairwise(listed):
             found = earlier(courses, node, "")
             if found and found[0] == before:
-                warnings.append(
-                    f"path {path['id']}: {names[node]} deepens {names[before]} right after it;"
-                    " put another block between them"
-                )
+                where = f"path {path['id']}: {names[node]} deepens {names[before]} right after it"
+                warnings.append(f"{where}; put another block between them")
     return warnings
