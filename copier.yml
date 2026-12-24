@@ -11,8 +11,8 @@ _exclude:
   - __pycache__
   - .git
   - .DS_Store
-  # The sample quiz belongs to the sample text of a new course: an update never adds it to a course's own intro.
-  - "{% if _copier_operation == 'update' %}blocks/intro/quiz.yaml{% endif %}"
+  # The sample block belongs to a new course: an update never adds it back, nor a sample file to a course's own intro.
+  - "{% if _copier_operation == 'update' %}blocks/intro{% endif %}"
 # Course-owned files: written once, never touched by `copier update`.
 _skip_if_exists:
   - README.md
