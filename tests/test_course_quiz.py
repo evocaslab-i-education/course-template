@@ -87,6 +87,19 @@ def test_check_refuses_a_broken_quiz(tmp_path: Path, old: str, new: str, expecte
     assert any(expected in error for error in errors), errors
 
 
+def test_a_clearly_longest_right_choice_is_a_warning(tmp_path: Path) -> None:
+    errors, warnings = course_check.check(make(tmp_path))
+    assert not [error for error in errors if "quiz" in error]
+    hint = "one/quiz.yaml: en: the right choice is clearly the longest in 1 of 1 choice questions"
+    assert hint in warnings
+
+
+def test_a_long_wrong_choice_takes_the_warning_away(tmp_path: Path) -> None:
+    quiz = QUIZ.replace('"It prints it"', '"It prints the text"').replace('"Надрукує"', '"Надрукує текст"')
+    warnings = course_check.check(make(tmp_path, quiz))[1]
+    assert not [warning for warning in warnings if "longest" in warning]
+
+
 def test_two_questions_cannot_share_an_id(tmp_path: Path) -> None:
     second = QUIZ.partition("questions:\n")[2]
     errors = quiz_errors(make(tmp_path, QUIZ + second))
