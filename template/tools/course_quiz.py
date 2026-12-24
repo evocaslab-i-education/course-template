@@ -43,6 +43,8 @@ FEWEST_LINES_TO_ORDER = 2
 POINTS = range(2, 6)
 # A draft leaves this where a person has to write.
 GAP = "TODO"
+# A right choice this much longer than every wrong one gives itself away.
+CLEARLY_LONGER = 1.3
 LANGUAGE = re.compile(r"[a-z]{2}")
 
 
@@ -471,6 +473,29 @@ def parse_quiz(content: bytes, languages: list[str]) -> tuple[Quiz | None, list[
 def part_count(text: bytes) -> int:
     """Return the number of `##` parts of a block text."""
     return sum(level == len("##") for level, _, _ in headings(text.decode("utf-8")))
+
+
+def longest_is_right(question: Question, lang: str) -> bool:
+    """Say whether the length of a choice alone shows the right one."""
+    right = [len(one.text[lang]) for one in question.choices if one.correct]
+    wrong = [len(one.text[lang]) for one in question.choices if not one.correct]
+    return bool(right and wrong) and max(right) > CLEARLY_LONGER * max(wrong)
+
+
+def quiz_warnings(name: str, files: dict[str, bytes], languages: list[str]) -> list[str]:
+    """Return the hints that the quiz of a block gives away; a broken file has only its problems."""
+    if QUIZ_FILE not in files:
+        return []
+    quiz, _ = parse_quiz(files[QUIZ_FILE], languages)
+    asked = [] if quiz is None else [one for one in quiz.questions if one.type == "choice"]
+    warnings: list[str] = []
+    for lang in languages:
+        count = sum(longest_is_right(question, lang) for question in asked)
+        if count * 2 > len(asked):
+            where = f"{name}/{QUIZ_FILE}: {lang}"
+            hint = "the right choice is clearly the longest"
+            warnings.append(f"{where}: {hint} in {count} of {len(asked)} choice questions")
+    return warnings
 
 
 def quiz_problems(name: str, files: dict[str, bytes], languages: list[str]) -> list[str]:

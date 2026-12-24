@@ -31,7 +31,7 @@ from course_map import (
     word_problems,
 )
 from course_optional import mark_problems, order_problems
-from course_quiz import quiz_problems
+from course_quiz import quiz_problems, quiz_warnings
 from course_study import local_files, missing_for_ready, study_problems
 
 if TYPE_CHECKING:
@@ -373,6 +373,7 @@ def file_problems(root: Path, courses: Courses) -> tuple[list[str], list[str]]:
         files = local_files(root, block["id"])
         errors += study_problems(block, files, course["languages"])
         errors += quiz_problems(block["id"], files, course["languages"])
+        warnings += quiz_warnings(block["id"], files, course["languages"])
         errors += [f"{block['id']}: {problem}" for problem in marking_problems(files)]
         # A learner solves the exercises in a copy of the course: no error here, but no pack either.
         warnings += [f"{block['id']}: {problem}" for problem in solution_problems(files)]
