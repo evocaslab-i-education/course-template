@@ -1,5 +1,6 @@
 # Brand source of truth for the template. Text only: no logo is designed.
 schema: 1
+profile: docs
 
 languages:
   - {code: en, label: Eng, name: English}
