@@ -1,0 +1,23 @@
+name: Feature request
+description: A change or a new feature.
+labels: [needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Thank you for the idea. Say what you want to reach, not only the change: a request out of the project's scope
+        is closed with a link to the rule, which is not a verdict on you.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What you want to reach
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you propose
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you tried instead

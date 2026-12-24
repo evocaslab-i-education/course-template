@@ -1,0 +1,647 @@
+"""The static site: one page per block and language, and an index of the paths."""
+
+import hashlib
+import hmac
+import html
+import json
+import re
+import shutil
+import sys
+from pathlib import Path, PurePosixPath
+from typing import NamedTuple, cast
+
+from course_atlas import atlas, atlas_drawing
+from course_check import catalogue_problems
+from course_map import (
+    Block,
+    Course,
+    CoursePath,
+    Courses,
+    Node,
+    all_refs,
+    closure,
+    find_block,
+    label,
+    load_all,
+    parse_ref,
+    resolve,
+    text_url,
+    words,
+)
+from course_markdown import QUIZ_FILE, study_items
+from course_optional import deeper
+from course_quiz import Placed, Renderers, due_section, parse_quiz, quiz_section
+from course_sources import archive_files, fetch, git_bytes
+from course_study import (
+    STUDY_FILES,
+    block_files,
+    estimated_tokens,
+    local_files,
+    pack_text,
+)
+from course_tree import drawing, old_keys, progress_key, tree_body, tree_data, was_data
+from markdown_it import MarkdownIt
+
+# The schemes a text may link to; anything else stays plain text.
+LINK_SCHEMES = {"http", "https", "mailto"}
+SCHEME = re.compile(r"([^/?#]*?):")
+# The files of a shared block that the site copies. A page or an image with a script (HTML, SVG)
+# would run on our host, so only these types pass.
+SHARED_SUFFIXES = {
+    *{".py", ".rs", ".toml", ".txt", ".sh", ".ps1", ".json", ".csv", ".yaml", ".yml", ".lock"},
+    *{".png", ".jpg", ".jpeg", ".gif", ".webp"},
+}
+LICENCE_URLS = {
+    "CC-BY-SA-4.0": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "CC-BY-4.0": "https://creativecommons.org/licenses/by/4.0/",
+    "CC0-1.0": "https://creativecommons.org/publicdomain/zero/1.0/",
+}
+PAGE = """<!doctype html>
+<html lang="{lang}"{start}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+{alternates}<script src="{up}ui/theme-init.js"></script>
+<link rel="stylesheet" href="{up}ui/tokens.css">
+<link rel="stylesheet" href="{up}ui/ui.css">
+<link rel="stylesheet" href="{up}ui/parts.css">
+<link rel="stylesheet" href="{up}course.css">
+<script src="{up}ui/ui.js" defer></script>
+<script src="{up}course_progress.js" defer></script>
+<script src="{up}course.js" defer></script>
+</head>
+<body>
+<header>
+<nav>{nav}</nav>
+{picker}{themes}</header>
+<main>
+{body}
+{progress}</main>
+</body>
+</html>
+"""
+ASSETS = (
+    "course.css",
+    "course.js",
+    "course_progress.js",
+    "course_schedule.js",
+    "course_kinds.css",
+    "course_kinds.js",
+    "course_quiz.js",
+)
+# The static files of evocaslab/ui at the tag that kit.json names; `just ui-update` replaces them.
+KIT = Path(__file__).with_name("course_ui")
+
+
+def is_safe_link(url: str) -> bool:
+    """Say whether a text may link to an address: a relative one or a known scheme."""
+    scheme = SCHEME.match(url)
+    return scheme is None or scheme.group(1).lower() in LINK_SCHEMES
+
+
+def inside(out: Path, path: Path) -> Path:
+    """Return a path of the site; one outside its folder stops the build."""
+    if not path.resolve().is_relative_to(out.resolve()):
+        message = f"site: {path} is outside {out}"
+        raise SystemExit(message)
+    return path
+
+
+def render(markdown: str, pages: dict[str, str] | None = None) -> str:
+    """Render a block text; links to block texts point to their pages (`pages`: address -> page)."""
+    parser = MarkdownIt("commonmark", {"html": False}).enable("table")
+    parser.validateLink = is_safe_link
+    body = cast("str", parser.render(markdown))
+    # Wide code and tables scroll in their own box: the keyboard must reach it (WCAG 2.1.1).
+    body = re.sub(r"<(pre|table)>", r'<\1 tabindex="0">', body)
+    body = re.sub(r'href="(?![a-z]+:)([^"#]*)\.md(#[^"]*)?"', r'href="\1.html\2"', body)
+    for address, target in (pages or {}).items():
+        body = body.replace(f'href="{address}"', f'href="{target}"')
+    return body
+
+
+def render_line(markdown: str) -> str:
+    """Render a heading or another single line."""
+    parser = MarkdownIt("commonmark", {"html": False})
+    parser.validateLink = is_safe_link
+    return cast("str", parser.renderInline(markdown))
+
+
+RENDER = Renderers(render_line, render)
+
+
+def anchor(url: str, text: str) -> str:
+    """Return a link with both parts escaped."""
+    return f'<a href="{html.escape(url)}">{html.escape(text)}</a>'
+
+
+def source_note(source: Course, block: Block, node: Node, lang: str) -> str:
+    """Return the attribution under a shared text: source, authors, licence, no changes."""
+    licence = block.get("licence") or source.get("licence", "")
+    url = LICENCE_URLS.get(licence)
+    text = words("site", lang)["source"].format(
+        source=anchor(text_url(*node, lang), source["course"]),
+        commit=node[0].partition("@")[2][:12],
+        authors=html.escape(block.get("authors") or source.get("authors", "")),
+        licence=anchor(url, licence) if url else html.escape(licence),
+    )
+    return f"<hr>\n<p><small>{text}</small></p>\n"
+
+
+def see_section(block: Block, lang: str) -> str:
+    """Return the "see also" list of a block page, or an empty string."""
+    say = words("site", lang)
+    items: list[str] = []
+    for link in block.get("see", []):
+        title, url = link["title"].get(lang, link["ref"]), link.get("url")
+        safe = url is not None and url.startswith("https://")
+        shown = anchor(url, title) if url and safe else html.escape(title)
+        items.append(f"<li>{shown} ({say.get(parse_ref(link['ref']).kind, '')})</li>")
+    if not items:
+        return ""
+    return f"<h2>{say['see']}</h2>\n<ul>{''.join(items)}</ul>\n"
+
+
+def shared_folder(courses: Courses, node: Node) -> str:
+    """Return the site folder of a shared block."""
+    commit = node[0].partition("@")[2]
+    return f"shared/{courses[node[0]]['course']}-{commit[:12]}/{node[1]}"
+
+
+def copy_shared_files(files: dict[str, bytes], target: Path) -> list[str]:
+    """Copy the example files of a shared block; no texts.
+
+    Return the files that were left out because of their type.
+    """
+    refused: list[str] = []
+    target.mkdir(parents=True, exist_ok=True)
+    for name, content in files.items():
+        path = PurePosixPath(name)
+        if path.suffix == ".md":
+            continue
+        if path.suffix.lower() not in SHARED_SUFFIXES:
+            refused.append(name)
+            continue
+        file = inside(target, target / path)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        _ = file.write_bytes(content)
+    return refused
+
+
+def shared_texts(
+    courses: Courses, out: Path, *, strict: bool = False
+) -> dict[tuple[Node, str], str]:
+    """Copy the reachable shared blocks into the site; return their texts by block and language."""
+    texts: dict[tuple[Node, str], str] = {}
+    unreachable: set[str] = set()
+    for node in closure(courses, all_refs(courses[""])):
+        key = node[0]
+        if not key or key in unreachable:
+            continue
+        repository = fetch(key)
+        if repository is None:
+            unreachable.add(key)
+            repo, _, commit = key.partition("@")
+            print(
+                f"warning: no access to {repo} at {commit[:12]}: the site links to it",
+                file=sys.stderr,
+            )
+            continue
+        target = inside(out, out / shared_folder(courses, node))
+        refused = copy_shared_files(archive_files(repository, node), target)
+        if refused:
+            message = f"{label(courses, node)}: file type not copied: {', '.join(refused)}"
+            if strict:
+                raise SystemExit(message)
+            print(f"warning: {message}", file=sys.stderr)
+        for lang in courses[""]["languages"]:
+            place = f"{key.partition('@')[2]}:blocks/{node[1]}/{lang}.md"
+            text = git_bytes(repository, "show", place)
+            if text is not None:
+                texts[node, lang] = text.decode("utf-8")
+    return texts
+
+
+class Sheet(NamedTuple):
+    """A page that exists once per language, such as `blocks/intro/{lang}.html`."""
+
+    lang: str
+    title: str
+    # The address from the root of the site, with `{lang}` in it.
+    address: str
+    # The languages it has.
+    languages: list[str]
+    nav: list[str]
+
+    @property
+    def up(self) -> str:
+        """Return the way from this page to the root of the site."""
+        return "../" * self.address.count("/")
+
+
+def alternates(course: Course, sheet: Sheet) -> str:
+    """Return the `hreflang` links of a page: itself, its other languages and the default one."""
+    if len(sheet.languages) == 1:
+        return ""
+    site = course.get("site", "")
+    links = [(lang, sheet.address.format(lang=lang)) for lang in sheet.languages]
+    first = course["language"] if course["language"] in sheet.languages else sheet.languages[0]
+    links.append(("x-default", sheet.address.format(lang=first)))
+    return "".join(
+        f'<link rel="alternate" hreflang="{lang}" href="{site or sheet.up}{address}">\n'
+        for lang, address in links
+    )
+
+
+def picker(sheet: Sheet) -> str:
+    """Return the language switch: every language leads to the same page in it."""
+    if len(sheet.languages) == 1:
+        return ""
+    links: list[str] = []
+    for lang in sheet.languages:
+        name = words("language", lang)
+        # The name of a link holds its visible text (WCAG 2.5.3): "UA, Українська".
+        label = html.escape(f"{name['label']}, {name['name']}")
+        now = ' aria-current="true"' if lang == sheet.lang else ""
+        link = (
+            f'<a href="{sheet.up}{sheet.address.format(lang=lang)}" lang="{lang}"'
+            f' data-lang="{lang}" aria-label="{label}"{now}>{html.escape(name["label"])}</a>'
+        )
+        links.append(link)
+    group = html.escape(words("site", sheet.lang)["languages"])
+    return (
+        f'<div class="ui-lang" data-ui-lang role="group" aria-label="{group}">'
+        f"{''.join(links)}</div>\n"
+    )
+
+
+def theme_switch(lang: str) -> str:
+    """Return the theme switch of the kit; the style hides it until its script runs."""
+    say = words("site", lang)
+    choices = "".join(
+        f'<label><input type="radio" name="ui-theme" value="{theme}"> {say[theme]}</label>'
+        for theme in ("light", "dark", "system")
+    )
+    return (
+        f"<ui-theme-switch><fieldset><legend>{say['theme']}</legend>{choices}</fieldset>"
+        "</ui-theme-switch>\n"
+    )
+
+
+def progress_box(lang: str) -> str:
+    """Return the export, import and warnings of the answer log; hidden without the script."""
+    say = words("progress", lang)
+    shown = {"progress", "about", "safari", "import"}
+    data = " ".join(
+        f'data-{key}="{html.escape(text)}"' for key, text in say.items() if key not in shown
+    )
+    return (
+        f'<section id="progress" {data} hidden>\n'
+        f'<p role="alert"></p>\n<p class="safari" hidden>{say["safari"]}</p>\n'
+        f"<details><summary>{say['progress']}</summary>\n<p>{say['about']}</p>\n"
+        f'<p><button type="button" class="ui-chip export">{say["export"]}</button></p>\n'
+        f'<p><label>{say["import"]} <input type="file" accept=".json,application/json">'
+        "</label></p>\n</details>\n"
+        '<p role="status"></p>\n<div class="offer"></div>\n</section>\n'
+    )
+
+
+def page(course: Course, sheet: Sheet, body: str, *, start: bool = False) -> str:
+    """Wrap a body in the page layout; the `start` page opens in the language of the reader."""
+    return PAGE.format(
+        lang=sheet.lang,
+        start=" data-start" if start else "",
+        title=html.escape(sheet.title),
+        alternates=alternates(course, sheet),
+        nav=" · ".join(sheet.nav),
+        picker=picker(sheet),
+        themes=theme_switch(sheet.lang),
+        body=body,
+        progress=progress_box(sheet.lang),
+        up=sheet.up,
+    )
+
+
+def study_section(files: dict[str, bytes], lang: str) -> str:
+    """Return the self-check and the hints of a block; every answer and hint opens by itself."""
+    say = words("site", lang)
+    sections: list[str] = []
+    for name in STUDY_FILES:
+        text = files.get(f"{name}.{lang}.md")
+        if text is None:
+            continue
+        sections.append(f"<h2>{say[name]}</h2>")
+        for item in study_items(text.decode("utf-8")):
+            sections.append(f"<h3>{render_line(item.title)}</h3>\n{render(item.body)}")
+            sections += [
+                f"<details><summary>{render_line(title)}</summary>\n{render(body)}</details>"
+                for title, body in item.parts
+            ]
+    return "\n".join(sections)
+
+
+def pack_box(pack: str, name: str, lang: str) -> str:
+    """Return the download link and the copy button of a pack; the button needs the script."""
+    say = words("site", lang)
+    size = say["size"].format(characters=len(pack), tokens=estimated_tokens(pack))
+    file = f"pack.{lang}.md"
+    return (
+        f'<section class="ui-card"><h2>{say["ai"]}</h2>\n<p>{say["pack"]} {size}</p>\n'
+        f'<p><a href="{file}" download="{name}.{lang}.md">{say["download"]}</a>\n'
+        f'<button type="button" id="copy-pack" class="ui-chip" hidden data-pack="{file}"'
+        f' data-copied="{say["copied"]}" data-failed="{say["failed"]}">{say["copy"]}</button>'
+        f'\n<span id="copy-status" role="status"></span></p></section>\n'
+    )
+
+
+class SiteBuild(NamedTuple):
+    """What the pages of one build share."""
+
+    root: Path
+    out: Path
+    courses: Courses
+    # The address of a shared text -> its page in the site.
+    pages: dict[str, str]
+    strict: bool
+    # The quizzes by language, filled while the block pages are written.
+    quizzes: dict[str, list[Placed]]
+    # The names in the learner's log of every block that has a page, also their old ones.
+    blocks: set[str]
+
+
+def site_pack(site: SiteBuild, node: Node, lang: str) -> str | None:
+    """Return the pack of a block; without `strict` a solved exercise only costs the pack."""
+    try:
+        return pack_text(site.root, site.courses, node, lang)
+    except SystemExit as error:
+        if site.strict:
+            raise
+        print(f"warning: {error}", file=sys.stderr)
+        return None
+
+
+def block_quiz(site: SiteBuild, node: Node, lang: str, files: dict[str, bytes], folder: str) -> str:
+    """Return the quiz of a block; without `strict` a broken one only costs the quiz."""
+    if QUIZ_FILE not in files:
+        return ""
+    quiz, problems = parse_quiz(files[QUIZ_FILE], site.courses[""]["languages"])
+    if quiz is None:
+        message = f"{label(site.courses, node)}/{QUIZ_FILE}: {'; '.join(problems)}"
+        if site.strict:
+            raise SystemExit(message)
+        print(f"warning: {message}", file=sys.stderr)
+        return ""
+    course, block = site.courses[node[0]], cast("Block", find_block(site.courses, node))
+    placed = Placed(
+        quiz,
+        progress_key(course, block),
+        old_keys(course, block),
+        block["title"].get(lang, block["id"]),
+        f"{folder}/{lang}.html",
+    )
+    site.quizzes.setdefault(lang, []).append(placed)
+    return quiz_section(placed, lang, "../" * (folder.count("/") + 1), RENDER)
+
+
+def write_block_page(
+    site: SiteBuild, node: Node, lang: str, files: dict[str, bytes], folder: str
+) -> None:
+    """Write the page of a block and, beside it, its study pack."""
+    course, block = site.courses[""], cast("Block", find_block(site.courses, node))
+    say = words("site", lang)
+    up = "../" * (folder.count("/") + 1)
+    links = [
+        f'<a href="{up}index.{lang}.html">{html.escape(course["course"])}</a>',
+        f'<a href="{up}tree.{lang}.html">{say["tree"]}</a>',
+    ]
+    text = files[f"{lang}.md"].decode("utf-8")
+    body = render(text, {address: up + target for address, target in site.pages.items()})
+    body += block_quiz(site, node, lang, files, folder)
+    source = site.courses[node[0]]
+    site.blocks.update([progress_key(source, block), *old_keys(source, block)])
+    body += study_section(files, lang)
+    pack = site_pack(site, node, lang)
+    target = inside(site.out, site.out / folder)
+    target.mkdir(parents=True, exist_ok=True)
+    if pack is not None:
+        body += pack_box(pack, node[1], lang)
+        _ = inside(target, target / f"pack.{lang}.md").write_text(pack, encoding="utf-8")
+    key = html.escape(progress_key(site.courses[node[0]], block))
+    was = was_data(old_keys(site.courses[node[0]], block))
+    body += (
+        f'<p id="mark-done" data-block="{key}"{was} hidden><label><input type="checkbox">'
+        f" {say['done']}</label></p>\n"
+    )
+    body += deeper_section(site, node, lang, up) + see_section(block, lang)
+    if node[0]:
+        body += source_note(site.courses[node[0]], block, node, lang)
+    sheet = Sheet(
+        lang,
+        block["title"].get(lang, block["id"]),
+        folder + "/{lang}.html",
+        [other for other in course["languages"] if f"{other}.md" in files],
+        links,
+    )
+    _ = inside(target, target / f"{lang}.html").write_text(
+        page(course, sheet, body), encoding="utf-8"
+    )
+
+
+def block_url(site: SiteBuild, node: Node, lang: str) -> str:
+    """Return the page of a block from the root of the site, or its source when it has none."""
+    if not node[0]:
+        return f"blocks/{node[1]}/{lang}.html"
+    address = text_url(*node, lang)
+    return site.pages.get(address, address)
+
+
+def deeper_section(site: SiteBuild, node: Node, lang: str, up: str) -> str:
+    """Return the optional blocks that a block makes useful, with reasons, or an empty string."""
+    items: list[str] = []
+    for other, when in deeper(site.courses, node, lang):
+        title = cast("Block", find_block(site.courses, other))["title"].get(lang, other[1])
+        url = block_url(site, other, lang)
+        link = anchor(url if url.startswith("https:") else up + url, title)
+        items.append(f"<li>{link}: {html.escape(when)}</li>")
+    heading = words("site", lang)["deeper"]
+    return f"<h2>{heading}</h2>\n<ul>{''.join(items)}</ul>\n" if items else ""
+
+
+def write_tree(site: SiteBuild) -> None:
+    """Write the technology tree: tree.json and a page per language."""
+    course = site.courses[""]
+    tree = tree_data(site.courses, lambda node, lang: block_url(site, node, lang))
+    text = json.dumps(tree, ensure_ascii=False, indent=2) + "\n"
+    _ = (site.out / "tree.json").write_text(text, encoding="utf-8")
+    program = atlas(strict=site.strict)
+    for lang in course["languages"]:
+        links = [f'<a href="index.{lang}.html">{html.escape(course["course"])}</a>']
+        title = words("site", lang)["tree"]
+        sheet = Sheet(lang, title, "tree.{lang}.html", course["languages"], links)
+        picture = atlas_drawing(program, tree, lang) if program else drawing(tree, lang)
+        text = page(course, sheet, tree_body(tree, lang, picture))
+        _ = inside(site.out, site.out / f"tree.{lang}.html").write_text(text, encoding="utf-8")
+
+
+def write_due(site: SiteBuild) -> int:
+    """Write the page of what is due today, in each language that has a quiz; return the count."""
+    course = site.courses[""]
+    names = [course["course"], *course.get("aliases", [])]
+    languages = [lang for lang in course["languages"] if lang in site.quizzes]
+    for lang in languages:
+        links = [f'<a href="index.{lang}.html">{html.escape(course["course"])}</a>']
+        title = words("due", lang)["due"]
+        sheet = Sheet(lang, title, "due.{lang}.html", languages, links)
+        body = due_section(site.quizzes[lang], names, sorted(site.blocks), lang, RENDER)
+        _ = inside(site.out, site.out / f"due.{lang}.html").write_text(
+            page(course, sheet, body), encoding="utf-8"
+        )
+    return len(languages)
+
+
+def pack_list(site: SiteBuild, lang: str) -> str:
+    """Return the packs of the site as a list, in the order of the course."""
+    items: list[str] = []
+    for node in closure(site.courses, all_refs(site.courses[""])):
+        folder = block_url(site, node, lang).rpartition("/")[0]
+        file = site.out / folder / f"pack.{lang}.md"
+        if node[0] and text_url(*node, lang) not in site.pages:
+            continue
+        if file.is_file():
+            title = cast("Block", find_block(site.courses, node))["title"].get(lang, node[1])
+            link = anchor(f"{folder}/pack.{lang}.md", title)
+            size = words("site", lang)["size"]
+            text = file.read_text(encoding="utf-8")
+            shown = size.format(characters=len(text), tokens=estimated_tokens(text))
+            items.append(f"<li>{link}: {shown}</li>")
+    say = words("site", lang)
+    return f"<details><summary>{say['packs']}</summary><ul>{''.join(items)}</ul></details>"
+
+
+def path_items(courses: Courses, path: CoursePath, lang: str, pages: dict[str, str]) -> str:
+    """Return the list items of a path: local pages, shared pages or links to the source."""
+    items: list[str] = []
+    for ref in path["blocks"]:
+        node = resolve(courses, "", ref)
+        block = find_block(courses, node) if node else None
+        if node is None or block is None:
+            message = f"path {path['id']}: unknown block {ref}"
+            raise SystemExit(message)
+        address = text_url(*node, lang)
+        url = pages.get(address, address) if node[0] else f"blocks/{node[1]}/{lang}.html"
+        items.append(f"<li>{anchor(url, block['title'].get(lang, ref))}</li>")
+    return "".join(items)
+
+
+def index_page(site: SiteBuild, lang: str, *, start: bool = False) -> str:
+    """Return the first page: the paths, the tree and the packs."""
+    course = site.courses[""]
+    name, say = course["course"], words("site", lang)
+    sections = [f'<p><a href="tree.{lang}.html">{say["tree"]}</a></p>']
+    if lang in site.quizzes:
+        sections.append(f'<p><a href="due.{lang}.html">{words("due", lang)["due"]}</a></p>')
+    for path in course["paths"]:
+        items = path_items(site.courses, path, lang, site.pages)
+        heading = html.escape(path["title"].get(lang, path["id"]))
+        sections.append(f"<h2>{heading}</h2>\n<ol>{items}</ol>")
+    sections.append(pack_list(site, lang))
+    body = f"<h1>{html.escape(name)}</h1>\n" + "\n".join(sections)
+    sheet = Sheet(lang, name, "index.{lang}.html", course["languages"], [html.escape(name)])
+    return page(course, sheet, body, start=start)
+
+
+def write_blocks(site: SiteBuild, texts: dict[tuple[Node, str], str]) -> int:
+    """Write the pages of the shared and the own blocks; return the count of the own ones."""
+    languages = site.courses[""]["languages"]
+    for node in dict.fromkeys(node for node, _ in texts):
+        files = block_files(site.root, node) or {}
+        for lang in languages:
+            if (node, lang) in texts:
+                write_block_page(site, node, lang, files, shared_folder(site.courses, node))
+    count = 0
+    for block in site.courses[""]["blocks"]:
+        files = local_files(site.root, block["id"])
+        for lang in languages:
+            if f"{lang}.md" in files:
+                write_block_page(site, ("", block["id"]), lang, files, f"blocks/{block['id']}")
+                count += 1
+    return count
+
+
+def copy_kit(out: Path) -> None:
+    """Copy the files of the UI kit; one that is not the released file stops the build."""
+    kit = cast("dict[str, dict[str, str]]", json.loads((KIT / "kit.json").read_text("utf-8")))
+    out.mkdir()
+    for name, digest in kit["files"].items():
+        content = (KIT / name).read_bytes()
+        if not hmac.compare_digest(hashlib.sha256(content).hexdigest(), digest):
+            message = f"{KIT.name}/{name}: not the file of {kit['source']} {kit['tag']}"
+            raise SystemExit(message)
+        _ = (out / name).write_bytes(content)
+    _ = shutil.copyfile(KIT / "LICENSE", out / "LICENSE")
+
+
+def prepare(root: Path, out: Path) -> None:
+    """Clear the folder of the site and copy the example files, the style and the script."""
+    marker = out / ".course-site"
+    if out.exists():
+        # The folder is cleared, so it must be an empty one or an earlier build.
+        if any(out.iterdir()) and not marker.is_file():
+            message = f"{out} is not empty and not an earlier site build"
+            raise SystemExit(message)
+        shutil.rmtree(out)
+    _ = shutil.copytree(
+        root / "blocks",
+        out / "blocks",
+        ignore=shutil.ignore_patterns("*.md", "__pycache__", "target", ".*"),
+    )
+    _ = marker.write_text("built by tools/course.py site\n", encoding="utf-8")
+    for asset in ASSETS:
+        _ = (out / asset).write_bytes(served(Path(__file__).with_name(asset).read_bytes()))
+    copy_kit(out / "ui")
+
+
+def served(content: bytes) -> bytes:
+    """Return a script without its comment lines: a learner does not download them."""
+    lines = content.splitlines(keepends=True)
+    return b"".join(line for line in lines if not line.lstrip().startswith(b"//"))
+
+
+def build_site(root: Path, out: Path, *, strict: bool = False) -> int:
+    """Write the site and return the page count."""
+    return build(root, out, strict=strict)[1]
+
+
+def build(root: Path, out: Path, *, strict: bool = False) -> tuple[SiteBuild, int]:
+    """Write the site: index.html per language and one page per block; return it and the page count.
+
+    A shared block whose source cannot be read becomes a link to it; with `strict` that is an error,
+    and so is anything that `check` finds in course.yaml and the lock.
+    """
+    courses = load_all(root)
+    course = courses[""]
+    problems = catalogue_problems(courses) if strict else []
+    if problems:
+        raise SystemExit("\n".join(problems))
+    prepare(root, out)
+    texts = shared_texts(courses, out, strict=strict)
+    wanted = [node for node in closure(courses, all_refs(course)) if node[0]]
+    if strict and any((node, lang) not in texts for node in wanted for lang in course["languages"]):
+        message = "site: a shared block has no text (see the warnings)"
+        raise SystemExit(message)
+    shared = {
+        text_url(*node, lang): f"{shared_folder(courses, node)}/{lang}.html" for node, lang in texts
+    }
+    site = SiteBuild(root, out, courses, shared, strict, {}, set())
+    pages = len(texts) + write_blocks(site, texts)
+    pages += write_due(site)
+    write_tree(site)
+    for lang in course["languages"]:
+        _ = inside(out, out / f"index.{lang}.html").write_text(
+            index_page(site, lang), encoding="utf-8"
+        )
+    first = index_page(site, course["language"], start=True)
+    _ = (out / "index.html").write_text(first, encoding="utf-8")
+    # The index and the tree, per language.
+    return site, pages + 2 * len(course["languages"])

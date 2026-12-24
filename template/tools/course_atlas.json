@@ -1,0 +1,10 @@
+{
+  "source": "evocaslab/atlas",
+  "version": "0.2.0",
+  "archives": {
+    "x86_64-unknown-linux-musl": "dd243daa09c8e7b5b9e321179c519b43009102d81c58b125795a4802cba29869",
+    "aarch64-unknown-linux-musl": "75efdcde5b06c54b9bae6f2a8148a90f3686422d5ca15180a1db8e73801ae52d",
+    "x86_64-apple-darwin": "266aca671ef297446d3ee17edff3c61167f5f738aaf07c87089874cb58a59052",
+    "aarch64-apple-darwin": "76fd225b94e6622936856625799a93cd6f1254f45e136687b277e7cd2356b3a4"
+  }
+}

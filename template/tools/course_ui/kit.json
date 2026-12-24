@@ -1,0 +1,12 @@
+{
+  "source": "evocaslab/ui",
+  "tag": "v0.77.0",
+  "commit": "1871b54254986edf58b2de1c674908a61f236a80",
+  "files": {
+    "tokens.css": "fec8d0af4aa9b0e1c79cc3d11f46a7770eb692199b8d544c125dac12f5ae5b4f",
+    "ui.css": "e64132243a6d9046b9aff8e5cfcd8b134f0aa7e5ad4b8eace5997cf3f595cb53",
+    "parts.css": "6b17977586adff71b222be397e556abaf2d5df0367d05e79fecc37194e12919c",
+    "ui.js": "4763e6f3bc65078a698e8b684b1a664ba4afdec7ff4adda4a0ca312771e9bc26",
+    "theme-init.js": "c1b1bf64232e3921b15e1e8790714a66df20adb879c4a6a7665986f91edad50d"
+  }
+}

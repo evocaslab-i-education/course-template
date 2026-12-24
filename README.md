@@ -1,0 +1,124 @@
+# course-template
+
+Status: beta
+
+Template for course repos that hold content only: atomic blocks in Ukrainian and English, paths, examples with tests,
+one gate, hosted CI, a static site and a changelog. Content format `course/1`: `course.yaml` lists the blocks
+(`id`, `requires`, `provides`, `status`, and the optional `slot`, `variant`, `version`) and the paths through them.
+
+## Install
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), `just`, git and Node.js; Rust courses also need
+cargo ([needs](needs.yaml)). Nothing else is installed: `uvx` fetches copier when you run it.
+
+```bash
+uv tool install rust-just
+```
+
+## Quick start
+
+Replace `<owner>` with the GitHub account that holds this repository.
+
+```bash
+uvx copier copy gh:<owner>/course-template my-course
+cd my-course
+git init
+uv lock        # Python courses; for Rust: cargo generate-lockfile
+git add -A
+just check
+```
+
+Copy from the `gh:` address, not a local folder: copier writes the source into `.copier-answers.yml`, and a local path
+there breaks `copier update` for everyone else. Later, `uvx copier update` brings template changes as a diff. `README.md`, `AGENTS.md`, `course.yaml`,
+`CHANGELOG.md` and `blocks/` belong to the course and are never overwritten.
+
+## What is in it
+
+| Part | Where (in a course) |
+| --- | --- |
+| structure check, site, changelog | `tools/course.py` (`just course`, `just site`, `just changelog <tag>`) |
+| per-unit versions, slots and variants | `version`, `slot`, `variant` of a block in `course.yaml` |
+| blocks of another course at a pinned commit | `uses` in `course.yaml`, `<alias>:<block>`, `course.lock.json` (`just lock`, `just pin`) |
+| links to practices, explainers and AI skills | `see` of a block; a public course may hold only public links |
+| more languages | an entry in `languages`, the texts, `tools/course_words/<code>.yaml`, names of skills in `skills` |
+| gate and CI | `just check`, `.github/workflows/check.yml` |
+| Pages deploy | `.github/workflow-drafts/pages.yml`, enabled once the repo is public |
+| Python or Rust examples | the `toolchain` question |
+
+Not included: Q&A sheet tooling (it handles student data and stays in the private teacher repo).
+
+## References
+
+One written form for everything a course names. It says what a thing is, never where it is:
+
+`<kind>:[[<publisher>/]<course>/]<id>[@<version>][?lang=..&variant=..][#<anchor>]`
+
+| Part | Values | Without it |
+| --- | --- | --- |
+| kind | `block`, `practice`, `explainer`, `skill` | only in the short forms below |
+| publisher | a short name we own, `publisher:` in `course.yaml` | the publisher of this course |
+| course | the `course:` key, not the repo name | this course |
+| id | a block id, or an ID such as `P-k7m3q` | required |
+| version | a block's `version` (`2`) or a course's (`1.4.0`) | what `uses` pins |
+| lang, variant | `?lang=en&variant=linux` | the reader's choice |
+| anchor | a heading anchor | the top of the page |
+
+Short forms of a block: `<id>` in this course, `<alias>:<id>` in a course of `uses`. `requires` and paths name
+whole blocks, so they take no `?` and no `#`.
+
+Host, organisation, repo and commit stand only in `uses`. When a repo is renamed, change that line and run
+`just lock`. A renamed block or course keeps its old name in `aliases`; an id is never used again.
+
+## What the check can prove
+
+`course check` reads only the course folder. It refuses a lock whose digest does not match its content, so an edit by
+hand is found. It cannot prove that the lock tells the truth about a source: someone who edits the maps can write a new
+digest too. `course lock --check` compares the lock with the sources at their pins; `just check` runs it with
+`--skip-unreadable`, which warns about a repository this machine cannot read. A repository
+that can be read but has no such commit is an error.
+
+The site turns only `https`, `http`, `mailto` and relative addresses into links, and copies only code, data and
+raster images of a shared block (no HTML, SVG or JavaScript).
+
+## The course tool without a copy
+
+The tool is also a command, built from the same files, at the commit you name:
+
+```bash
+uvx --from "git+https://github.com/<owner>/course-template@<commit>" course check
+```
+
+Name a commit, also for a local clone: `uvx --from "git+file:///path/to/course-template@<commit>"`. A plain folder
+(`--from .`) is for work on the tool itself; its `cache-keys` in `pyproject.toml` make uv rebuild after an edit.
+
+While this repo is private, that works only where git can sign in to it (a developer's machine, not a course's CI), so
+courses keep the rendered `tools/course.py`: it is pinned by `_commit` in `.copier-answers.yml` and moves with
+`uvx copier update`. Once this repo is public, the recipes and hooks can call the command and the copy goes.
+
+## Working on the template
+
+`just check` tests the course tool, renders both toolchains and runs each rendered course's gate. It needs uv, just,
+Node.js, git and cargo ([needs](needs.yaml)).
+
+## Use with AI agents
+
+An agent that creates or edits a course can read
+[skills/course-template/SKILL.md](skills/course-template/SKILL.md): how to render a course, check it and keep
+solutions out of it. It runs no scripts of its own.
+
+## Docs map
+
+[Architecture](ARCHITECTURE.md), [user stories](docs/user-stories.md), [decisions](docs/decisions/D-261224-rendered-tool.md),
+[contributing](CONTRIBUTING.md),
+[support](SUPPORT.md), [security](SECURITY.md), [changelog](CHANGELOG.md), [brand](docs/brand.md)
+([values](brand/brand.yaml)), [the questions of a new course](copier.yml).
+
+## Licence
+
+Code: [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your choice. Texts:
+[CC BY 4.0](LICENSE-CONTENT.md). Names and logos are not licensed: all rights reserved.
+
+## How this is built
+
+Much of this repository is written with AI coding agents under the maintainer's direction. Changes pass the automated
+checks before they land; not every line is reviewed by a person. Working rules: [AGENTS.md](AGENTS.md).

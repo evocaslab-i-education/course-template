@@ -1,0 +1,45 @@
+# Copier template of a course repo (content format course/1).
+#   uvx copier copy gh:<owner>/course-template <dest>   # new course
+#   uvx copier update                                               # later: template changes as a reviewed diff
+# No `_tasks`: nothing runs on copy or update, so `--trust` is never needed.
+_min_copier_version: "9.4.0"
+_subdirectory: template
+_templates_suffix: .jinja
+_answers_file: .copier-answers.yml
+_exclude:
+  - "*.py[co]"
+  - __pycache__
+  - .git
+  - .DS_Store
+  # The sample quiz belongs to the sample text of a new course: an update never adds it to a course's own intro.
+  - "{% if _copier_operation == 'update' %}blocks/intro/quiz.yaml{% endif %}"
+# Course-owned files: written once, never touched by `copier update`.
+_skip_if_exists:
+  - README.md
+  - AGENTS.md
+  - CHANGELOG.md
+  - course.yaml
+  - blocks/**
+_message_after_copy: |
+  Next, in {{ _copier_conf.dst_path }}: git init, `uv lock` (Python), `just hooks`, `just check`, commit.
+
+name:
+  type: str
+  help: Repo and course name (lower-case kebab-case)
+  validator: >-
+    {% if not (name | regex_search('^[a-z][a-z0-9]*(-[a-z0-9]+)*$')) %}Use lower-case kebab-case{% endif %}
+
+title:
+  type: str
+  help: Course title in English
+
+toolchain:
+  type: str
+  help: Language of the examples and exercises
+  choices: [python, rust]
+  default: python
+
+owner:
+  type: str
+  help: GitHub owner
+  default: evocaslab-i-education

@@ -1,0 +1,78 @@
+# Changelog
+
+Changes to the template and the course tool, newest first. No version is tagged yet; a course pins the template by
+commit (`_commit` in its `.copier-answers.yml`). A course made from the template keeps its own changelog.
+
+## 0.1.0 (not released yet)
+
+### Changed
+
+- The words of the tool are one file per language (`tools/course_words/`), and no other file holds text for learners.
+- `check` refuses a path that puts a block before one it requires, and warns when a path leaves a required one out.
+- The course tool is several files (`tools/course_*.py`, with `course.py` as the command). No command changed.
+- `check` warns what a `draft` lesson or practice lacks for study without AI, and refuses a `ready` one that lacks it.
+- Course texts are under CC BY 4.0 (before: CC BY-SA 4.0). The code licence stays MIT OR Apache-2.0.
+- `course.lock.json` has version 2 with a digest; run `just lock` once after `copier update`.
+- `just check` of a course also compares the lock with the sources it can read.
+- The site turns only `https`, `http`, `mailto` and relative addresses into links, and copies only code, data and raster
+  images of a shared block.
+
+### Added
+
+- A quiz per block: `blocks/<id>/quiz.yaml` (format `quiz/1`), every choice with an explanation in
+  each language. The page asks one question at a time in a shuffled order and explains the chosen answer first;
+  without a script it is a list with closed answers. `check` refuses a broken quiz. A new course has a sample one.
+  Not yet: variants of a question (`group`), and a CI comparison that asks for a higher `rev`.
+- Quiz types `output` (type what the code prints), `line` (pick a line), `order` (put lines in order, with move
+  buttons) and `open` (rate your own answer against a model answer and points; what is typed is never stored).
+- `course.py quiz --draft <block>` starts a `quiz.yaml` from the self-check of a block and leaves marked gaps
+  that `check` refuses. A block with a `quiz.yaml` needs no self-check file to be `ready`.
+- `just mcp` (`course.py mcp`): the course as tools of an AI client, MCP over stdio (2026-07-28 and the
+  `initialize` revisions). No tool shows an answer before a try is written to `build/course-progress.json`;
+  an open answer is never counted.
+- `just serve` (`course.py serve`): the course on 127.0.0.1 with feedback on open answers from a model on the same
+  machine, marked as a draft. For each point of a good answer it says said, missing or unclear and shows the
+  learner's own words; no grade, nothing saved, no other address accepted. The page names that address, a Cancel
+  button or leaving the question ends the model call, and a quote needs three words or 12 characters.
+- The study pack of a block holds the questions, answers and explanations of its quiz.
+- Repetition: a page "Due today" brings answered questions back after 1, 3, 7, 21 and 60 days, at most 10, 20 or
+  40 a day, and the learner can go on; a wrong answer returns in the same run after three other questions, or
+  once at the end when fewer are left; a block shows when it is learned.
+- An answer log in the browser (`course-progress/2`): every page can export it to a file and import one; two logs
+  merge without loss. It warns when the browser does not keep it. Earlier block marks still count.
+- Atlas (evocaslab/atlas) 0.2.0 draws the technology tree: a release pinned by hash in `tools/course_atlas.json`,
+  downloaded once by the site build; no Rust needed. Without a network, or on Windows, the tool draws a simpler picture.
+  `COURSE_ATLAS` names another binary.
+- The site uses the tokens, theme switch, language switch, cards and badges of the shared UI kit, evocaslab/ui, copied at
+  a release tag and checked by hash (`tools/course_ui/`). A theme switch: light, dark, system.
+- Names for skills: `skills` in `course.yaml` gives each skill of `provides` a title per language; the tree and the study
+  packs show it instead of the id. `check` names a missing one, and warns when a course has no `skills` yet.
+- A language switch on every page ("EN", "UA") that keeps the page. The choice is remembered: the start page opens in it,
+  else in the language of the browser. `hreflang` links, complete ones when `course.yaml` has `site`.
+- A new course language needs its texts, its titles, one entry in `languages` and one word file,
+  `tools/course_words/<code>.yaml`; `check` names every missing or unknown word.
+- The tree page says where to start and has a legend of the done, available and locked marks. A cut download of Atlas
+  is a warning (an error for a deploy), no longer a traceback.
+- Optional blocks: `importance: optional` and `needed_by` (which blocks make it useful, and when). The tree, the pages
+  and the study packs show them; without the keys the tree page has no new text. A box of
+  another course now has square corners instead of a dashed edge, which means optional.
+- `course.py pack`: a study pack per block for any AI tutor, with rules for the tutor before the material and the main
+  ones again after it, for small models; per path or course one file per block and an index. The site offers it for
+  copy and download.
+- One form for exercises and their tests, which `check` enforces; a pack is refused when the tool finds a solution.
+- Optional `self-check.<lang>.md` and `hints.<lang>.md` in a block, shown on its page.
+- The technology tree: `tree.json` and a page made from `requires` and `provides`, linked courses included. Progress
+  stays in the browser.
+- Courses use blocks of other courses at a pinned commit: `uses`, `course.lock.json`, `just lock`, `just pin`.
+- One reference form for blocks, practices, explainers and skills; `see` links of a block; `aliases` for old names.
+- `licence` and `authors` per course and block; the check refuses a text whose licence does not fit the course.
+- The course tool is also a command, `course`, started with `uvx` from a commit of this repository.
+- `autofix.yml`: on a pull request, CI commits what the fixers change.
+- The first version of the template: content format `course/1`, Python and Rust courses, one gate, hosted CI, a static
+  site and a changelog from commit messages.
+
+### Fixed
+
+- The Pages workflow draft pinned a commit of `actions/deploy-pages` that does not exist.
+- A pin to a commit that the source repository does not have is an error, not "no access".
+- Two versions of one block in a path, and cycles across repositories, are also found after a rename.

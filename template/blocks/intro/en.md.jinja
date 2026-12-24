@@ -1,0 +1,14 @@
+# Intro
+
+> **You need first:** nothing, you can start this block right away.
+
+The first program of the course.
+
+## How to run
+
+```bash
+{% if toolchain == 'python' %}uv run python blocks/intro/ex_hello.py
+uv run pytest blocks/intro
+{% else %}cargo run -p intro
+cargo test -p intro
+{% endif %}```

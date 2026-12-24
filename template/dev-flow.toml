@@ -1,0 +1,3 @@
+# This repo's development flow. The tiers are in AGENTS.md.
+kind = "notes" # course texts and examples; released by a tag, no deploy
+tool = "0.3.3" # the pinned flow tool (evocaslab-tierline); the tierline hook pins the same version

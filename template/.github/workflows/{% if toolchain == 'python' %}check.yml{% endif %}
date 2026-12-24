@@ -1,0 +1,58 @@
+# The gate on pushes to main and pull requests: `just check`, the same as on a dev machine. GitHub-hosted runner only.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  # autofix.yml calls the gate on its own commit: a push with GITHUB_TOKEN starts no run.
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to gate (empty means the commit of the event).
+        type: string
+        required: false
+      base:
+        description: A branch to merge into `ref` before the gate, as a pull request run does (empty means none).
+        type: string
+        required: false
+
+concurrency:
+  # `github.workflow` keeps the run autofix.yml calls apart from the pull request's own run.
+  group: check-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Actions are pinned to commit SHAs (the tag in the comment).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Only a pull request run (the autofix call) names a commit.
+          ref: ${{ github.event_name == 'pull_request' && inputs.ref || '' }}
+          # All branches: the base is merged below without credentials.
+          fetch-depth: 0
+          persist-credentials: false
+      # A conflict fails the gate. The merge stays on the runner.
+      - name: Merge the base branch
+        if: inputs.base != ''
+        env:
+          BASE: ${{ inputs.base }}
+        run: git -c user.name=gate -c user.email=gate@localhost merge --no-edit "origin/$BASE"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: just sync
+      # The flow checker by name, so the landing workflow visibly runs it (it also runs inside `just check`).
+      - run: uv run prek run tierline --all-files
+      - run: just check

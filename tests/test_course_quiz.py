@@ -1,0 +1,207 @@
+"""`quiz.yaml` (quiz/1): what `check` refuses, the page of a block and the shuffle."""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).parent.parent / "template" / "tools"))
+
+import course_check
+import course_site
+from test_course_links import block, manifest, write_course
+
+VECTORS = Path(__file__).parent / "vectors" / "shuffle.json"
+SCRIPT = Path(__file__).parent.parent / "template" / "tools" / "course_quiz.js"
+QUIZ = """format: quiz/1
+questions:
+  - id: string-move
+    section: 1
+    kind: predict
+    prompt: {en: "What does `this` <b>do</b>?", uk: "Що це?"}
+    code: |
+      let b = a;  // </code></pre><script>alert(1)</script>
+    choices:
+      - id: moved
+        correct: true
+        text: {en: "It does not compile", uk: "Не скомпілюється"}
+        why: {en: "The value is moved.", uk: "Значення переміщено."}
+      - id: prints
+        pin: true
+        text: {en: "It prints it", uk: "Надрукує"}
+        why: {en: "Only a `Copy` type.", uk: "Лише `Copy`."}
+"""
+
+
+def make(tmp_path: Path, quiz: str = QUIZ) -> Path:
+    root = tmp_path / "demo"
+    write_course(root, manifest("demo", block("one")))
+    for lang in ("uk", "en"):
+        file = root / "blocks" / "one" / f"{lang}.md"
+        _ = file.write_text(file.read_text(encoding="utf-8") + "\n## Part\n\nText.\n", "utf-8")
+    _ = (root / "blocks" / "one" / "quiz.yaml").write_text(quiz, encoding="utf-8")
+    return root
+
+
+def quiz_errors(root: Path) -> list[str]:
+    return [error for error in course_check.check(root)[0] if "quiz" in error]
+
+
+def test_a_good_quiz_passes(tmp_path: Path) -> None:
+    assert quiz_errors(make(tmp_path)) == []
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "expected"),
+    [
+        ('why: {en: "The value is moved.", uk: "Значення переміщено."}', "", "moved: no why.en"),
+        ('why: {en: "The value is moved.", uk: "Значення переміщено."}', "why: {en: x}", "moved: no why.uk"),
+        ('uk: "Що це?"', 'uk: ""', "string-move: no prompt.uk"),
+        ('uk: "Не скомпілюється"', 'uk: 5', "moved: no text.uk"),
+        ("        correct: true\n", "", "string-move: no correct choice"),
+        ("correct: true", "correct: yes please", "moved: correct is true or false"),
+        ("id: prints", "id: moved", "string-move: two choices have the id moved"),
+        ("id: prints", "id: Prints!", "not a lower-case slug"),
+        ("    section: 1\n", "    sektion: 1\n", "string-move: unknown key sektion"),
+        ("pin: true", "pinned: true", "prints: unknown key pinned"),
+        ("format: quiz/1", "format: quiz/1\nshufle: false", "unknown key shufle"),
+        ("format: quiz/1", "format: quiz/2", "expected `format: quiz/1`"),
+        ("section: 1", "section: 2", "section 2 does not exist"),
+        ("section: 1", "section: true", "section is a number"),
+        ("kind: predict", "kind: guess", "unknown kind guess"),
+        ("kind: predict", "type: sort", "unknown type sort"),
+        ("kind: predict", "rev: 0", "rev is a number, 1 or more"),
+        ("kind: predict", "kind: predict\n    kind: recall", "kind stands twice"),
+        ("questions:", "questions: []\nold:", "no questions"),
+        ("questions:", "questions: [", "not YAML"),
+        ("kind: predict", "code: 2026-02-30", "not YAML"),
+        ('uk: "Що це?"', 'uk: "Що це?", ukr: 5', "string-move: prompt.ukr is not a language code"),
+        ('uk: "Що це?"', 'uk: "Що це?", de: 5', "string-move: prompt.de is not a text"),
+    ],
+)
+def test_check_refuses_a_broken_quiz(tmp_path: Path, old: str, new: str, expected: str) -> None:
+    assert old in QUIZ
+    errors = quiz_errors(make(tmp_path, QUIZ.replace(old, new, 1)))
+    assert any(expected in error for error in errors), errors
+
+
+def test_two_questions_cannot_share_an_id(tmp_path: Path) -> None:
+    second = QUIZ.partition("questions:\n")[2]
+    errors = quiz_errors(make(tmp_path, QUIZ + second))
+    assert any("two questions have the id string-move" in error for error in errors), errors
+
+
+def test_the_languages_of_a_block_have_the_same_parts(tmp_path: Path) -> None:
+    root = make(tmp_path)
+    file = root / "blocks" / "one" / "uk.md"
+    _ = file.write_text(file.read_text(encoding="utf-8") + "\n## Ще\n\nТекст.\n", "utf-8")
+    assert any("different numbers of `##` parts" in error for error in quiz_errors(root))
+
+
+def page_of(root: Path, tmp_path: Path, lang: str) -> str:
+    _ = course_site.build_site(root, tmp_path / "site")
+    return (tmp_path / "site" / "blocks" / "one" / f"{lang}.html").read_text(encoding="utf-8")
+
+
+def test_the_page_lists_the_questions_with_closed_answers(tmp_path: Path) -> None:
+    page = page_of(make(tmp_path), tmp_path, "en")
+    quiz = page[page.index('<section id="quiz"') : page.index("</section>")]
+    assert 'data-quiz="demo/one"' in quiz
+    assert "<details><summary>Answer and explanations</summary>" in quiz
+    assert "<details open" not in quiz
+    assert quiz.index("It does not compile") < quiz.index("<details>")
+    assert quiz.index("The value is moved.") > quiz.index("<details>")
+    assert 'data-id="prints" data-pin' in quiz
+    # A text of a quiz is text: no HTML of its own, also in the code.
+    assert "<script>alert" not in quiz
+    assert "<b>" not in quiz
+    assert 'src="../../course_quiz.js"' in page
+    assert (tmp_path / "site" / "course_quiz.js").is_file()
+
+
+def test_the_page_speaks_ukrainian(tmp_path: Path) -> None:
+    page = page_of(make(tmp_path), tmp_path, "uk")
+    assert "Відповідь і пояснення" in page
+    assert "Значення переміщено." in page
+
+
+def test_a_page_without_a_quiz_has_no_quiz_script(tmp_path: Path) -> None:
+    write_course(tmp_path / "demo", manifest("demo", block("one")))
+    assert "course_quiz.js" not in page_of(tmp_path / "demo", tmp_path, "en")
+
+
+# The same shuffle written a second time: the vectors are not only what the script says about itself.
+def fnv1a(text: str) -> int:
+    value = 0x811C9DC5
+    for byte in text.encode():
+        value = ((value ^ byte) * 0x01000193) & 0xFFFFFFFF
+    return value
+
+
+def order(seed: int, name: str, pinned: list[bool]) -> list[int]:
+    state = fnv1a(f"{seed}:{name}")
+
+    def times(a: int, b: int) -> int:
+        return (a * b) & 0xFFFFFFFF
+
+    def number() -> float:
+        nonlocal state
+        state = (state + 0x6D2B79F5) & 0xFFFFFFFF
+        t = times(state ^ (state >> 15), state | 1)
+        t ^= (t + times(t ^ (t >> 7), t | 61)) & 0xFFFFFFFF
+        return (t ^ (t >> 14)) / 4294967296
+
+    free = [i for i, fixed in enumerate(pinned) if not fixed]
+    for i in range(len(free) - 1, 0, -1):
+        j = int(number() * (i + 1))
+        free[i], free[j] = free[j], free[i]
+    moved = iter(free)
+    return [i if fixed else next(moved) for i, fixed in enumerate(pinned)]
+
+
+def test_the_vectors_are_the_shuffle() -> None:
+    cases = json.loads(VECTORS.read_text(encoding="utf-8"))
+    assert len(cases) >= 8
+    for case in cases:
+        assert order(case["seed"], case["name"], case["pinned"]) == case["order"], case
+
+
+def test_the_script_shuffles_as_the_vectors_say() -> None:
+    program = (
+        "const quiz = require(process.argv[1]); const cases = require(process.argv[2]);"
+        "console.log(JSON.stringify(cases.map((c) => quiz.order(c.seed, c.name, c.pinned))));"
+    )
+    done = subprocess.run(
+        ["node", "-e", program, str(SCRIPT), str(VECTORS)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    cases = json.loads(VECTORS.read_text(encoding="utf-8"))
+    assert json.loads(done.stdout) == [case["order"] for case in cases]
+
+
+def test_a_course_with_a_quiz_has_a_page_of_what_is_due(tmp_path: Path) -> None:
+    out = tmp_path / "site"
+    _ = course_site.build_site(make(tmp_path), out)
+    page = (out / "due.uk.html").read_text(encoding="utf-8")
+    assert "На сьогодні" in page
+    assert '<li data-id="string-move" data-rev="1" data-quiz="demo/one"' in page
+    assert '<ol class="questions" hidden>' in page
+    assert "<noscript>" in page
+    assert page.index("course_schedule.js") < page.index("course_quiz.js")
+    assert 'href="blocks/one/uk.html"' in page
+    assert 'href="due.en.html"' in (out / "index.en.html").read_text(encoding="utf-8")
+    block_page = (out / "blocks" / "one" / "en.html").read_text(encoding="utf-8")
+    assert "course_schedule.js" in block_page
+
+
+def test_a_course_without_a_quiz_has_no_due_page(tmp_path: Path) -> None:
+    root = make(tmp_path)
+    (root / "blocks" / "one" / "quiz.yaml").unlink()
+    out = tmp_path / "site"
+    _ = course_site.build_site(root, out)
+    assert not (out / "due.en.html").exists()
+    assert "due." not in (out / "index.en.html").read_text(encoding="utf-8")

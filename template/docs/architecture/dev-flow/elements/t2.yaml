@@ -1,0 +1,6 @@
+id: t2
+kind: component
+name: "T2 land gate"
+tags: [tier]
+lane: Land
+description: "`just check` (every hook on all files, the tests, course.lock.json against the sources it can read, the site) on the merged tree; CI runs the same recipe (.github/workflows/check.yml). On a pull request, autofix.yml commits what the fixers change and gates that commit."

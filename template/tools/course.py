@@ -1,0 +1,274 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["markdown-it-py>=3.0.0", "pyyaml>=6.0.2"]
+# ///
+"""Check a course (format `course/1`), build its site and print its changelog.
+
+Usage:
+    course.py check [--root DIR] [--json] the structure of course.yaml, the blocks and the paths
+    course.py agent-help                  commands, exit codes and the JSON shape, for an AI agent
+    course.py site [--root DIR] [--out D] static HTML in build/site, one tree per language
+    course.py pack [BLOCK | --path ID]    study packs for an AI tutor, in build/packs
+    course.py quiz --draft BLOCK          quiz.yaml from a block's self-check, with gaps to fill
+    course.py serve [--model NAME]        the site on 127.0.0.1 with feedback from a local model
+    course.py mcp [--setup --lang uk]     tools for an AI client, MCP over stdio
+    course.py pin ALIAS COMMIT            move a `uses` source to a commit
+    course.py lock [--check]              write course.lock.json from the pins, or compare
+    course.py links                       open the public `see` links without signing in
+    course.py changelog TAG [SINCE]       the release section from the commits' `changelog:` lines
+
+`check` reads only this folder, so it cannot prove that the lock tells the truth about a source;
+`lock --check` compares them (`--skip-unreadable`: only those this machine can read). `pin`, `lock`
+and `site` read other course repos with git (your own access) and keep them in
+~/.cache/course-tool. Environment: COURSE_CACHE (the cache folder),
+COURSE_GIT_BASE (default https://github.com).
+"""
+
+import argparse
+import re
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+
+from course_agent import AGENT_HELP, check_json
+from course_check import check
+from course_map import LOCK_NAME, load, load_all
+from course_markdown import QUIZ_FILE
+from course_mcp import serve_mcp, setup_text
+from course_quiz import draft
+from course_serve import DEFAULT_PORT, serve
+from course_site import build_site
+from course_sources import dead_links, git_bytes, lock_is_current, pin, write_lock
+from course_study import Wanted, local_files, write_packs
+from course_tutor import DEFAULT_URL, Tutor, model_address
+
+CHANGE_LINE = re.compile(r"^changelog:[ \t]*(?P<text>.+?)\s*$", re.IGNORECASE | re.MULTILINE)
+SEPARATOR = "\x1e"
+
+
+def entries(messages: list[str]) -> list[str]:
+    """Return the changelog lines of the messages, oldest first, without `none` lines."""
+    found: list[str] = []
+    for message in messages:
+        match = CHANGE_LINE.search(message)
+        if match is None:
+            continue
+        text = match.group("text")
+        if not text.lower().startswith("none"):
+            found.append(text)
+    return found
+
+
+def section(tag: str, day: str, lines: list[str]) -> str:
+    """Render one release section of CHANGELOG.md."""
+    body = "\n".join(f"- {line}" for line in lines) or "- No changes visible to students."
+    return f"## {tag} ({day})\n\n{body}\n"
+
+
+def git_output(root: Path, *arguments: str) -> str:
+    """Run git in the course folder; an empty string when it fails."""
+    return (git_bytes(root, *arguments) or b"").decode("utf-8")
+
+
+def changelog(root: Path, tag: str, since: str) -> str:
+    """Return the section for `tag`, from the commits since `since` or the last tag."""
+    since = since or git_output(root, "describe", "--tags", "--abbrev=0").strip()
+    rev_range = f"{since}..HEAD" if since else "HEAD"
+    log = git_output(root, "log", "--reverse", f"--format=%B{SEPARATOR}", rev_range)
+    messages = [message for message in log.split(SEPARATOR) if message.strip()]
+    day = datetime.now(tz=UTC).strftime("%Y-%m-%d")
+    return section(tag, day, entries(messages))
+
+
+class Arguments(argparse.Namespace):
+    """The parsed command line."""
+
+    command: str = ""
+    root: Path = Path()
+    out: Path | None = None
+    tag: str = ""
+    since: str = ""
+    alias: str = ""
+    block: str = ""
+    path: str = ""
+    lang: str = ""
+    commit: str = ""
+    strict: bool = False
+    compare: bool = False
+    draft: str = ""
+    port: int = 0
+    model: str = ""
+    model_url: str = ""
+    timeout: float = 0
+    json: bool = False
+    setup: bool = False
+    skip_unreadable: bool = False
+
+
+def report(errors: list[str], line: str) -> int:
+    """Print the errors and a summary line; return the exit status."""
+    for error in errors:
+        print(error, file=sys.stderr)
+    print(line)
+    return 1 if errors else 0
+
+
+def run_lock(root: Path, *, compare: bool, skip_unreadable: bool) -> int:
+    """Write or compare the lock."""
+    if compare:
+        errors = (
+            []
+            if lock_is_current(root, skip_unreadable=skip_unreadable)
+            else [f"{LOCK_NAME} differs from the sources at their pins"]
+        )
+        return report(errors, f"course lock: {len(errors)} errors")
+    write_lock(root)
+    print(f"course lock: {LOCK_NAME} follows course.yaml")
+    return 0
+
+
+def run_pack(args: Arguments) -> int:
+    """Write the study packs that the command line names."""
+    courses = load_all(args.root)
+    lang = args.lang or courses[""]["language"]
+    out = args.out or args.root / "build" / "packs" / lang
+    lines = write_packs(args.root, courses, out, Wanted(args.block, args.path, lang))
+    print("\n".join(lines))
+    return 0
+
+
+def run_draft(root: Path, name: str) -> int:
+    """Write the quiz draft of a block; never over a file."""
+    course = load_all(root)[""]
+    if name not in {block["id"] for block in course["blocks"]}:
+        message = f"quiz: no block {name} in course.yaml"
+        raise SystemExit(message)
+    text, count = draft(name, local_files(root, name), course["languages"])
+    file = root / "blocks" / name / QUIZ_FILE
+    try:
+        with file.open("x", encoding="utf-8") as out:
+            _ = out.write(text)
+    except FileExistsError as error:
+        message = f"quiz: {file} exists; nothing written"
+        raise SystemExit(message) from error
+    noun = "question" if count == 1 else "questions"
+    print(f"quiz: {count} {noun} in {file}; write the ids and points marked TODO, then run check")
+    return 0
+
+
+def add_serve(parser: argparse.ArgumentParser) -> None:
+    """Declare the options of `serve`."""
+    _ = parser.add_argument("--port", type=int, default=DEFAULT_PORT)
+    _ = parser.add_argument("--model", default="", help="default: the first model that runs here")
+    _ = parser.add_argument(
+        "--model-url", default=DEFAULT_URL, help="an OpenAI-compatible server on this machine"
+    )
+    _ = parser.add_argument("--timeout", type=float, default=180, help="seconds for a reply")
+
+
+def add_mcp(parser: argparse.ArgumentParser) -> None:
+    """Declare the options of `mcp`."""
+    _ = parser.add_argument("--setup", action="store_true", help="print how to add it to a client")
+    _ = parser.add_argument("--lang", default="", help="the language of --setup")
+
+
+def run_mcp(args: Arguments) -> int:
+    """Serve the tools, or print how to add them to a client."""
+    if not args.setup:
+        return serve_mcp(args.root)
+    print(setup_text(args.root, args.lang or load(args.root)["language"]), end="")
+    return 0
+
+
+def run_tool(args: Arguments) -> int:
+    """Run a command that helps a learner or an author."""
+    if args.command == "pack":
+        return run_pack(args)
+    if args.command == "quiz":
+        return run_draft(args.root, args.draft)
+    if args.command == "mcp":
+        return run_mcp(args)
+    tutor = Tutor(model_address(args.model_url), args.model, args.timeout)
+    return serve(args.root, args.port, tutor)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run one subcommand."""
+    parser = argparse.ArgumentParser(description="Course tools for format course/1.")
+    _ = parser.add_argument("--root", type=Path, default=Path(), help="the course folder")
+    commands = parser.add_subparsers(dest="command", required=True)
+    checker = commands.add_parser("check", help="check course.yaml, the blocks and the paths")
+    _ = checker.add_argument("--json", action="store_true", help="print the findings as JSON")
+    _ = commands.add_parser("agent-help", help="commands and JSON shape, for an AI agent")
+    site = commands.add_parser("site", help="build the static site")
+    _ = site.add_argument("--out", type=Path, help="default: build/site")
+    _ = site.add_argument(
+        "--strict",
+        action="store_true",
+        help="fail when a shared block cannot be read (for a deploy)",
+    )
+    pack = commands.add_parser(
+        "pack", help="write study packs for an AI tutor: a block, a path or the whole course"
+    )
+    chosen = pack.add_mutually_exclusive_group()
+    _ = chosen.add_argument("block", nargs="?", default="", help="default: the whole course")
+    _ = chosen.add_argument("--path", default="", help="the blocks of one path and an index")
+    _ = pack.add_argument("--lang", default="", help="default: the language of the course")
+    _ = pack.add_argument("--out", type=Path, help="default: build/packs/<lang>")
+    quiz = commands.add_parser("quiz", help="start a quiz from the self-check of a block")
+    _ = quiz.add_argument("--draft", required=True, metavar="BLOCK")
+    add_serve(commands.add_parser("serve", help="the site here, with a local model (a draft)"))
+    add_mcp(commands.add_parser("mcp", help="tools for an AI client (MCP over stdio)"))
+    move = commands.add_parser("pin", help="move a `uses` source to a commit")
+    _ = move.add_argument("alias")
+    _ = move.add_argument("commit")
+    lock = commands.add_parser("lock", help=f"write {LOCK_NAME} from the pins")
+    _ = lock.add_argument(
+        "--check", dest="compare", action="store_true", help="compare, write nothing"
+    )
+    _ = lock.add_argument(
+        "--skip-unreadable",
+        action="store_true",
+        help="with --check: warn about a source without access and compare the others",
+    )
+    _ = commands.add_parser("links", help="open the public `see` links without signing in")
+    log = commands.add_parser("changelog", help="print a release section")
+    _ = log.add_argument("tag")
+    _ = log.add_argument("since", nargs="?", default="")
+    args = parser.parse_args(argv, namespace=Arguments())
+    if args.command == "site":
+        out = args.out or args.root / "build" / "site"
+        print(f"site: {build_site(args.root, out, strict=args.strict)} pages in {out}")
+        return 0
+    if args.command in {"changelog", "pin"}:
+        if args.command == "pin":
+            pin(args.root, args.alias, args.commit)
+        else:
+            print(changelog(args.root, args.tag, args.since), end="")
+        return 0
+    if args.command in {"pack", "quiz", "serve", "mcp"}:
+        return run_tool(args)
+    if args.command == "lock":
+        return run_lock(args.root, compare=args.compare, skip_unreadable=args.skip_unreadable)
+    if args.command == "links":
+        dead = dead_links(load(args.root))
+        return report(dead, f"course links: {len(dead)} errors")
+    return run_check(args)
+
+
+def run_check(args: Arguments) -> int:
+    """Run `check`, as lines or as JSON, or print `agent-help`."""
+    if args.command == "agent-help":
+        print(AGENT_HELP, end="")
+        return 0
+    if args.json:
+        return check_json(args.root)
+    errors, warnings = check(args.root)
+    for warning in warnings:
+        print(f"warning: {warning}", file=sys.stderr)
+    return report(errors, f"course check: {len(errors)} errors, {len(warnings)} warnings")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

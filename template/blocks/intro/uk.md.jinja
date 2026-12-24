@@ -1,0 +1,14 @@
+# Вступ
+
+> **Спочатку потрібно:** нічого, цей блок можна починати одразу.
+
+Перша програма курсу.
+
+## Як запустити
+
+```bash
+{% if toolchain == 'python' %}uv run python blocks/intro/ex_hello.py
+uv run pytest blocks/intro
+{% else %}cargo run -p intro
+cargo test -p intro
+{% endif %}```

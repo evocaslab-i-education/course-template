@@ -1,0 +1,91 @@
+# Instructions for AI agents
+
+This repo holds the student-facing materials of the course "{{ title }}". Keep it simple; make the smallest change
+that solves the task.
+
+## Privacy rule
+
+- No student data in git: no names, e-mails, chat logs, submissions, grades or notes about a person. Use made-up names
+  in examples.
+- No solutions to exercises here: they live in a private teacher repo.
+- Third-party course texts are never copied. Write original text and code.
+
+## Workflow
+
+1. Never edit on `main`: work in a branch inside a worktree.
+2. `just check` is the gate (the hooks of `.pre-commit-config.yaml` on all files, then the tests and the site); CI runs
+   the same recipe. `just hooks` installs the commit hook.
+3. Do not edit `CHANGELOG.md` in a branch. Put a `changelog: <one line a student can see>` line in the commit message
+   (`changelog: none` for an internal change); `just changelog <tag>` prints the release section.
+
+## Development flow
+
+dev-flow: notes. The steps are in [docs/dev-flow.md](docs/dev-flow.md); the Atlas model
+`docs/architecture/dev-flow/` shows them.
+
+- T0 commit: the `prek` hooks of `.pre-commit-config.yaml`. T1 push: `just check`, advisory. T2 landing: `just check`
+  on the merged tree; CI runs `.github/workflows/check.yml`. T3 after merge: none. T4 nightly: none. A red one blocks a
+  release tag, never a landing.
+- A refusal at commit or landing is fixed at its cause, then run again. Never `--no-verify` or `SKIP=`, never a
+  hand-written push to main; a weakened gate needs a `Gate-change:` line.
+- Conformance: dev-flow
+
+## Content rules
+
+- Teaching text exists in Ukrainian (`uk.md`, the default) and English (`en.md`), kept in sync in the same commit.
+  Code, identifiers, comments and file names are English.
+- A new language is one entry in `languages` (its ISO 639-1 code: `uk`, not `ua`), the texts and titles in it, and
+  `tools/course_words/<code>.yaml` with the tool's own words; `just course` names what is missing. The label on the
+  switch (`UA`) stands in that file.
+- `skills` in `course.yaml` names each skill of `provides` in every language; learners see the name, not the id.
+- A block starts with `# <title>`, a blank line and the "you need first" box that links its `requires`.
+- Blocks stand alone: a block never refers to another block's code or example files.
+- Every example runs and has a test.
+- `requires` names only what the text or its exercises really use; the reading order stands in `paths`. The site draws
+  the technology tree from it. A path keeps that order.
+- Atlas draws that tree once `tools/course_atlas.json` pins a release: the site build downloads the program, checks its
+  sha256 and keeps it in `~/.cache/course-tool`. Without a pin, or on Windows, the tool draws a simpler picture.
+- A deep dive is a block with `importance: optional` and `needed_by`: the blocks that make it useful and one sentence
+  per language that says when. The tree, the "Go deeper" list of a page and the study pack come from it; never write
+  such a list by hand. A core block never requires an optional one.
+- `quiz.yaml` (`format: quiz/1`): `questions`, each with `id` (never renamed or reused), `prompt`, `choices` (`id`,
+  `correct`, `text`, `why`, optional `pin`) and optional `rev`, `section` (the number of the `##` part of the text),
+  `kind` (recall, apply, predict), `code`, `shuffle`. Texts are one per language, side by side. Raise `rev` when a
+  question means something else. The answers are in the page source: a learning aid, not an exam.
+  An answered question comes back after 1, 3, 7, 21 and 60 days on the page `due.<lang>.html`; only a higher
+  `rev` starts its history again.
+  `type` is `choice` unless set. `output`: `code`, `answer` (what it prints), `why`, optional `traps` (`answer`,
+  `why`); spaces at line ends and empty lines at the end are ignored, and no tab is allowed in them. `line`: `code`, `choices` (`line`,
+  `correct`, `why`), one correct. `order`: `lines` in the right order, `why`, optional `extra` (`text`, `why`).
+  `open`: `answer` (a model answer), `points` (2 to 5); the learner rates it, it does not count for "learned".
+  `uv run --script tools/course.py quiz --draft <block>` writes `open` questions from the self-check, with `TODO` gaps to fill;
+  never fill a gap with a text you cannot support from the lesson. The study pack holds the questions, answers
+  and explanations of the quiz.
+  Not built yet: no check compares `rev` with the base branch, so nothing reminds you to raise it; and there are
+  no variants (`group` is refused).
+- `self-check.<lang>.md`: `##` a question, then one `###` answer. `hints.<lang>.md`: `##` an exercise, then `###`
+  hints, two or more, from a nudge to the last step before the code, never the code. Both exist in every language with
+  the same questions; a `quiz.yaml` can take the place of the self-check. `just course` warns what a `draft` lesson or practice lacks and refuses a `ready` one.
+- An exercise has one form. Rust: a doc comment `/// Exercise <n>.` on a function whose body is only `todo!()`. Python: a
+  docstring that starts with `Exercise <n>.` and a body that is only `raise NotImplementedError`. Its test is
+  `exercise_<n>_..` (Rust) or `test_exercise_<n>_..` (Python) in a test file with `exercise` in the name.
+  `just course` refuses an exercise without a test and a test without a marked exercise.
+- `just pack` refuses a block with a solution it can find: a solved exercise, a solution file, code under a heading
+  "Solution", a code block in a hint, a second definition of an exercise function (in any file and at any depth, commented
+  out too). It cannot find a solution that has no marker, no test and another name, a method in a subclass, or a method
+  on a Rust type of the same name with other fields: a worked example may have such a type.
+- A block of another course is used, never copied: `uses:` in `course.yaml` (alias, repo, full commit), then
+  `<alias>:<block>` in `requires` and paths. `just pin <alias> <commit>` moves the pin, the lock and the boxes; read
+  the compare link it prints first. Never edit `course.lock.json` by hand: the check refuses it.
+- One written form names everything:
+  `<kind>:[[<publisher>/]<course>/]<id>[@<version>][?lang=..&variant=..][#<anchor>]`, kind `block`, `practice`,
+  `explainer` or `skill`; `<course>` is the `course:` key. Short forms: `<block>` here, `<alias>:<block>` in `uses`.
+  It never holds a host, organisation, repo, branch or path: those stand only in `uses`, so a repo rename changes
+  one line (then `just lock`).
+- A renamed block or course keeps its old name in `aliases`; an id is never used again.
+- `see:` of a block lists links by that form (`ref`, `title`, `url`); a link is private unless it says
+  `visibility: public`, and a public course may hold only public ones.
+- `licence` and `authors` in `course.yaml` are those of the texts; `just course` refuses a shared text whose licence
+  does not fit (a CC BY-SA text in a CC BY course).
+- `slot` (default: the id) is the stable identity that progress in an LMS attaches to: never rename it. Raise
+  `version` when a learner who finished the block should look again.

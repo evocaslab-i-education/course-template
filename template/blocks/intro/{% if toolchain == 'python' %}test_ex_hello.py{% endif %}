@@ -1,0 +1,5 @@
+from ex_hello import greeting
+
+
+def test_greeting_names_the_person() -> None:
+    assert greeting("Ada") == "Hello, Ada!"

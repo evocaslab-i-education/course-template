@@ -1,0 +1,36 @@
+[
+  {
+    "name": "all events of both sides, by time and then by id",
+    "a": {"format": "course-progress/2", "events": [
+      {"id": "b", "at": "2026-12-24T17:00:00Z", "day": "2026-12-24", "type": "block", "block": "c/one", "done": true},
+      {"id": "c", "at": "2026-12-24T18:00:00Z", "day": "2026-12-24", "type": "block", "block": "c/one", "done": false}
+    ]},
+    "b": {"format": "course-progress/2", "events": [
+      {"id": "a", "at": "2026-12-24T17:00:00Z", "day": "2026-12-24", "type": "answer", "q": "c/one#q", "rev": 1, "result": "right", "seed": 5, "pick": ["x"]}
+    ]},
+    "ids": ["a", "b", "c"],
+    "done": {"c/one": false}
+  },
+  {
+    "name": "an id counts once",
+    "a": {"format": "course-progress/2", "events": [
+      {"id": "b", "at": "2026-12-24T17:00:00Z", "day": "2026-12-24", "type": "block", "block": "c/one", "done": true}
+    ]},
+    "b": {"format": "course-progress/2", "events": [
+      {"id": "b", "at": "2026-12-24T17:00:00Z", "day": "2026-12-24", "type": "block", "block": "c/one", "done": true}
+    ]},
+    "ids": ["b"],
+    "done": {"c/one": true}
+  },
+  {
+    "name": "unknown keys and event types stay",
+    "a": {"format": "course-progress/2", "device": "one", "events": [
+      {"id": "n", "at": "2026-12-24T19:00:00Z", "type": "note", "extra": {"deep": [1, 2]}}
+    ]},
+    "b": {"format": "course-progress/2", "device": "two", "events": [
+      {"id": "m", "at": "2026-12-24T18:00:00Z", "day": "2026-12-24", "type": "block", "block": "c/two", "done": true, "why": "new key"}
+    ]},
+    "ids": ["m", "n"],
+    "done": {"c/two": true}
+  }
+]

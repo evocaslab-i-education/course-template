@@ -1,0 +1,29 @@
+name: Bug report
+description: Something does not work as the docs say.
+labels: [needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Thank you for the report. This is a hobby project: there is no SLA, and a first answer is meant to come within
+        a week. A security problem goes through the repository's Security tab, not an issue.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The version or commit you used (`--version` prints it for a tool).
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The commands you ran and a minimal input. Leave out secrets and personal data.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected and what happened
+    validations:
+      required: true

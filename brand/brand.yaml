@@ -1,0 +1,33 @@
+# Brand source of truth for the template. Text only: no logo is designed.
+schema: 1
+
+languages:
+  - {code: en, label: Eng, name: English}
+default_language: en
+
+name:
+  en: Course template
+tagline:
+  en: Courses as atomic blocks, with checks and a site.
+
+mission:
+  en: Make a course repository that checks itself.
+vision:
+  en: Courses that stay correct because a gate, not a memory, checks them.
+
+roles:
+  paper: {light: "#F6F7FB", dark: "#111219", meaning: {en: Page background}}
+  ink: {light: "#14151F", dark: "#ECEEF8", meaning: {en: Body text}}
+  primary: {light: "#8A3B12", dark: "#F0A070", meaning: {en: Accent and links}}
+
+pairs:
+  - {fg: ink, bg: paper, kind: text, level: aaa, use: Body text on the page}
+  - {fg: primary, bg: paper, kind: text, level: aa, use: Links and the mark}
+
+legal:
+  owner: EvoCASLab
+  artwork_license: LicenseRef-All-Rights-Reserved
+  license_file: legal/all-rights-reserved.txt
+
+assets:
+  - {id: mark, form: mark, path: masters/mark.svg, label: {en: Mark}}

@@ -1,0 +1,311 @@
+// The quiz of a block page, or the questions due today: one at a time. Without this file a block page is a list
+// with closed answers.
+// Every text comes from the list that the build wrote; nothing is put into the page as HTML.
+"use strict";
+
+(() => {
+  // FNV-1a over the UTF-8 bytes: the seed and a name give each list its own order.
+  const hash = (text) => {
+    let value = 0x811c9dc5;
+    for (const byte of new TextEncoder().encode(text)) value = Math.imul(value ^ byte, 0x01000193);
+    return value >>> 0;
+  };
+
+  // mulberry32: a small generator that gives the same numbers everywhere.
+  const generator = (seed) => () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+
+  // Which entry stands at each place (Fisher-Yates); a pinned entry keeps its place.
+  const order = (seed, name, pinned) => {
+    const number = generator(hash(`${seed}:${name}`));
+    const free = pinned.map((_, at) => at).filter((at) => !pinned[at]);
+    for (let i = free.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(number() * (i + 1));
+      [free[i], free[j]] = [free[j], free[i]];
+    }
+    let next = 0;
+    return pinned.map((fixed, at) => (fixed ? at : free[next++]));
+  };
+
+  // The entry at `at` comes again after at least three others. With fewer left it comes once more at the end of
+  // the run.
+  const repeat = (turns, at) => {
+    if (turns.length - at - 1 >= 3) turns.splice(at + 4, 0, turns[at]);
+    else if (turns.indexOf(turns[at]) === at) turns.push(turns[at]);
+  };
+
+  if (typeof module !== "undefined") module.exports = { order, repeat };
+  if (typeof document === "undefined") return;
+
+  const section = document.getElementById("quiz");
+  if (!section) return;
+  const say = section.dataset;
+  const list = section.querySelector(".questions");
+  const questions = [...list.children];
+
+  const element = (name, text = "", attributes = {}) => {
+    const made = document.createElement(name);
+    made.textContent = text;
+    for (const [key, value] of Object.entries(attributes)) made.setAttribute(key, value);
+    return made;
+  };
+  const copies = (node) => [...node.childNodes].map((child) => child.cloneNode(true));
+  const filled = (text, values) => text.replace(/\{(\w+)\}/g, (all, key) => values[key] ?? all);
+
+  // The page of what is due has `data-due`; there every question names its block.
+  const due = "due" in say;
+  const keyOf = (question) => question.dataset.quiz ?? say.quiz;
+  const described = questions.map((node) => {
+    const keys = [keyOf(node), ...(node.dataset.was ?? say.was ?? "").split(" ").filter(Boolean)];
+    const id = node.dataset.id;
+    const open = node.dataset.type === "open";
+    return { node, open, block: keys[0], q: `${keys[0]}#${id}`, names: keys.map((key) => `${key}#${id}`), rev: Number(node.dataset.rev) };
+  });
+  const schedule = window.courseSchedule;
+  const history = () => window.courseProgress?.history() ?? [];
+  const today = () => window.courseProgress?.today();
+  const standing = element("div", "", { class: "standing" });
+  list.before(standing);
+
+  // How many questions a day; kept only for this choice.
+  const LIMIT = "course-due-limit";
+  const limit = () => {
+    try {
+      return Number(localStorage.getItem(LIMIT)) || 20;
+    } catch {
+      return 20;
+    }
+  };
+
+  const tell = (waiting) => {
+    const lines = [];
+    if (due) {
+      if (waiting) lines.push(filled(say.waiting, { count: waiting }));
+      const courses = schedule.others(described, history(), say.courses.split(" "), today(), say.blocks.split(" "));
+      for (const course of courses) lines.push(filled(say.other, { course }));
+    } else if (schedule && today()) {
+      const found = schedule.standing(described, history(), today());
+      if (found.learned) lines.push(found.review ? say.review : say.learned);
+    }
+    standing.replaceChildren(...lines.map((line) => element("p", line)));
+  };
+
+  // What the learner added to today's limit by going on.
+  let extra = 0;
+  const planned = () => schedule.plan(described, history(), today(), limit() + extra);
+
+  // Today's share is done and more wait: say so, and offer to go on.
+  const pause = ({ done, waiting }) => {
+    const line = element("p", filled(say.done, { done, count: waiting }), { tabindex: "-1" });
+    const more = element("button", say.more, { type: "button", class: "ui-chip" });
+    more.addEventListener("click", () => {
+      // The limit counts what is done today, also what was done before a reload.
+      extra = done;
+      run().focus();
+    });
+    return [line, more];
+  };
+
+  const place = (node) => {
+    const old = section.querySelector(".run");
+    if (old) old.replaceWith(node);
+    else list.before(node);
+  };
+
+  const run = () => {
+    const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+    const keep = "fixed" in say;
+    let turns;
+    let waiting = 0;
+    let plan;
+    if (due) {
+      plan = planned();
+      turns = plan.turns.map((one) => one.node);
+      waiting = plan.waiting;
+    } else {
+      turns = order(seed, "", questions.map(() => keep)).map((at) => questions[at]);
+    }
+    // Only the first try of a question counts in the score.
+    const tried = new Set();
+    let right = 0;
+    let at = 0;
+    if (!turns.length) {
+      tell(0);
+      if (!waiting) {
+        const none = element("p", say.nothing, { class: "run", tabindex: "-1" });
+        place(none);
+        return none;
+      }
+      const box = element("div", "", { class: "run ui-card" });
+      box.append(...pause(plan));
+      place(box);
+      return box.firstChild;
+    }
+    tell(waiting);
+
+    const summary = () => {
+      window.courseProgress?.finished();
+      const score = element("p", filled(say.score, { right, all: tried.size }), { tabindex: "-1" });
+      const again = element("button", say.again, { type: "button", class: "ui-chip" });
+      again.addEventListener("click", () => run().focus());
+      const box = element("div", "", { class: "run ui-card" });
+      box.append(score, again);
+      const rest = due ? planned() : null;
+      if (rest && !rest.turns.length && rest.waiting) box.append(...pause(rest));
+      const offer = window.courseProgress?.offer();
+      if (offer) box.append(offer);
+      place(box);
+      tell(0);
+      score.focus();
+    };
+
+    // The type `choice`, also the line to pick. The other types are in course_kinds.js, with the same shape.
+    const choice = (question) => {
+      const choices = [...question.querySelector(".choices").children];
+      const answers = new Map([...question.querySelector(".answers").children].map((li) => [li.dataset.id, li]));
+      const correct = new Set([...answers.values()].filter((li) => "correct" in li.dataset).map((li) => li.dataset.id));
+      const fixed = keep || "fixed" in question.dataset;
+      const id = question.dataset.id;
+      const shown = order(seed, id, choices.map((one) => fixed || "pin" in one.dataset)).map((i) => choices[i]);
+      const many = correct.size > 1;
+      const nodes = [element("p", many ? say.many : say.one)];
+      for (const one of shown) {
+        const label = element("label", "", { class: "choice" });
+        const input = element("input", "", { type: many ? "checkbox" : "radio", name: "choice" });
+        input.value = one.dataset.id;
+        const text = element("span");
+        text.append(...copies(one));
+        label.append(input, text);
+        nodes.push(label);
+      }
+      const read = () => {
+        const picked = nodes.flatMap((node) => [...node.querySelectorAll("input:checked")]).map((input) => input.value);
+        if (!picked.length) return null;
+        const good = picked.length === correct.size && picked.every((pick) => correct.has(pick));
+        // The chosen answer's explanation first, then the correct one, then the others.
+        const ids = shown.map((one) => one.dataset.id);
+        const sorted = [
+          ...ids.filter((one) => picked.includes(one)),
+          ...ids.filter((one) => !picked.includes(one) && correct.has(one)),
+          ...ids.filter((one) => !picked.includes(one) && !correct.has(one)),
+        ];
+        const why = element("ul", "", { class: "answers" });
+        for (const one of sorted) {
+          const item = element("li");
+          if (picked.includes(one)) item.append(element("p", say.yours, { class: "yours" }));
+          item.append(...copies(answers.get(one)));
+          why.append(item);
+        }
+        return { why, result: good ? "right" : "wrong", pick: ids.filter((one) => picked.includes(one)) };
+      };
+      return { nodes, label: say.check, read };
+    };
+
+    const show = () => {
+      const question = turns[at];
+      const kind = question.dataset.type;
+      const tools = { say, element, copies, filled, order, seed };
+      const built = kind ? window.courseKinds[kind](question, tools) : choice(question);
+
+      const form = element("form", "", { class: "run ui-card" });
+      const fields = element("fieldset");
+      const legend = element("legend", filled(say.number, { number: at + 1, all: turns.length }), { tabindex: "-1" });
+      const ask = element("div", "", { id: "ask" });
+      ask.append(...copies(question.querySelector(".ask")));
+      fields.setAttribute("aria-describedby", "ask");
+      fields.append(legend, ask, ...built.nodes);
+      const check = element("button", built.label, { type: "submit", class: "ui-chip" });
+      const result = element("p", "", { role: "status", class: "result", tabindex: "-1" });
+      form.append(fields, check, result);
+
+      // The answer is judged: count it, keep it and offer the next one.
+      const finish = (verdict, pick, text) => {
+        const good = verdict === "right";
+        if (good && !tried.has(question)) right += 1;
+        tried.add(question);
+        // A wrong one comes again in this run, after at least three other questions.
+        if (verdict === "wrong") repeat(turns, at);
+        result.textContent = text;
+        const last = at + 1 === turns.length;
+        const next = element("button", last ? say.finish : say.next, { type: "button", class: "ui-chip" });
+        next.addEventListener("click", () => {
+          at += 1;
+          if (at === turns.length) summary();
+          else show().focus();
+        });
+        form.append(next);
+        result.focus();
+        window.courseProgress?.add({
+          type: "answer",
+          q: `${keyOf(question)}#${question.dataset.id}`,
+          rev: Number(question.dataset.rev),
+          result: verdict,
+          seed,
+          ...(pick ? { pick } : {}),
+        });
+      };
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (check.hidden) return;
+        const got = built.read();
+        if (!got) {
+          result.textContent = built.missing ?? say.none;
+          return;
+        }
+        for (const input of fields.querySelectorAll("input, button")) input.disabled = true;
+        check.hidden = true;
+        if (got.result) {
+          form.append(got.why);
+          finish(got.result, got.pick, got.result === "right" ? say.correct : say.wrong);
+          return;
+        }
+        // The learner rates an answer that nothing can check.
+        const rate = got.rate((verdict, name) => {
+          rate.remove();
+          finish(verdict, undefined, name);
+        });
+        result.textContent = say.rate;
+        form.append(got.why, rate);
+        result.focus();
+        // Only `course.py serve` has a tutor.
+        window.courseTutor?.offer(form, `${keyOf(question)}#${question.dataset.id}`);
+      });
+
+      place(form);
+      return legend;
+    };
+
+    return show();
+  };
+
+  if (due && !(schedule && today())) return;
+  if (due) {
+    const select = element("select");
+    for (const count of [10, 20, 40]) select.append(element("option", String(count), { value: count }));
+    select.value = String(limit());
+    select.addEventListener("change", () => {
+      try {
+        localStorage.setItem(LIMIT, select.value);
+      } catch {
+        // Storage is turned off: the box of the progress says so.
+      }
+      extra = 0;
+      run();
+    });
+    const label = element("label", `${say.limit} `, { class: "limit" });
+    label.append(select);
+    section.append(label);
+  }
+  run();
+  list.hidden = true;
+  // An import or a clear changes what is known.
+  document.addEventListener("course-progress", () => {
+    if (due) run();
+    else tell(0);
+  });
+})();

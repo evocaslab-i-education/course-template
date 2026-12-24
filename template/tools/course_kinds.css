@@ -1,0 +1,9 @@
+/* The question types `output`, `order` and `open`; loaded only by a page that has one of them. */
+.run .typed { display: grid; gap: 0.25rem; }
+.run textarea { width: 100%; box-sizing: border-box; font: inherit; font-family: ui-monospace, monospace; }
+.questions code, .run code { white-space: pre-wrap; }
+.run .lines li, .run .rate { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.run .lines li { margin-block: 0.5rem; }
+.run .lines span { flex: 1 1 100%; min-width: 0; }
+.run .lines button, .run .unused { min-height: 2.75rem; }
+.run .unused { display: flex; gap: 0.5rem; align-items: center; }

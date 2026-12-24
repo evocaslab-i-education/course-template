@@ -1,0 +1,73 @@
+# Hooks run by prek: at commit on the changed files, and in `just check` (and so in CI) on all files.
+# Remote hook repos are pinned by commit SHA with the release tag in a comment.
+default_install_hook_types: [pre-commit]
+default_stages: [pre-commit]
+
+exclude: |
+  (?x)^(
+    \.venv/.*|
+    \.worktrees/.*|
+    build/.*|
+    target/.*|
+    uv\.lock|
+    Cargo\.lock
+    )$
+
+repos:
+-   repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # frozen: v6.0.0
+    hooks:
+    -   id: check-merge-conflict
+        # A git lesson shows conflict markers on purpose.
+        exclude: ^blocks/git-resolve-conflict/
+    -   id: check-yaml
+        exclude: ^\.copier-answers\.yml$
+    -   id: check-toml
+    -   id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+    -   id: end-of-file-fixer
+    -   id: check-added-large-files
+-   repo: local
+    hooks:
+    -   id: needs
+        name: needs.yaml is valid and README table is current
+        entry: sh -c 'needs lint && needs render --check'
+        language: python
+        additional_dependencies: ["evocaslab-needs==0.1.2"]
+        files: ^(needs\.yaml|README\.md)$
+        pass_filenames: false
+    -   id: tierline
+        name: tierline check
+        entry: tierline check
+        language: python
+        additional_dependencies: ["evocaslab-tierline==0.3.3"]
+        files: ^(AGENTS\.md|dev-flow\.toml|justfile|\.pre-commit-config\.yaml|\.github/workflows/.*|docs/architecture/dev-flow/.*)$
+        pass_filenames: false
+    -   id: markdownlint
+        name: markdownlint
+        entry: npx --yes markdownlint-cli2@0.24.2
+        language: system
+        types: [markdown]
+    -   id: course-structure
+        name: course.yaml, the blocks and the paths agree
+        entry: uv run --script tools/course.py check
+        language: system
+        files: ^(course\.yaml|course\.lock\.json|blocks/.*|tools/course.*)$
+        pass_filenames: false
+
+    -   id: ruff-check
+        name: ruff check
+        entry: uv run ruff check --no-fix
+        language: system
+        types: [python]
+    -   id: ruff-format
+        name: ruff format
+        entry: uv run ruff format --check
+        language: system
+        types: [python]
+    -   id: basedpyright
+        name: basedpyright (strict)
+        entry: uv run basedpyright
+        language: system
+        types: [python]
+        pass_filenames: false

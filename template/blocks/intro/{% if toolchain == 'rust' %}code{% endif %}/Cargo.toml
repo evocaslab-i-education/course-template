@@ -1,0 +1,13 @@
+[package]
+name = "intro"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "intro"
+path = "src/main.rs"
+
+[lints]
+workspace = true

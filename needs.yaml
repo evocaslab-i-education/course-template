@@ -1,0 +1,38 @@
+# What this repo needs, by context.
+version: 1
+needs:
+  - kind: tool
+    name: uv
+    contexts: [develop, test, ci]
+    level: required
+    why: runs copier, the tests and the course tool
+    check: command
+    fix: install it from https://docs.astral.sh/uv/getting-started/installation/
+  - kind: tool
+    name: just
+    contexts: [develop, test, ci]
+    level: required
+    why: every command is a recipe
+    check: command
+    fix: "uv tool install rust-just"
+  - kind: tool
+    name: git
+    contexts: [develop, test, ci]
+    level: required
+    why: the rendered courses are git repos
+    check: command
+    fix: "Linux: sudo apt install git; macOS: brew install git"
+  - kind: tool
+    name: node
+    contexts: [develop, test, ci]
+    level: required
+    why: the rendered courses lint their Markdown; the tests run the site's scripts
+    check: command
+    fix: install Node LTS from https://nodejs.org
+  - kind: tool
+    name: cargo
+    contexts: [develop, test, ci]
+    level: required
+    why: the Rust render builds and tests
+    check: command
+    fix: install rustup from https://rustup.rs

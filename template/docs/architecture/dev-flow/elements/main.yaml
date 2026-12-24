@@ -1,0 +1,6 @@
+id: main
+kind: component
+name: "main"
+tags: [tier, final]
+lane: Main
+description: "Student-facing course materials; no deploy. A release is a tag and a changelog generated from the commit lines."

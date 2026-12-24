@@ -1,0 +1,6 @@
+id: t0
+kind: component
+name: "T0 commit"
+tags: [tier]
+lane: Commit
+description: "The prek hooks (`just hooks`) run on the changed files at every commit: the language's linters, markdownlint, yaml, whitespace, needs, course structure (blocks, paths, pins of shared courses in course.lock.json, licences, self-check and hints)."

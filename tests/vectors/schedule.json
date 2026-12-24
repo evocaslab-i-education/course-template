@@ -1,0 +1,32 @@
+[
+  {
+    "name": "right when due climbs 1, 3, 7, 21, 60, then every 60",
+    "answers": [["2026-01-01", "right"], ["2026-01-02", "right"], ["2026-01-05", "right"], ["2026-01-12", "right"], ["2026-02-02", "right"], ["2026-04-03", "right"]],
+    "step": 5, "due": "2026-06-02", "learned": true
+  },
+  {
+    "name": "right before it is due changes nothing",
+    "answers": [["2026-01-01", "right"], ["2026-01-02", "right"], ["2026-01-03", "right"]],
+    "step": 2, "due": "2026-01-05", "learned": true
+  },
+  {
+    "name": "only the first answer of a day counts",
+    "answers": [["2026-01-01", "wrong"], ["2026-01-01", "right"]],
+    "step": 1, "due": "2026-01-02", "learned": false
+  },
+  {
+    "name": "wrong goes back to the first step",
+    "answers": [["2026-01-01", "right"], ["2026-01-02", "right"], ["2026-01-05", "right"], ["2026-01-12", "wrong"], ["2026-01-13", "right"]],
+    "step": 2, "due": "2026-01-16", "learned": true
+  },
+  {
+    "name": "a late wrong answer is not learned",
+    "answers": [["2026-01-01", "right"], ["2026-01-02", "right"], ["2026-01-05", "right"], ["2026-01-12", "wrong"]],
+    "step": 1, "due": "2026-01-13", "learned": false
+  },
+  {
+    "name": "partly keeps the step",
+    "answers": [["2026-01-01", "right"], ["2026-01-02", "right"], ["2026-01-05", "partly"]],
+    "step": 2, "due": "2026-01-08", "learned": false
+  }
+]

@@ -1,0 +1,3 @@
+Copyright (c) 2026 EvoCASLab. All rights reserved.
+
+The mark in brand/masters/ is not covered by the licences of the code and the texts of this repository.

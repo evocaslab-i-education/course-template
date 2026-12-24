@@ -1,0 +1,32 @@
+# The course map (format course/1): a catalogue of atomic blocks and the paths through it.
+# kind: lesson, practice, setup, reference. level: 1 and up. status: stub, draft, ready. requires: block ids.
+# A `ready` lesson or practice has an example, checked exercises, a self-check and hints; `just course` names the gaps.
+# requires names what a text really uses; the order of reading stands in `paths`.
+# importance: core (the default) or optional. An optional block names the blocks that make it useful, and when:
+#   importance: optional
+#   needed_by: [{block: intro, when: {uk: "Коли ...", en: "You ..."}}]
+# A core block never requires an optional one, and a path keeps the order of `requires`.
+# provides: skill ids; `skills` below gives each one its name per language. Optional: coverage (covered, partial, missing), slot, variant, version, see.
+# Blocks of another course (then `requires` and paths accept `git:<block>`, or `block:<course>/<block>`; run `just lock`):
+#   uses:
+#     git: {repo: <owner>/<repo>, commit: <40-character commit>}
+# Optional: publisher (a short name we own, not a GitHub organisation), version (the release, 1.4.0),
+# aliases (old names, here or in a block; a name is never used again).
+# site: the address of the published site (https://<host>/<path>/), for complete `hreflang` links.
+# licence, authors: of the texts; a block may name its own. `visibility: public` once the repo is public.
+format: course/1
+course: {{ name }}
+language: uk
+languages: [uk, en]
+licence: CC-BY-4.0
+authors: EvoCASLab
+skills:
+  {{ toolchain }}-first-program: {uk: "Перша програма", en: "First program"}
+blocks:
+  - {id: intro, kind: lesson, level: 1, requires: [], provides: [{{ toolchain }}-first-program], tags: [{{ toolchain }}], status: draft,
+     title: {uk: "Вступ", en: "Intro"}}
+paths:
+  - id: standard
+    title: {uk: "Стандартний курс", en: "Standard course"}
+    blocks:
+      - intro

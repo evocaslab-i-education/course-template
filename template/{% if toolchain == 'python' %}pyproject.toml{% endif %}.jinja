@@ -1,0 +1,79 @@
+[project]
+name = "{{ name }}"
+version = "0.1.0"
+description = "{{ title }}: course materials, examples and exercises."
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "basedpyright>=1.37.4",
+    # Renders the site (tools/course.py).
+    "markdown-it-py>=3.0.0",
+    "prek>=0.5.12",
+    "pytest>=9.0.0",
+    # Reads course.yaml.
+    "pyyaml>=6.0.2",
+    "ruff>=0.14.0",
+    "types-pyyaml>=6.0.12",
+]
+
+[tool.uv]
+# A new release is used only after a week: a poisoned release is usually pulled within days.
+exclude-newer = "7 days"
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    # D1: missing docstrings; examples explain themselves in comments and README files.
+    "D1",
+    # D203, D213: conflict with D211 and D212, the chosen docstring style.
+    "D203",
+    "D213",
+    # COM812, ISC001: conflict with the formatter.
+    "COM812",
+    "ISC001",
+    # T201: the course examples teach print().
+    "T201",
+    # CPY001: no copyright header in teaching files.
+    "CPY001",
+    # ERA001: commented-out code is used on purpose in examples.
+    "ERA001",
+    # INP001: example folders are not packages (their names have hyphens).
+    "INP001",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"{tests,blocks,qa}/**/test_*.py" = [
+    # S101: pytest uses assert.
+    "S101",
+    # PLR2004: tests compare against literal numbers.
+    "PLR2004",
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.basedpyright]
+typeCheckingMode = "all"
+failOnWarnings = true
+pythonVersion = "3.14"
+include = ["."]
+exclude = [".venv", ".worktrees", ".claude", "build", "**/__pycache__", "**/node_modules"]
+extraPaths = ["tools"]
+# A test imports the examples beside it by name (conftest.py puts each block folder on the import path); blocks are
+# not packages, their folder names have hyphens.
+reportImplicitRelativeImport = false
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers --strict-config --import-mode=importlib"
+testpaths = ["."]
+norecursedirs = [".*", "build", "node_modules", "target"]
+python_files = ["test_*.py"]
+# tools/ holds the course tool; conftest.py adds the block folders (ex_*.py names are unique across blocks).
+pythonpath = ["tools"]

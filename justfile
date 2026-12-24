@@ -1,0 +1,41 @@
+# Course template: one gate, the same locally and in CI.
+set quiet := true
+set positional-arguments := true
+
+# List the recipes.
+default:
+    just --list
+
+# Test the course tool.
+test:
+    uv run --no-project --with pytest --with pyyaml --with markdown-it-py pytest tests -q -p no:cacheprovider
+
+# Build the tool as the installable command and start it.
+install-check:
+    uvx --refresh-package evocaslab-course-tool --from . course --help >/dev/null
+
+# Copy the static files of the UI kit at a tag into the template, checked with the kit's manifest.
+ui-update tag:
+    uv run --script scripts/update_ui.py "$@"
+
+# Pin a release of Atlas, which draws the technology tree, by the hashes of its archives.
+atlas-update version:
+    uv run --script scripts/update_atlas.py "$@"
+
+# Print the tool's version and the commit of this checkout: the commit is what a course pins.
+version:
+    echo "course tool $(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml), commit $(git rev-parse HEAD) ($(git describe --always --tags --dirty))"
+
+# Render both toolchains and run each course's own gate.
+render *toolchains:
+    scripts/render-check.sh "$@"
+
+# The full gate: what CI runs.
+check: test install-check render
+
+# Scan for risks before publishing (needs `ommascan` on PATH and OMMASCAN_RULES, its rules folder).
+scan:
+    ommascan scan static . --rules "${OMMASCAN_RULES:?set OMMASCAN_RULES to the ommascan rules folder}" --preset public --format result
+
+# A second name of the full gate, the same in all our repos.
+q-check: check

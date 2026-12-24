@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.basedpyright/
+node_modules/
+target/
+build/
+.worktrees/
+.claude/worktrees/
+.env
+# No student data in git: submissions, grades and personal notes stay outside the repo.
+submissions/
+students/

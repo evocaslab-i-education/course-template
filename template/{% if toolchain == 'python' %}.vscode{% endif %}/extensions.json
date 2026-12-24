@@ -1,0 +1,11 @@
+{
+  "recommendations": [
+    "ms-python.python",
+    "ms-python.debugpy",
+    "charliermarsh.ruff",
+    "detachhead.basedpyright",
+    "davidanson.vscode-markdownlint",
+    "eamodio.gitlens"
+  ],
+  "unwantedRecommendations": ["ms-python.vscode-pylance"]
+}

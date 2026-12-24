@@ -1,0 +1,7 @@
+"""Tests import each block's `ex_*.py` by name, so every block folder is on the import path."""
+
+import sys
+from pathlib import Path
+
+BLOCKS = Path(__file__).parent / "blocks"
+sys.path[0:0] = sorted(str(path) for path in BLOCKS.iterdir() if path.is_dir())

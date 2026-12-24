@@ -1,0 +1,59 @@
+# The course tool as an installable command, from the same files that the template renders:
+#   uvx --from "git+https://github.com/<owner>/course-template@<commit>" course check
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "evocaslab-course-tool"
+version = "0.1.0"
+description = "Checks a course of format course/1, links it to other courses and builds its site."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT OR Apache-2.0"
+# Installed from git, never published to a package registry.
+classifiers = ["Private :: Do Not Upload"]
+license-files = ["LICENSE-MIT", "LICENSE-APACHE"]
+dependencies = ["markdown-it-py>=3.0.0", "pyyaml>=6.0.2"]
+
+[project.scripts]
+course = "course:main"
+
+# uv rebuilds a local folder only when one of these changes; by default it looks at pyproject.toml alone
+# and starts an old build of the tool.
+[tool.uv]
+cache-keys = [{ file = "pyproject.toml" }, { file = "template/tools/**" }]
+
+[tool.hatch.build.targets.wheel]
+bypass-selection = true
+
+[tool.hatch.build.targets.wheel.force-include]
+"template/tools/course.py" = "course.py"
+"template/tools/course_agent.py" = "course_agent.py"
+"template/tools/course_atlas.json" = "course_atlas.json"
+"template/tools/course_atlas.py" = "course_atlas.py"
+"template/tools/course_check.py" = "course_check.py"
+"template/tools/course_definitions.py" = "course_definitions.py"
+"template/tools/course_exercises.py" = "course_exercises.py"
+"template/tools/course_map.py" = "course_map.py"
+"template/tools/course_markdown.py" = "course_markdown.py"
+"template/tools/course_mcp.py" = "course_mcp.py"
+"template/tools/course_mcp_tools.py" = "course_mcp_tools.py"
+"template/tools/course_optional.py" = "course_optional.py"
+"template/tools/course_quiz.py" = "course_quiz.py"
+"template/tools/course_serve.py" = "course_serve.py"
+"template/tools/course_site.py" = "course_site.py"
+"template/tools/course_sources.py" = "course_sources.py"
+"template/tools/course_study.py" = "course_study.py"
+"template/tools/course_tree.py" = "course_tree.py"
+"template/tools/course_tutor.py" = "course_tutor.py"
+"template/tools/course_tutor.js" = "course_tutor.js"
+"template/tools/course.css" = "course.css"
+"template/tools/course.js" = "course.js"
+"template/tools/course_quiz.js" = "course_quiz.js"
+"template/tools/course_kinds.css" = "course_kinds.css"
+"template/tools/course_kinds.js" = "course_kinds.js"
+"template/tools/course_schedule.js" = "course_schedule.js"
+"template/tools/course_progress.js" = "course_progress.js"
+"template/tools/course_ui" = "course_ui"
+"template/tools/course_words" = "course_words"

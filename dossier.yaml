@@ -1,0 +1,22 @@
+# The repo dossier: which documents explain this repo. Checked by `dossier check`.
+schema: 1
+kind: web
+parts:
+  identity:
+    present: [brand/brand.yaml, docs/brand.md]
+  purpose:
+    present: [README.md]
+  reasoning:
+    present: [ARCHITECTURE.md]
+  design:
+    present: [ARCHITECTURE.md, docs/user-stories.md]
+  contract:
+    present: [README.md, CHANGELOG.md, copier.yml]
+  trust:
+    present: [LICENSE-MIT, LICENSE-APACHE, LICENSE-CONTENT.md, SECURITY.md]
+  help:
+    present: [CONTRIBUTING.md, SUPPORT.md]
+  agents:
+    present: [AGENTS.md, skills/course-template/SKILL.md]
+boundaries: # both rendered courses run their own gate
+  cmd: [scripts/render-check.sh]

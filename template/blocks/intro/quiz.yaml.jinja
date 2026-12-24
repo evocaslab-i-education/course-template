@@ -1,0 +1,27 @@
+# The quiz of the block (format quiz/1): every choice says why it is right or wrong, in every language.
+format: quiz/1
+questions:
+  - id: run-the-example
+    section: 1
+    kind: recall
+    prompt: {en: "Which command runs the first program?", uk: "Яка команда запускає першу програму?"}
+    choices:
+      - id: run
+        correct: true
+        text: {en: "`{% if toolchain == 'python' %}uv run python blocks/intro/ex_hello.py{% else %}cargo run -p intro{% endif %}`", uk: "`{% if toolchain == 'python' %}uv run python blocks/intro/ex_hello.py{% else %}cargo run -p intro{% endif %}`"}
+        why: {en: "It starts the program of this block.", uk: "Вона запускає програму цього блоку."}
+      - id: test
+        text: {en: "`{% if toolchain == 'python' %}uv run pytest blocks/intro{% else %}cargo test -p intro{% endif %}`", uk: "`{% if toolchain == 'python' %}uv run pytest blocks/intro{% else %}cargo test -p intro{% endif %}`"}
+        why: {en: "This runs the tests of the block, not the program.", uk: "Це запускає тести блоку, а не програму."}
+  - id: what-a-test-does
+    section: 1
+    kind: recall
+    prompt: {en: "What does a test of this block tell you?", uk: "Що показує тест цього блоку?"}
+    choices:
+      - id: behaves
+        correct: true
+        text: {en: "Whether the code does what the test expects", uk: "Чи робить код те, чого очікує тест"}
+        why: {en: "A test calls the code and compares the result with an expected one.", uk: "Тест викликає код і порівнює результат з очікуваним."}
+      - id: all-inputs
+        text: {en: "That the code is right for every input", uk: "Що код правильний для будь-яких даних"}
+        why: {en: "A test checks only the cases that it names.", uk: "Тест перевіряє лише ті випадки, які в ньому названо."}

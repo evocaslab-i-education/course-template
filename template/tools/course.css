@@ -1,0 +1,92 @@
+/* The course site on the tokens and parts of the UI kit (ui/, evocaslab/ui): this file holds layout and the tree,
+   and no colour of its own. Light and dark come from ui/tokens.css. */
+:root {
+  --ui-accent: var(--ui-primary);
+  --ui-lang-border: var(--ui-border-strong);
+  --ui-lang-on-accent: var(--ui-on-primary);
+}
+body {
+  max-width: 46rem;
+  margin: 1rem auto 2rem;
+  padding: 0 1rem;
+  font: 1.05rem/1.6 system-ui, sans-serif;
+  color: var(--ui-ink);
+  background: var(--ui-paper);
+  overflow-wrap: break-word;
+}
+header { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; font-size: 0.95rem; }
+nav { flex: 1 1 14rem; }
+nav a { display: inline-block; padding-block: 0.3rem; }
+/* The kit shows radio buttons that do nothing without its script. */
+ui-theme-switch:not(:defined) { display: none; }
+.ui-lang { flex-wrap: wrap; }
+a { color: var(--ui-primary-text); }
+:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+pre, td, th { border: 1px solid var(--ui-border-strong); }
+pre { overflow: auto; padding: 0.8rem; border-radius: var(--ui-control-radius); background: var(--ui-surface); }
+table { display: block; overflow-x: auto; border-collapse: collapse; }
+td, th { padding: 0.2rem 0.6rem; }
+summary { min-height: 1.8rem; cursor: pointer; }
+input[type="checkbox"] { width: 1.5rem; height: 1.5rem; vertical-align: middle; accent-color: var(--ui-primary); }
+[hidden] { display: none !important; }
+.only-read { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ui-card > :is(h2, p) { margin: 0; }
+
+/* The technology tree: a drawing that scrolls in its own box, then the list. */
+.legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin-block: 0.5rem; padding: 0; list-style: none; }
+.drawing { overflow-x: auto; border: 1px solid var(--ui-border-strong); border-radius: var(--ui-card-radius); }
+.drawing svg { display: block; margin: 0 auto; font: 14px/1.2 system-ui, sans-serif; }
+.drawing .lines { fill: none; stroke: var(--ui-border-strong); stroke-width: 1.5; }
+.drawing .useful { stroke-dasharray: 3 4; }
+/* The parts of a picture by Atlas: its own colours give way to the tokens. */
+.drawing .f-bg { fill: none; }
+.drawing .f-arrow { stroke: var(--ui-border-strong); }
+.drawing .f-head { fill: var(--ui-border-strong); }
+.box.linked:not(.optional) rect { rx: 0; }
+.box .mark { font-size: 12px; }
+.box { text-decoration: none; }
+.box rect { fill: var(--ui-surface-sunken); stroke: var(--ui-border-strong); stroke-width: 1.5; }
+.box text { fill: var(--ui-ink); }
+.box:hover rect { stroke-width: 3; }
+.box.optional rect { stroke-dasharray: 6 4; }
+.box .note { font-size: 11px; }
+.box[data-state="done"] rect {
+  fill: color-mix(in srgb, var(--ui-primary) 22%, var(--ui-surface));
+  stroke: var(--ui-primary);
+}
+.box[data-state="available"] rect { fill: var(--ui-surface); stroke: var(--ui-ink); stroke-width: 2.5; }
+.blocks { list-style: none; padding: 0; }
+.blocks li { position: relative; margin: 0.6rem 0; border-inline-start: 6px solid var(--ui-border-strong); }
+.blocks li[data-state="done"] { border-inline-start-color: var(--ui-primary); }
+.blocks li[data-state="available"] { border-inline-start-color: var(--ui-ink); }
+.blocks p { color: var(--ui-muted); }
+.blocks .title { font-weight: 600; }
+@media (forced-colors: active) {
+  .box rect { stroke: CanvasText; }
+}
+@media print {
+  .drawing, button, label, .ui-lang { display: none; }
+}
+
+/* The quiz: a list with closed answers, or one question at a time. A choice is as large as a touch target. */
+.questions > li { margin-block: 1rem; }
+.run { margin-block: 1rem; }
+/* The card is a grid: without these a long word in an answer widens the page. */
+.run { overflow-wrap: anywhere; }
+.run > * { min-width: 0; }
+.run fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.run legend { padding: 0; font-weight: 600; }
+.run .choice { display: flex; gap: 0.75rem; align-items: center; min-height: 2.75rem; cursor: pointer; }
+.run input { flex: none; width: 1.5rem; height: 1.5rem; margin: 0; accent-color: var(--ui-primary); }
+.run .choice > span { min-width: 0; }
+.run button { justify-self: start; }
+.run .result:not(:empty) { font-weight: 600; }
+.standing p, p.from { margin-block: 0.5rem; }
+.limit select { min-height: 2.75rem; margin-inline-start: 0.5rem; }
+.answers > li { margin-block: 0.5rem; }
+.answers p { margin: 0; }
+
+/* The answer log: export, import and warnings, at the end of every page. */
+#progress { margin-block-start: 2rem; border-block-start: 1px solid var(--ui-border-strong); }
+#progress [role="alert"]:not(:empty) { padding: 0.5rem 0.75rem; border: 2px solid var(--ui-ink); font-weight: 600; }
+#progress input { max-width: 100%; font: inherit; color: inherit; }
