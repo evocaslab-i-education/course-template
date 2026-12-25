@@ -443,6 +443,12 @@
     marks: () => session.store.marks(),
     history: () => session.store.history(),
     blocks: () => session.store.blocks(),
+    events: () => session.store.events(),
+    absorb(events) {
+      session.store.absorb(events);
+      changed();
+      void session.flush();
+    },
     today: () => session.store.today(),
     mark(block, was, done) {
       session.store.mark(block, was, done, window.courseUpdates?.version(block));

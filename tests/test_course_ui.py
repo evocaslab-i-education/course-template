@@ -56,6 +56,12 @@ def test_the_rarer_types_cost_only_their_own_pages(tmp_path: Path) -> None:
     assert own < 3000
 
 
+def test_the_list_of_exercises_costs_only_its_own_pages(out: Path, tmp_path: Path) -> None:
+    page = (out / "blocks" / "one" / "en.html").read_text(encoding="utf-8")
+    assert "course_results.js" not in page
+    assert len(gzip.compress((out / "course_results.js").read_bytes())) < 1500
+
+
 def test_the_theme_switch_speaks_the_language_of_the_page(out: Path) -> None:
     page = (out / "tree.uk.html").read_text(encoding="utf-8")
     assert "<legend>Тема</legend>" in page

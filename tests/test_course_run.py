@@ -5,13 +5,17 @@ from __future__ import annotations
 import json
 import os
 import sys
+import threading
 import time
+import urllib.request
 from pathlib import Path
 from typing import Any
 
 import course
 import course_fixes
 import course_run
+import course_serve
+import course_tutor
 import pytest
 from test_course_links import block, manifest, write_course
 
@@ -228,3 +232,30 @@ def test_rust_output_gives_file_and_line(tmp_path: Path) -> None:
     assert course_run.broken(tmp_path, ".rs", RUST_BROKEN) == course_run.Failure(
         "blocks/one/code/src/lib.rs", 4, "error[E0308]: mismatched types"
     )
+
+
+def test_a_passed_exercise_is_on_the_served_page(
+    root: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _ = (root / "blocks" / "one" / "ex_numbers.py").write_text(SOLVED_FIRST, "utf-8")
+    assert run(root, capsys, "check", "one/1")[0] == 0
+    tutor = course_tutor.Tutor(course_tutor.model_address("http://127.0.0.1:9/v1"), "", 1)
+    server = course_serve.prepare_server(root, tmp_path / "served", 0, tutor)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        base = f"http://127.0.0.1:{server.server_address[1]}"
+        with urllib.request.urlopen(f"{base}/blocks/one/en.html") as answer:
+            page = answer.read().decode()
+        with urllib.request.urlopen(f"{base}{course_serve.RESULTS}") as answer:
+            served = json.loads(answer.read())
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert f'<meta name="course-results" content="{course_serve.RESULTS}">' in page
+    assert 'data-block="demo/one"' in page
+    assert 'data-n="2" data-file="blocks/one/ex_numbers.py" data-line="6"' in page
+    assert "../../course_results.js" in page
+    assert served["root"] == root.resolve().as_posix()
+    assert [(event["q"], event["result"]) for event in served["events"]] == [
+        ("demo/one#exercise-1", "right")
+    ]

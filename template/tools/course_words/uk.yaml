@@ -103,6 +103,14 @@ home:
   tree: Як теми спираються одна на одну й що вже можна починати.
   offline: Без мережі
 site:
+  exercises: Вправи
+  exercise_open: ще не перевірено
+  exercise_passed: пройдено
+  exercise_failed: остання перевірка не пройшла
+  exercise_how: 'Перевірте вправу з редактора або запустіть: uv run --script {command}. Із `course.py serve`
+    результат з’явиться тут сам; інакше імпортуйте build/course-progress.json.'
+  open_vscode: Відкрити у VS Code
+  open_zed: Відкрити в Zed
   menu: Меню
   skip: До тексту
   crumbs: Ви тут
