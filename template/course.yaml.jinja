@@ -16,6 +16,10 @@
 # licence, authors: of the texts; a block may name its own. `visibility: public` once the repo is public.
 # title, description: what the first page of the site says, one line per language; add the `uk` title below.
 # minutes: in a block, about how long it takes a learner.
+# version: in a block, 1 when it is not written. Raise it when a learner who finished the block should hear of it, and
+# say in the same commit what changed: kind fix (nothing to do), added (worth a look) or changed (repeat this part).
+#   version: 2
+#   changes: [{version: 2, date: 2026-12-25, kind: added, text: {uk: "Додано ...", en: "Added ..."}}]
 format: course/1
 course: {{ name }}
 title: {en: {{ title | tojson }}}

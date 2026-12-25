@@ -15,7 +15,7 @@
     const codes = wanted.map((lang) => lang.toLowerCase().split("-")[0]);
     const found = codes.map((code) => links.find((link) => link.dataset.lang === code)).find(Boolean);
     if (found && found.dataset.lang !== document.documentElement.lang) {
-      // A learning system opens the start page with a code: it goes along.
+      // A learning system opened the start page: the page in this language connects to it.
       const there = window.courseProgress.carry(found.href);
       if (there) location.replace(there);
     }

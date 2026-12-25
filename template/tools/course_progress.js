@@ -222,12 +222,17 @@
     };
 
     const history = () => current().events.filter((event) => event.type === "answer");
+    // The marks of all blocks as events, for course_updates.js.
+    const blocks = () => current().events.filter((event) => event.type === "block");
     const answers = () => history().length;
-    const mark = (block, was, done) => add({ type: "block", block, done }, [block, ...was]);
+    // `version` of the block that was finished: optional, and any reader may ignore it.
+    const mark = (block, was, done, version) =>
+      add({ type: "block", block, done, ...(done && version ? { version } : {}) }, [block, ...was]);
 
     return {
       add,
       history,
+      blocks,
       marks,
       mark,
       events: () => current().events,
@@ -235,12 +240,6 @@
       absorb(events) {
         const good = settle({ format: FORMAT, events }, clock()).events;
         if (good.length) save(merge(current(), { format: FORMAT, events: good }));
-      },
-      // Take every mark back with an event, so that it is taken back on the other side too.
-      unmark() {
-        const done = new Map();
-        for (const event of current().events) if (event.type === "block") done.set(event.block, event.done);
-        for (const [block, yes] of done) if (yes) mark(block, [], false);
       },
       // A log that cannot be read is exported as it is, or beside the answers given since.
       exportText() {
@@ -310,9 +309,9 @@
     };
   };
 
-  // What a learning system, or the page before, put at the end of a fragment, and the rest of it.
+  // The end of a fragment that is for course_live.js, and the rest of it.
   const split = (hash) => {
-    const found = /(?:^#?|&)lms-(code|live)=([\w.-]*)$/.exec(hash);
+    const found = /(?:^#?|&)lms-(connect|code)=?([\w-]*)$/.exec(hash);
     return found && { rest: hash.slice(0, found.index), kind: found[1], value: found[2] };
   };
 
@@ -325,17 +324,35 @@
   } catch {
     // Storage is turned off: the page says so.
   }
-  // Taken out at once: an address may be copied, and the browser keeps it in its history.
-  const opened = split(location.hash);
-  if (opened) {
+  // What this tab keeps for course_live.js. Taken out at once: every course of this address can read it there.
+  const { src } = document.currentScript;
+  const root = new URL(".", src).href;
+  const keys = { next: `course-live-next/${root}`, asked: `course-live-asked/${root}` };
+  let tab = null;
+  const take = (key) => {
+    try {
+      tab = window.sessionStorage;
+      const kept = JSON.parse(tab.getItem(key));
+      tab.removeItem(key);
+      return kept;
+    } catch {
+      return null;
+    }
+  };
+  const next = take(keys.next);
+  const asked = take(keys.asked);
+  // Out of the address at once too: the browser keeps that in its history.
+  const strip = (rest) => {
     history.replaceState(null, "", `${location.pathname}${location.search}`);
-    if (opened.rest) location.replace(opened.rest);
-  }
+    if (/^#./.test(rest ?? "")) location.replace(rest);
+  };
+  const opened = split(location.hash);
+  if (opened) strip(opened.rest || asked?.rest);
   const plain = createStore(storage);
   // The log of this browser. When a learning system opened the site, one in memory until course_live.js is here.
   const local = (store, state) => ({ store, state: () => state, live: () => false, unsent: () => 0, flush() {} });
   let leaving = false;
-  const isOpened = Boolean(opened || history.state?.courseLive);
+  const isOpened = Boolean(opened || next || asked || history.state?.courseLive);
   let session = isOpened ? local(createStore(memory()), "opening") : local(plain, "off");
   const box = document.getElementById("progress");
   const say = box.dataset;
@@ -399,30 +416,8 @@
     box.querySelector(".weak").replaceChildren(...(found.length ? [heading, make("p", say.weakRule), list] : []));
   };
 
-  // What a learner may expect of the sending. Set only on a change: it is read out.
-  const told = [...document.querySelectorAll("[data-private]")].map((line) => [line, line.textContent]);
-  const sending = () => {
-    const state = session.state();
-    const live = session.live() || state === "opening";
-    for (const [line, before] of told) {
-      const text = live ? say.liveAbout : before;
-      if (line.textContent !== text) line.textContent = text;
-    }
-    const notes = {
-      waiting: say.liveWaiting.replace("{count}", String(session.unsent())),
-      expired: say.liveExpired,
-      ended: say.liveEnded,
-      none: say.liveNone,
-      refused: say.liveRefused,
-    };
-    const line = box.querySelector(".live");
-    const note = notes[state] ?? "";
-    if (line.textContent !== note) line.textContent = note;
-  };
-
   const update = () => {
     weak();
-    sending();
     const state = session.store.state();
     const found = [
       state.unreadable ? say.unreadable : state.unsaved ? say.unsaved : "",
@@ -444,12 +439,13 @@
   };
 
   window.courseProgress = {
-    // Asked each time: the log may change to the learner's own one after the page is shown.
+    // The log may change to the learner's own one after the page is shown.
     marks: () => session.store.marks(),
     history: () => session.store.history(),
+    blocks: () => session.store.blocks(),
     today: () => session.store.today(),
     mark(block, was, done) {
-      session.store.mark(block, was, done);
+      session.store.mark(block, was, done, window.courseUpdates?.version(block));
       update();
       void session.flush();
     },
@@ -461,20 +457,20 @@
     clear() {
       const live = session.live();
       // The other side keeps what it got: there a mark goes only with an event that takes it back.
-      if (live) session.store.unmark();
+      if (live) session.unmark();
       else session.store.clear();
       status.textContent = live ? say.liveCleared : say.cleared;
       changed();
       void session.flush();
     },
     offer,
-    // course.js leaves the start page for the learner's language: the unused code goes along. Null: stay here.
+    // course.js leaves the start page for the learner's language: that page connects then. Null: stay here.
     carry(href) {
       if (!isOpened) return href;
-      if (!opened) return null;
-      const carried = `${href}#lms-${opened.kind}=${opened.value}`;
+      if (opened?.kind !== "connect") return null;
       leaving = true;
-      return carried;
+      if (asked) tab.setItem(keys.asked, JSON.stringify(asked));
+      return `${href}#lms-connect`;
     },
     // A quiz is done: ask the browser not to drop the storage when the disk is full.
     finished() {
@@ -509,8 +505,7 @@
   window.addEventListener("storage", update);
   box.hidden = false;
   if (isOpened) {
-    const { src } = document.currentScript;
-    // After every script of the page: course.js may take the code along to another page, and it works once.
+    // After every script of the page: course.js may go to another page, which connects instead.
     document.addEventListener("DOMContentLoaded", () => {
       if (leaving) return;
       const early = session.store;
@@ -519,18 +514,24 @@
       script.addEventListener("load", () => {
         const named = (name) => createStore(storage, undefined, name);
         const shown = () => update();
-        session = window.courseLive.open(opened, { plain, named, early, storage, changed, shown });
+        const found = { found: opened, next, asked, tab, keys };
+        session = window.courseLive.open(found, { plain, named, early, storage, changed, shown });
         changed();
       });
       script.addEventListener("error", () => {
         plain.absorb(early.events());
         session = local(plain, "none");
+        box.querySelector(".live").textContent = say.liveNone;
         changed();
       });
       document.head.append(script);
     });
   }
-  // The learning system opened this very page again, in this tab.
-  window.addEventListener("hashchange", () => split(location.hash) && location.reload());
+  // Connect again. A code that nobody asked for only goes out of the address.
+  window.addEventListener("hashchange", () => {
+    const found = split(location.hash);
+    if (found?.kind === "connect") location.reload();
+    else if (found) strip(found.rest);
+  });
   update();
 })();

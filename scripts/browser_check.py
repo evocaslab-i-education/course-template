@@ -437,7 +437,7 @@ def answer_log(browser: Browser, base: str, work: Path, errors: list[str]) -> No
     page = watched(second.new_page(), errors)
     page.on("dialog", lambda dialog: dialog.accept())
     _ = page.goto(f"{base}/blocks/one/en.html")
-    status = page.locator("#progress [role=status]")
+    status = page.locator("#progress [role=status]:not(.live)")
     page.locator("#progress summary").click()
     expect(page.locator("#mark-done input")).not_to_be_checked()
     choose(page, saved)
@@ -461,7 +461,7 @@ def answer_log(browser: Browser, base: str, work: Path, errors: list[str]) -> No
     expect(page.locator("li[data-state=done]")).to_have_count(1)
     page.locator("#reset").click()
     expect(page.locator("li[data-state=done]")).to_have_count(0)
-    expect(page.locator("#progress [role=status]")).to_contain_text("Cleared")
+    expect(page.locator("#progress [role=status]:not(.live)")).to_contain_text("Cleared")
     assert page.evaluate(STORED) is None
     second.close()
 
@@ -591,6 +591,161 @@ def first_page(browser: Browser, work: Path, errors: list[str]) -> None:
     expect(page.locator('[data-path="full"]')).to_be_visible()
     expect(page.locator("#search")).to_be_hidden()
     expect(page.locator("#today")).to_be_hidden()
+    context.close()
+
+
+def build_tree(work: Path, name: str, version: int) -> str:
+    """Serve a course of five blocks whose first one is at `version`."""
+    course = work / name
+    shutil.rmtree(course, ignore_errors=True)
+    entries = ", ".join(
+        f"{{version: {n}, date: 2099-01-0{n}, kind: added, text: {{uk: 'Нове {n}.', en: 'New {n}.'}}}}"
+        for n in range(2, version + 1)
+    )
+    blocks = (
+        block("one", more=f", version: {version}, minutes: 45, changes: [{entries}]")
+        + block("two", "one")
+        + block("three", "one")
+        + block("four", "two, three")
+        + block("five", "four")
+    )
+    write_course(course, manifest("demo", blocks))
+    out = work / f"{name}-site"
+    _ = course_site.build_site(course, out)
+    return serve(out)
+
+
+def way(browser: Browser, work: Path, errors: list[str]) -> None:
+    """Choose a block in the tree by mouse and by keyboard; its missing blocks come in order."""
+    base = build_tree(work, "way", 1)
+    context = browser.new_context(viewport={"width": 1280, "height": 900})
+    page = watched(context.new_page(), errors)
+    _ = page.goto(f"{base}/tree.en.html")
+    panel = page.locator("#panel")
+    expect(panel).to_be_hidden()
+    page.locator('.box[data-block="demo/four"]').click()
+    expect(panel).to_be_focused()
+    expect(panel.locator("h2")).to_have_text("four EN")
+    expect(panel.locator(".way-list li")).to_have_text(["one EN", "two EN", "three EN"])
+    expect(panel.locator(".panel-after")).to_contain_text("five EN")
+    expect(page.locator('.box[data-block="demo/three"] .mark')).to_have_text("3")
+    expect(page.locator('.box[data-block="demo/five"]')).to_have_attribute("data-role", "after")
+    page.keyboard.press("Escape")
+    expect(panel).to_be_hidden()
+    expect(page.locator('.box[data-block="demo/three"] .mark')).to_have_text("◇")
+    # A mark in the list changes the way.
+    page.locator("#block-one input").check()
+    button = page.locator("#block-four .way")
+    press(page, button)
+    expect(panel).to_be_focused()
+    expect(panel.locator(".way-list li")).to_have_text(["two EN", "three EN"])
+    expect(page.locator("#block-one .relation")).to_have_text("Needed, done")
+    expect(page.locator("#block-three .relation")).to_have_text("On the way: 2")
+    panel.get_by_role("button", name="Close").press("Enter")
+    expect(button).to_be_focused()
+    # On a phone the list is the tree, and a link from a block opens its way.
+    page.set_viewport_size({"width": 320, "height": 800})
+    _ = page.goto(f"{base}/blocks/five/en.html")
+    page.get_by_role("link", name="Show it in the tree").click()
+    expect(page.locator(".drawing")).to_be_hidden()
+    expect(page.locator("#block-five #panel")).to_be_visible()
+    assert overflow(page) <= 0, f"way: sideways {overflow(page)}px"
+    # The end of a block names what can start now.
+    _ = page.goto(f"{base}/blocks/two/en.html")
+    expect(page.locator("#opens h2")).to_have_text("What this block opens")
+    page.locator("#mark-done input").check()
+    expect(page.locator("#opens li .state")).to_contain_text("Still needs: three EN")
+    _ = page.goto(f"{base}/blocks/three/en.html")
+    page.locator("#mark-done input").check()
+    expect(page.locator("#opens h2")).to_have_text("You can now start")
+    assert overflow(page) <= 0, f"opens: sideways {overflow(page)}px"
+    context.close()
+
+
+def live_links(browser: Browser, work: Path, errors: list[str]) -> None:
+    """With live progress, drawn (SVG) links and links of the panel open connected pages."""
+    base = build_tree(work, "live", 1)
+    context = browser.new_context(viewport={"width": 1280, "height": 900})
+    lms = "https://lms.example.org"
+    token = {"token": "t" * 64, "expires_in": 3600, "log": "ann", "session": "first"}
+
+    def answer(route: Route) -> None:
+        address, method = route.request.url, route.request.method
+        headers = {
+            "access-control-allow-origin": "*",
+            "access-control-allow-headers": "*, authorization",
+        }
+        if address.startswith(f"{lms}/connect"):
+            back = "decodeURIComponent(location.hash.split('&page=')[1]) + '#lms-code=good'"
+            route.fulfill(
+                content_type="text/html", body=f"<script>location.replace({back})</script>"
+            )
+        elif address.endswith("/-/live.json"):
+            route.fulfill(
+                json={"format": "course-live/1", "url": f"{lms}/live", "connect": f"{lms}/connect"}
+            )
+        elif address.endswith("/token"):
+            route.fulfill(json=token, headers=headers)
+        elif method == "GET":
+            route.fulfill(json={"format": "course-progress/2", "events": []}, headers=headers)
+        else:
+            route.fulfill(json={"added": 0}, headers=headers)
+
+    context.route(re.compile(r"/-/live\.json$|^https://lms\.example\.org/"), answer)
+
+    def connected(page: Page) -> None:
+        page.wait_for_function("history.state?.courseLive")
+        assert "lms-" not in page.url, page.url
+
+    page = watched(context.new_page(), errors)
+    _ = page.goto(f"{base}/tree.en.html#lms-connect")
+    connected(page)
+    drawn = page.locator('.box[data-block="demo/four"]')
+    drawn.click()
+    listed = page.locator("#panel .way-list a").first
+    expect(listed).to_be_visible()
+    for link in (drawn, listed):
+        with context.expect_page() as opened:
+            link.click(modifiers=["Control"])
+        connected(opened.value)
+        opened.value.close()
+    listed.click()
+    page.wait_for_url("**/blocks/one/en.html")
+    connected(page)
+    assert page.evaluate("sessionStorage.length") == 0, "the access stayed in the tab's storage"
+    context.close()
+
+
+def updated(browser: Browser, work: Path, errors: list[str]) -> None:
+    """A block finished at version 1 says what version 3 brought, and stays done."""
+    old, new = build_tree(work, "before", 1), build_tree(work, "after", 3)
+    context = browser.new_context(viewport={"width": 320, "height": 800})
+    page = watched(context.new_page(), errors)
+    _ = page.goto(f"{old}/blocks/one/en.html")
+    page.locator("#mark-done input").check()
+    saved = page.evaluate(STORED)
+    assert json.loads(saved)["events"][-1]["version"] == 1
+    _ = page.goto(f"{new}/blocks/one/en.html")
+    box = page.locator("#updated")
+    expect(box).to_be_hidden()
+    page.evaluate("text => localStorage.setItem('course-progress/2', text)", saved)
+    _ = page.reload()
+    expect(box).to_contain_text("New 3.")
+    expect(box).to_contain_text("New 2.")
+    expect(page.locator("#mark-done input")).to_be_checked()
+    assert overflow(page) <= 0, f"updated: sideways {overflow(page)}px"
+    _ = page.screenshot(path=work / "updated.png")
+    _ = page.goto(f"{new}/index.en.html")
+    expect(page.locator("#updated-count")).to_contain_text("1")
+    _ = page.goto(f"{new}/news.en.html")
+    expect(page.locator(".news .updated:visible")).to_have_count(2)
+    _ = page.goto(f"{new}/blocks/one/en.html")
+    press(page, box.get_by_role("button"))
+    expect(box).to_be_hidden()
+    expect(page.locator("#mark-done input")).to_be_checked()
+    _ = page.reload()
+    expect(box).to_be_hidden()
+    expect(page.locator("#mark-done input")).to_be_checked()
     context.close()
 
 
@@ -963,6 +1118,12 @@ def main() -> None:
         print("scripts off: ok")
         first_page(browser, work, errors)
         print("first page, paths, search, copy: ok")
+        way(browser, work, errors)
+        print("the way to a block, what it opens: ok")
+        live_links(browser, work, errors)
+        print("live progress, links of the tree: ok")
+        updated(browser, work, errors)
+        print("updated since it was finished: ok")
         looks(browser, base, work, errors)
         print("320 px, light and dark, en and uk: ok")
         answer_log(browser, base, work, errors)

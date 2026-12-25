@@ -47,6 +47,7 @@ a clean checkout and refuses `null`.
 | `title` | per language |
 | `kind` | `lesson`, `practice`, `setup` or `reference` |
 | `version` | the `version` of the block, 1 when it names none; it rises when the content changes much |
+| `changes` | what its versions changed, the newest first: `version`, `date` (`2026-12-25`), `kind`, `text` per language |
 | `level` | 1 and up |
 | `status` | `stub`, `draft` or `ready` |
 | `step` | 1 for a block without requirements, else one more than the latest it requires |
@@ -56,41 +57,70 @@ a clean checkout and refuses `null`.
 | `provides` | skill ids |
 | `url` | per language: the page, relative to the root of the site, or an `https:` address when the site has no page |
 
+`kind` says what a learner who finished the block does about a change: `fix` nothing, `added` have a look, `changed`
+repeat that part. A block of another course may have a raised `version` and no entry for it.
+
 ## Progress
 
 The answer log that a learner exports (`course-progress/2`) names a question `<progress>#<question id>` and a finished
 block by `progress`. So a host joins a log with this file through `progress` and `was`.
 
+An event that marks a block done may hold `version`, the `version` of the block at that moment (a whole number, 1 and
+up). It is optional: a log without it is as good, and a reader that does not know it ignores it, as any unknown key.
+The site compares it with `changes` to say "updated since you finished it"; without it the day of the event decides,
+against the `date` of each change. A higher version never undoes a done mark: a host must not either. "I have seen
+this" writes one more done event with the current version.
+
 ## Live progress (`course-live/1`)
 
-A host that knows the learner can get the log without a file. The site does this only when it is opened with a code;
-otherwise it makes no request. The host provides:
+A host that knows the learner can get the log without a file. The site does this only when it is opened with a marker;
+otherwise it makes no request. The way is that of PKCE (RFC 7636): the page asks for the access, so a link that somebody
+sends cannot connect a learner to another account.
 
-- `/-/live.json` on the site's own origin: `{"format": "course-live/1", "url": "https://host.example/live"}`. The site
-  takes the address from here only, never from a link. The policy of the pages must allow `connect-src` to `url` and
-  `url` + `/token`, and both must answer CORS for the site's origin, with `Authorization` and `Content-Type`. No cookie
-  is sent.
-- A link to any page of the site with `#lms-code=<code>` (`&lms-code=<code>` after another fragment). The code should be
-  random, work once and live about a minute. Open it in a new tab without an opener.
-- `POST <url>/token` with `{"code": "…"}` answers `{"token": "…", "expires_in": 3600, "log": "…"}`: the token
-  (`A-Z a-z 0-9 _ -`, up to 200 characters) for one learner in one course, the seconds it works, and a name for this
-  learner's log in this course (same characters; no personal data).
+1. The host links to any page of the site with `#lms-connect` (`&lms-connect` after another fragment). It is no secret.
+2. The page takes it out of the address, makes a random secret (`verifier`), keeps it in the `sessionStorage` of its tab,
+   and goes to the host's connect page with `#challenge=<SHA-256 of the verifier, 64 hex characters>&page=<its address>`.
+3. The connect page signs the learner in if need be, and sends the browser back to `page` with `#lms-code=<code>`. It
+   **must** go only to the site's own origin and to a path inside a course that the learner takes part in. The code
+   should be random, work once and live about a minute.
+4. The page takes the code out of the address and changes it, with the verifier, for a token. A code that comes to a tab
+   without a verifier is ignored.
+
+Without `crypto.subtle` (plain `http` on another computer) the page stays unconnected and says so.
+
+The host provides:
+
+- `/-/live.json` on the site's own origin: `{"format": "course-live/1", "url": "https://host.example/live", "connect":
+  "https://host.example/connect"}`. The site takes both addresses from here only, never from a link. The policy of the
+  pages must allow `connect-src` to `url` and `url` + `/token`, and both must answer CORS for the site's origin, with
+  `Authorization` and `Content-Type`. No cookie is sent.
+- `POST <url>/token` with `{"code": "…", "verifier": "…"}` answers `{"token": "…", "expires_in": 3600, "log": "…",
+  "session": "…"}`: the token (`A-Z a-z 0-9 _ -`, up to 200 characters) for one learner in one course, the seconds it
+  works, a name for this learner's log in this course and one for their sign-in, the same for every tab of it (same
+  characters; no personal data, and neither may open anything). It **must** refuse a code whose challenge is not
+  the SHA-256 of the verifier.
 - `GET <url>` with `Authorization: Bearer <token>` answers the learner's log in this course, `course-progress/2`.
 - `POST <url>` with the same header and a `course-progress/2` log of new events, up to 200 kB. The same event may come
   again: count it once, by `id`. An empty list only asks whether the token still works.
 
-Answers that the site knows: `401` before `expires_in` is over means that the learner signed out, and the site deletes
-their log from the browser, unsent answers included; `429` (with `Retry-After`) and `5xx` mean later; any other refusal
-stops the sending. Events are what the learner's browser says: treat them as untrusted, and not as a grade.
+Answers that the site knows: `401` before `expires_in` is over means that the learner signed out: the site deletes their
+log from the browser, or asks first when it holds unsent answers. `429` (with `Retry-After`) and `5xx` mean later; any
+other refusal stops the sending. Events are what the learner's browser says: treat them as untrusted, and not as a grade.
 
 What the browser keeps: a log per learner and course beside the common one. The common log is not sent, and answers of a
-live session do not get into it. Opening the course for another learner deletes the log of the one before, unsent answers
-included. The token is not in the storage, which all courses of an origin share: it is in the page and the state of its
-history entry, and passes to the next page of the course in the fragment of a clicked link, which that page removes. A
-page opened in another way (a typed address, "open in a new tab" of the menu) has no access and works as without a code.
+live session do not get into it. A sign-out is seen only by an open page of the course, or when the learner comes back to
+one; else the copy stays. When another learner connects, the logs of others stay apart, are not shown, and the page asks
+whether to keep or delete them.
+
+The token is never in `localStorage`, which all courses of an origin share, and never in an address. It is in the page
+and the state of its history entry. A click on a link to another page of the course puts it into the `sessionStorage` of
+the tab, and the next page takes it out before anything else. A new tab gets `#lms-connect` and asks for its own access.
+A page opened in another way (a typed address, "open in a new tab" of the menu) works as without a learning system.
 
 ## Serving the pages
 
+- `tree.<lang>.html#block-<id>` opens the tree at a block and shows the way to it. `news.<lang>.html` lists every
+  change; it exists only when some block names one.
 - Every script and style is a file of the site: no page has an inline script, an event attribute or a `style`
   attribute, so a policy such as `default-src 'self'` breaks nothing. Every page reads whole without a script.
 - Link to a page; do not frame it. There is no switch that hides the header of the site.

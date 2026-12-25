@@ -12,7 +12,9 @@ import course_site
 from test_course_links import block, manifest, write_course
 
 
-@pytest.mark.parametrize("name", ["live.test.js", "progress.test.js", "schedule.test.js"])
+@pytest.mark.parametrize(
+    "name", ["live.test.js", "progress.test.js", "schedule.test.js", "updates.test.js"]
+)
 def test_the_scripts_in_node(name: str) -> None:
     done = subprocess.run(
         ["node", "--test", str(Path(__file__).with_name(name))],

@@ -225,14 +225,24 @@ progress:
     the last time. The first answer of a day counts.'
   missed: 'not right the last time: {count} of {all}'
   live-about: 'The learning system that you opened this course from gets your marks and answers in this
-    course. A copy stays in this browser until you sign out there.'
+    course. A copy stays in this browser. After you sign out there, come back to a page of this course:
+    it removes the copy. With no page of the course open the copy stays.'
   live-waiting: 'Not sent yet: {count}. They are kept here and go by themselves when the connection is back.'
-  live-expired: Sending has stopped after a while, for safety. New answers are kept here; open the course
-    from the learning system again to send them.
-  live-ended: You are signed out of the learning system, so your answers in this course were removed from
-    this browser. What you do now is kept only here.
-  live-none: This page has no access to the learning system, so what you do now is kept only here. Open the
-    course from the learning system again to send it.
+  live-expired: Sending has stopped after a while, for safety. New answers are kept here until you connect
+    again.
+  live-ended: You are signed out of the learning system. What you do now is kept only here.
+  live-removed: Your answers in this course were removed from this browser.
+  live-none: This page has no access to the learning system, so what you do now is kept only here.
+  live-insecure: This page cannot connect to the learning system safely, because its address does not start
+    with https. What you do now is kept only here.
+  live-connect: Connect to the learning system
+  live-others-name: Answers left in this browser
+  live-others: 'Answers of another account in this course are still in this browser (not sent: {count}). They
+    are not mixed with yours. Keep them separately, or delete them?'
+  live-left: 'Some of your answers in this course were not sent, and are still in this browser (not sent:
+    {count}). They go when you connect again. Keep them for that, or delete them?'
+  live-keep: Keep separately
+  live-delete: Delete
   live-refused: The learning system takes no more of your answers. New ones are kept only here; export them.
   live-cleared: Your marks are taken back. Your answers stay in the learning system.
 tree:
@@ -258,6 +268,47 @@ tree:
   optional: Optional
   when: Open it when
   note: optional
+  choose: 'Choose a block in the drawing, or "Show the way" in the list: its path lights up.'
+  way: Show the way
+  way_title: The way to this block
+  way_none: Nothing is missing.
+  on_way: 'On the way: {number}'
+  way_done: 'Needed, done'
+  way_after: Opens after it
+  opens: Opens
+  open: Open the block
+  close: Close
+around:
+  around: What stands before and after this block
+  needs: You need first
+  here: This block
+  opens: It opens
+  nothing: Nothing, you can start right away.
+  end: No further block.
+  more: 'All of them, {count} more'
+  tree: Show it in the tree
+  opened: What this block opens
+  now: You can now start
+  also: Also needs
+  still: 'Still needs: {blocks}'
+  later: Later
+news:
+  news: What is new
+  intro: 'What changed in the blocks of this course, the newest first. A mark "done" stays, whatever changes.'
+  fix: Fix
+  fix_do: nothing to do
+  added: Added
+  added_do: worth a look
+  changed: Changed
+  changed_do: repeat this part
+  version: 'Version {number}'
+  history: Versions of this block
+  updated: Updated since you finished it
+  badge: Updated
+  kept: The block stays done.
+  seen: I have seen this
+  count: 'Blocks you finished that changed since then: {count}'
+  all: See what changed
 tutor:
   ask: Ask the local model
   wait: The model is reading your answer. This can take a minute.

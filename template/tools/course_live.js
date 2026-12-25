@@ -1,19 +1,23 @@
-// Live progress: a learning system that hosts the site opens it with a one-time code, and the site sends the log there.
-// Without a code in the address this file is not even loaded, and nothing is sent. The contract is in
-// docs/tree-format.md of the template.
+// Live progress: a page that a learning system opened gets a one-time code from it, and sends the learner's log there.
+// Without that this file is not even loaded, and nothing is sent. The contract is in docs/tree-format.md of the template.
+//
+// The page asks first: it keeps a secret in its tab and shows the learning system only the SHA-256 of it. A code that
+// this tab did not ask for is ignored, so a link of somebody else cannot connect a learner to their account.
 //
 // All courses of one address share its storage, so a script of another course can read what is stored there. The token
-// is never stored: it lives in this page and in the state of its history entry, and goes to the next page of the course
-// in the fragment of the clicked link, which that page removes at once.
+// is never in localStorage and never in an address: it lives in this page and in the state of its history entry, and
+// waits in the sessionStorage of the tab only from a click until the next page takes it out.
 "use strict";
 
 (() => {
   const FORMAT = "course-live/1";
   const WHERE = "/-/live.json";
   const LOGS = "live/";
-  const PASS = "course-live-pass/";
-  // A link is followed at once; a pass that was not used by then is dropped.
-  const PASS_TIME = 60 * 1000;
+  const MARKER = "lms-connect";
+  // A link is followed at once; an access that was not taken by then is dropped.
+  const HANDOVER_TIME = 60 * 1000;
+  // To sign in at the learning system, also with a second factor.
+  const ASK_TIME = 15 * 60 * 1000;
   // Under the 256 KiB that a request may have; a request that may outlive its page has less.
   const BATCH = 200 * 1000;
   const OUTLIVES = 60 * 1000;
@@ -24,14 +28,26 @@
   const NAME = /^[\w-]{1,200}$/;
 
   const isName = (value) => typeof value === "string" && NAME.test(value);
-
-  const tag = (href, kind, value) => `${href}${href.includes("#") ? "&" : "#"}lms-${kind}=${value}`;
-
   const isGrant = (grant) =>
     Boolean(grant) && [grant.token, grant.log, grant.session].every(isName) && Number.isFinite(grant.until);
+  const isNew = (kept, time, now) => Boolean(kept) && now - kept.at >= 0 && now - kept.at <= time;
 
-  const randomName = () =>
-    [...crypto.getRandomValues(new Uint8Array(16))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  const hex = (bytes) => [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  const randomName = (length) => hex(crypto.getRandomValues(new Uint8Array(length)));
+  const withMarker = (href) => `${href}${href.includes("#") ? "&" : "#"}${MARKER}`;
+
+  // The page of this course that a link opens, or null. A link in a drawing is an SVG element, whose `href` is no text.
+  const pageOf = (link, base, root) => {
+    let there;
+    try {
+      there = new URL(link.getAttribute("href"), base);
+    } catch {
+      return null;
+    }
+    const [address] = there.href.split("#");
+    // Not a study pack or an archive: no script of ours runs there.
+    return address.startsWith(root) && /(?:\/|\.html)$/.test(address) ? there.href : null;
+  };
 
   // A storage that throws (full, turned off) only loses what it would have kept.
   const quietly = (work, otherwise = null) => {
@@ -51,45 +67,77 @@
     );
 
   // `plain` is the log of this browser, `named(name)` the log of one enrolment and `early` one in memory only, with
-  // what was done before this file was here.
+  // what was done before this file was here. `code` goes with the `verifier` that this tab kept; `connect` asks for one.
   // `keep` puts the grant where a reload of the page finds it; `changed` says that another log is shown now.
   const createSession = (env) => {
-    const { course, storage, plain, named, early, request } = env;
+    const { course, storage, plain, named, early, request, digest, ask = () => false, go } = env;
     const { changed = () => {}, shown = () => {}, keep = () => {}, now = Date.now, later = setTimeout } = env;
-    let code = env.code ?? null;
+    let code = isName(env.code) && isName(env.verifier) ? env.code : null;
     let grant = isGrant(env.grant) ? env.grant : null;
-    let url = null;
+    let verifier = null;
+    let host = null;
     let state;
     let known = new Set();
     let running = null;
     let again = false;
     let timer = null;
-    let contact = 0;
+    // After a sign-out: the log that still holds unsent answers, and whether it was removed.
+    let left = null;
+    let removed = false;
 
     const nameOf = (log) => `${LOGS}${course}/${log}`;
-    const sentKey = () => `course-live-sent/${course}/${grant.log}`;
+    const sentKey = (log) => `course-live-sent/${course}/${log}`;
     const ownerKey = (log) => `course-live-owner/${course}/${log}`;
+    // The person at this browser chose to keep the log of somebody else.
+    const keptKey = (log) => `course-live-kept/${course}/${log}`;
 
     // Until the code is changed, answers are kept in memory: nobody knows yet whose they are.
-    let store = grant ? named(nameOf(grant.log)) : code ? early : plain;
+    const opens = !grant && Boolean(code || env.connect);
+    let store = grant ? named(nameOf(grant.log)) : opens ? early : plain;
     if (store !== early) store.absorb(early.events());
-    state = grant ? "on" : code ? "opening" : "none";
+    state = grant ? "on" : opens ? "opening" : "none";
 
     const set = (next) => {
       state = next;
       shown();
     };
 
-    const forget = (log) => {
-      named(nameOf(log)).clear();
-      for (const key of [`course-live-sent/${course}/${log}`, ownerKey(log)]) quietly(() => storage?.removeItem(key));
+    const sentOf = (log) => {
+      const saved = quietly(() => JSON.parse(storage?.getItem(sentKey(log))), []);
+      return new Set(Array.isArray(saved) ? saved : []);
+    };
+    const unsentOf = (log) => {
+      const sent = sentOf(log);
+      return named(nameOf(log)).events().filter((event) => !sent.has(event.id)).length;
     };
 
-    // The learner signed out, or may not take part any more: the next person here must not find the answers.
-    // Unless they came back meanwhile: then the log belongs to the later session.
+    const forget = (log) => {
+      named(nameOf(log)).clear();
+      for (const key of [sentKey(log), ownerKey(log), keptKey(log)]) quietly(() => storage?.removeItem(key));
+    };
+
+    // Logs in this browser that somebody has to decide about: those of other enrolments in this course, also one
+    // without an owner; after a sign-out the learner's own one with unsent answers.
+    const others = () => {
+      if (!grant) return left === null ? [] : [left];
+      const prefixes = [ownerKey(""), `course-progress/2/${nameOf("")}`];
+      const logs = prefixes.flatMap((prefix) => keysOf(storage, prefix).map((key) => key.slice(prefix.length)));
+      const undecided = (log) => log !== grant.log && quietly(() => storage?.getItem(keptKey(log))) === null;
+      return [...new Set(logs)].filter(undecided);
+    };
+
+    // The learner signed out, or may not take part any more. What the learning system has goes from this browser, so
+    // that the next person here does not find it; answers that it does not have stay until somebody decides.
+    // When the learner signed in again meanwhile, the log belongs to the later session; the tabs of one share its name.
     const end = () => {
       const { log, session } = grant;
-      if ([null, session].includes(quietly(() => storage?.getItem(ownerKey(log))))) forget(log);
+      if ([null, session].includes(quietly(() => storage?.getItem(ownerKey(log))))) {
+        if (unsent().length) left = log;
+        else {
+          forget(log);
+          removed = true;
+        }
+      }
       grant = null;
       keep(null);
       store = plain;
@@ -97,21 +145,30 @@
       changed();
     };
 
-    // The place comes from the host of the site, never from a link: a link must not name who gets the answers.
-    const place = async () => {
-      if (url) return url;
+    // As without a learning system: the answers stay in this browser.
+    const alone = (why) => {
+      plain.absorb(early.events());
+      store = plain;
+      set(why);
+      changed();
+    };
+
+    // The places come from the host of the site, never from a link: a link must not name who gets the answers.
+    const places = async () => {
+      if (host) return host;
       const reply = await request(WHERE, { cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(PATIENCE) });
       const found = reply.ok ? await reply.json() : null;
-      if (found?.format !== FORMAT || !/^https?:$/.test(new URL(found.url).protocol)) throw new Error("no live progress");
-      url = found.url;
-      return url;
+      const isWeb = (address) => /^https?:$/.test(new URL(address).protocol);
+      if (found?.format !== FORMAT || !isWeb(found.url) || !isWeb(found.connect)) throw new Error("no live progress");
+      host = found;
+      return host;
     };
 
     const call = async (path, method, body) => {
       const headers = {};
       if (grant) headers.authorization = `Bearer ${grant.token}`;
       if (body !== undefined) headers["content-type"] = "application/json";
-      const reply = await request(`${await place()}${path}`, {
+      return request(`${(await places()).url}${path}`, {
         method,
         headers,
         body,
@@ -123,18 +180,15 @@
         keepalive: body !== undefined && body.length * 3 < OUTLIVES,
         signal: AbortSignal.timeout(PATIENCE),
       });
-      contact = now();
-      return reply;
     };
 
     const readKnown = () => {
-      const saved = quietly(() => JSON.parse(storage?.getItem(sentKey())), []);
-      if (Array.isArray(saved)) known = new Set([...known, ...saved]);
+      known = new Set([...known, ...sentOf(grant.log)]);
     };
     const remember = (ids) => {
       readKnown();
       for (const id of ids) known.add(id);
-      quietly(() => storage?.setItem(sentKey(), JSON.stringify([...known])));
+      quietly(() => storage?.setItem(sentKey(grant.log), JSON.stringify([...known])));
     };
     const unsent = () => (grant ? store.events().filter((event) => !known.has(event.id)) : []);
 
@@ -183,12 +237,12 @@
       return false;
     };
 
-    const work = async (ask) => {
+    const work = async (asks) => {
       try {
         readKnown();
         let batch = next();
         // With nothing to send an empty log asks whether the learner is still signed in.
-        for (let first = ask; first || batch.length > 0; first = false) {
+        for (let first = asks; first || batch.length > 0; first = false) {
           if (over()) return set("expired");
           const body = JSON.stringify({ format: "course-progress/2", events: batch });
           if (!accepted(await call("", "POST", body))) return undefined;
@@ -202,7 +256,11 @@
       }
     };
 
-    const flush = async (ask = false) => {
+    // What this tab keeps while the learning system is asked; answers given meanwhile come along.
+    const keepAsked = () => ask({ verifier, at: now(), events: early.events() });
+
+    const flush = async (asks = false) => {
+      if (verifier) keepAsked();
       if (!grant || state === "refused") return;
       if (running) {
         again = true;
@@ -210,7 +268,7 @@
         return;
       }
       running = (async () => {
-        await work(ask);
+        await work(asks);
         while (again && grant && state === "on") {
           again = false;
           await work(false);
@@ -235,13 +293,31 @@
       }
     };
 
+    // Go to the learning system with the challenge; it sends the browser back to this page with a code.
+    const connect = async () => {
+      // A browser has it only on https and on this computer.
+      if (!digest) return alone("insecure");
+      try {
+        const { connect: there } = await places();
+        const secret = randomName(32);
+        const challenge = hex(new Uint8Array(await digest("SHA-256", new TextEncoder().encode(secret))));
+        verifier = secret;
+        if (!keepAsked()) throw new Error("the tab keeps nothing");
+        go(`${there}#challenge=${challenge}&page=`);
+        return undefined;
+      } catch {
+        verifier = null;
+        return alone("none");
+      }
+    };
+
     const exchange = async () => {
       const given = code;
       code = null;
       try {
-        const reply = await call("/token", "POST", JSON.stringify({ code: given }));
+        const reply = await call("/token", "POST", JSON.stringify({ code: given, verifier: env.verifier }));
         const got = reply.ok ? await reply.json() : {};
-        const made = { token: got.token, until: now() + got.expires_in * 1000, log: got.log, session: randomName() };
+        const made = { token: got.token, until: now() + got.expires_in * 1000, log: got.log, session: got.session };
         if (!isGrant(made)) throw new Error("no token");
         return made;
       } catch {
@@ -251,27 +327,14 @@
 
     const begin = async () => {
       if (grant) return flush(true);
+      if (env.connect) return connect();
       if (!code) return undefined;
       const made = await exchange();
-      if (!made) {
-        // As without a code: the answers stay in this browser.
-        plain.absorb(early.events());
-        store = plain;
-        set("none");
-        changed();
-        return undefined;
-      }
-      // One person at a time: the log of another enrolment in this course goes, also one without an owner, which a
-      // tab that was still open wrote after its owner had left.
-      for (const prefix of [ownerKey(""), `course-progress/2/${nameOf("")}`]) {
-        for (const key of keysOf(storage, prefix)) {
-          const log = key.slice(prefix.length);
-          if (log !== made.log) forget(log);
-        }
-      }
+      if (!made) return alone("none");
       grant = made;
       keep(grant);
       quietly(() => storage?.setItem(ownerKey(grant.log), grant.session));
+      quietly(() => storage?.removeItem(keptKey(grant.log)));
       store = named(nameOf(grant.log));
       store.absorb(early.events());
       set("on");
@@ -284,39 +347,39 @@
       get store() {
         return store;
       },
-      // opening, on, waiting, expired, ended, none (no access for this code) or refused.
+      // opening, on, waiting, expired, ended, none (no access), insecure (no way to ask for one) or refused.
       state: () => state,
       live: () => grant !== null,
       unsent: () => unsent().length,
+      removed: () => removed,
       begin,
       flush,
-      wake: () => (now() - contact > RETRY ? flush(true) : flush()),
+      // Somebody looks at the page again: ask, so that a sign-out meanwhile is seen.
+      wake: () => flush(true),
       keep: () => keep(grant),
-      // The address `href` with what the next page needs, or null when there is nothing to carry.
-      carry(href) {
-        if (!grant || !storage) return null;
-        // A link from elsewhere could carry somebody else's token: only a page of this address can leave a pass.
-        const pass = randomName();
-        if (quietly(() => storage.setItem(`${PASS}${pass}`, String(now())) ?? true) === null) return null;
-        const { token, until, log, session } = grant;
-        return tag(href, "live", [token, until, log, session, pass].join("."));
+      // Take every mark back with an event, so that it is taken back on the other side too.
+      unmark() {
+        const done = new Map(store.blocks().map((event) => [event.block, event.done]));
+        for (const [block, yes] of done) if (yes) store.mark(block, [], false);
+      },
+      // For the next page of the course in this tab.
+      handover: () => (grant ? { at: now(), grant } : null),
+      others: () => ({ logs: others().length, unsent: others().reduce((sum, log) => sum + unsentOf(log), 0) }),
+      keepOthers() {
+        for (const log of others()) quietly(() => storage?.setItem(keptKey(log), "1"));
+        left = null;
+        shown();
+      },
+      dropOthers() {
+        for (const log of others()) forget(log);
+        removed ||= left !== null;
+        left = null;
+        shown();
       },
     };
   };
 
-  // The grant in a fragment, when its pass is there and new. A pass works once.
-  const unpack = (value, storage, now = Date.now()) => {
-    const [token, until, log, session, pass] = value.split(".");
-    const left = isName(pass) ? quietly(() => storage?.getItem(`${PASS}${pass}`)) : null;
-    for (const key of keysOf(storage, PASS)) {
-      const old = now - Number(quietly(() => storage.getItem(key))) > PASS_TIME;
-      if (old || key === `${PASS}${pass}`) quietly(() => storage.removeItem(key));
-    }
-    const grant = { token, until: Number(until), log, session };
-    return left !== null && now - Number(left) <= PASS_TIME && isGrant(grant) ? grant : null;
-  };
-
-  if (typeof module !== "undefined") module.exports = { createSession, unpack };
+  if (typeof module !== "undefined") module.exports = { createSession, pageOf, withMarker };
   if (typeof document === "undefined") return;
 
   const root = new URL(".", document.currentScript.src).href;
@@ -325,39 +388,125 @@
     history.replaceState(given ? { ...others, courseLive: given } : others, "");
   };
 
-  // For course_progress.js, which has the logs, took `found` (a kind and a value) out of the address, and loads this
-  // file only then or when the history entry has a grant.
+  // What a learner may expect of the sending, in the progress box.
+  const createNotes = (session) => {
+    const box = document.getElementById("progress");
+    const say = box.dataset;
+    const told = [...document.querySelectorAll("[data-private]")].map((line) => [line, line.textContent]);
+    const line = box.querySelector(".live");
+    const text = document.createElement("span");
+    const link = document.createElement("a");
+    link.href = `#${MARKER}`;
+    link.textContent = say.liveConnect;
+    line.append(text, " ", link);
+
+    const question = document.createElement("div");
+    const asked = document.createElement("p");
+    question.setAttribute("role", "group");
+    question.setAttribute("aria-label", say.liveOthersName);
+    question.append(asked);
+    for (const [label, act] of [
+      [say.liveKeep, session.keepOthers],
+      [say.liveDelete, session.dropOthers],
+    ]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "ui-chip";
+      button.textContent = label;
+      button.addEventListener("click", () => {
+        act();
+        // The question is gone: the focus goes to the box.
+        box.querySelector("summary").focus();
+      });
+      question.append(button, " ");
+    }
+    question.hidden = true;
+    line.after(question);
+
+    // Written only on a change: it is read out, and a button in it may hold the focus.
+    const write = (node, content) => {
+      if (node.textContent !== content) node.textContent = content;
+    };
+    return () => {
+      const state = session.state();
+      for (const [node, before] of told) write(node, session.live() || state === "opening" ? say.liveAbout : before);
+      const notes = {
+        waiting: say.liveWaiting.replace("{count}", String(session.unsent())),
+        expired: say.liveExpired,
+        ended: session.removed() ? `${say.liveEnded} ${say.liveRemoved}` : say.liveEnded,
+        none: say.liveNone,
+        insecure: say.liveInsecure,
+        refused: say.liveRefused,
+      };
+      write(text, notes[state] ?? "");
+      link.hidden = !["expired", "ended", "none"].includes(state);
+      const { logs, unsent } = session.others();
+      question.hidden = !logs;
+      if (logs) write(asked, (session.live() ? say.liveOthers : say.liveLeft).replace("{count}", String(unsent)));
+    };
+  };
+
+  // For course_progress.js, which has the logs and took everything out of the address and the tab: `found` (a kind and
+  // a value), the `next` access that the page before left, and what this tab had `asked` for.
   window.courseLive = {
-    open(found, logs) {
-      const { storage } = logs;
+    open({ found, next, asked, tab, keys }, logs) {
+      const put = (key, value) => quietly(() => tab.setItem(key, JSON.stringify(value)) ?? true, false);
+      const mine = found?.kind === "code" && isNew(asked, ASK_TIME, Date.now());
+      const handed = isNew(next, HANDOVER_TIME, Date.now()) ? next.grant : history.state?.courseLive;
+      const connects = found?.kind === "connect";
+      if (Array.isArray(asked?.events)) logs.early.absorb(asked.events);
+      let notes = () => {};
       const session = createSession({
         ...logs,
+        shown() {
+          notes();
+          logs.shown();
+        },
         course: document.body.dataset.course,
-        code: found?.kind === "code" && isName(found.value) ? found.value : null,
-        grant: found?.kind === "live" ? unpack(found.value, storage) : found ? null : history.state?.courseLive,
+        code: mine ? found.value : null,
+        verifier: mine ? asked.verifier : null,
+        connect: connects,
+        grant: found ? null : handed,
         keep,
+        digest: crypto.subtle && ((name, bytes) => crypto.subtle.digest(name, bytes)),
+        // The part of the page that was opened comes back with the code.
+        ask: (kept) => put(keys.asked, { ...kept, rest: location.hash }),
+        go: (there) => location.replace(there + encodeURIComponent(`${location.origin}${location.pathname}`)),
         request: (address, options) => fetch(address, options),
       });
+      notes = createNotes(session);
       session.keep();
       const ready = session.begin();
+
+      // The next page takes it out at once; it does not wait here when no page came.
+      const handOver = () => {
+        const given = session.handover();
+        if (!given || !put(keys.next, given)) return false;
+        setTimeout(() => quietly(() => tab.removeItem(keys.next)), HANDOVER_TIME);
+        return true;
+      };
+      // On the window, after every script of the page: a click that opened a panel is no way out. It also covers the
+      // links that a script adds later.
       const follow = (event) => {
         const link = event.target.closest?.("a[href]");
-        if (!link || event.defaultPrevented || event.button > 1 || link.hasAttribute("download")) return;
-        const [there] = link.href.split("#");
-        // Only a page takes the access out of its address; a study pack or an archive would leave it there.
-        if (!there.startsWith(root) || !/(?:\/|\.html)$/.test(there) || there === location.href.split("#")[0]) return;
-        // The code is on its way: go when the token is here, else the next page would know nothing.
-        if (session.state() === "opening") {
-          if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        if (!link || event.defaultPrevented || event.button > 1 || event.altKey || link.hasAttribute("download")) return;
+        const there = pageOf(link, document.baseURI, root);
+        if (!there || there.split("#")[0] === location.href.split("#")[0]) return;
+        const opening = session.state() === "opening";
+        if (!opening && !session.live()) return;
+        const target = link.getAttribute("target") ?? "";
+        const stays =
+          !event.button && !event.ctrlKey && !event.metaKey && !event.shiftKey && ["", "_self"].includes(target);
+        if (stays && opening && !connects) {
+          // The code is on its way, and works once: go when the token is here.
           event.preventDefault();
-          void ready.finally(() => location.assign(session.carry(link.href) ?? link.href));
+          void ready.finally(() => location.assign(!session.live() || handOver() ? there : withMarker(there)));
           return;
         }
+        if (stays && !opening && handOver()) return;
+        // Another tab asks for its own access. The browser reads the address after this event; then the link is as it was.
         const before = link.getAttribute("href");
-        const carried = session.carry(link.href);
-        if (carried === null) return;
-        // The browser reads the address after this event; then the link is as it was.
-        link.href = carried;
+        link.setAttribute("href", withMarker(there));
         setTimeout(() => link.setAttribute("href", before));
       };
       window.addEventListener("click", follow);

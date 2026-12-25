@@ -81,7 +81,7 @@ def test_site_links_pages_and_refuses_a_foreign_folder(root: Path, tmp_path: Pat
     out = tmp_path / "out"
     assert course_site.build_site(root, out) == 8
     page = (out / "blocks" / "two" / "en.html").read_text(encoding="utf-8")
-    assert 'href="../one/en.html"' in page
+    assert 'href="../../blocks/one/en.html"' in page
     assert course_site.build_site(root, out) == 8
     with pytest.raises(SystemExit):
         _ = course_site.build_site(root, root)

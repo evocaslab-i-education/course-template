@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from datetime import date
 from functools import cache
 from pathlib import Path
 from typing import NamedTuple, NotRequired, TypedDict, cast
@@ -136,6 +137,17 @@ class Round(TypedDict):
     adds: dict[str, str]
 
 
+class Change(TypedDict):
+    """What a version of a block changed, in one sentence per language."""
+
+    version: int
+    # `2026-12-25`.
+    date: str
+    # `fix`, `added` or `changed`: see course_changes.py.
+    kind: str
+    text: dict[str, str]
+
+
 class Block(TypedDict):
     """One atomic block of the catalogue."""
 
@@ -151,6 +163,8 @@ class Block(TypedDict):
     slot: NotRequired[str]
     variant: NotRequired[str]
     version: NotRequired[int]
+    # One entry or more for every version above 1.
+    changes: NotRequired[list[Change]]
     see: NotRequired[list[SeeLink]]
     # `core` (the default) or `optional`; an optional block names what makes it useful.
     importance: NotRequired[str]
@@ -262,9 +276,29 @@ def skill_titles(course: Course, block: Block, lang: str) -> list[str]:
     return [titles.get(skill, {}).get(lang) or skill for skill in block["provides"]]
 
 
+def listed(value: object, key: str) -> list[object]:
+    """Return the list under a key of an unchecked file; empty when there is none."""
+    found = cast("dict[str, object]", value).get(key) if isinstance(value, dict) else None
+    return cast("list[object]", found) if isinstance(found, list) else []
+
+
+def parse_course(text: str) -> Course:
+    """Read the text of a course.yaml.
+
+    YAML makes a date of `2026-12-25`; here it is text again, as in the lock and in tree.json.
+    """
+    course = cast("Course", yaml.safe_load(text))
+    for block in listed(cast("object", course), "blocks"):
+        for entry in listed(block, "changes"):
+            values = cast("dict[str, object]", entry) if isinstance(entry, dict) else {}
+            if type(values.get("date")) is date:
+                values["date"] = str(values["date"])
+    return course
+
+
 def load(root: Path) -> Course:
     """Read course.yaml."""
-    return cast("Course", yaml.safe_load((root / "course.yaml").read_text(encoding="utf-8")))
+    return parse_course((root / "course.yaml").read_text(encoding="utf-8"))
 
 
 def source_key(source: Source) -> str:

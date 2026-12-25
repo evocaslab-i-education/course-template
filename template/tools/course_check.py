@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, cast
 
+from course_changes import change_problems
 from course_exercises import marking_problems, solution_problems
 from course_map import (
     COMMIT,
@@ -317,6 +318,7 @@ def catalogue_problems(courses: Courses) -> list[str]:
         problems.append(f"course.yaml: site is not https://<host>/<path>/: {course['site']!r}")
     problems += [problem for lang in course["languages"] for problem in word_problems(lang)]
     problems += block_problems(courses) + shared_problems(courses) + licence_problems(courses)
+    problems += change_problems(course)
     problems += mark_problems(courses) + round_problems(courses) + shown_problems(course)
     cycle = requires_cycle(courses)
     if cycle:

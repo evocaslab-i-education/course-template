@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING, TypedDict, cast
 
 from course_map import words
 from course_optional import OPTIONAL
+from course_tree import ends
 
 if TYPE_CHECKING:
     from http.client import HTTPResponse
@@ -49,7 +50,7 @@ HEAD = re.compile(
     r"<svg data-atlas=\"tree\"([^>]*?) role=\"[a-z]+\" aria-label=\"[^\"]*\"><title>.*?</desc>",
     re.DOTALL,
 )
-LINE = re.compile(r'<g class="m-edge" data-from="[^"]*" data-to="[^"]*">(<path [^>]*>)')
+LINE = re.compile(r'<g class="m-edge" data-from="([^"]*)" data-to="([^"]*)">(<path [^>]*>)')
 LABEL = re.compile(r'<text x="([0-9.]+)" y="([0-9.]+)"[^>]*>(<tspan .*?</tspan>)</text>', re.DOTALL)
 LAST_ROW = re.compile(r'<tspan x="[^"]*" dy="([0-9.]+)">([^<]*)</tspan>$')
 BOX = re.compile(r'<g id="t/(b[0-9]+)" [^>]*><a href="([^"]*)">(.*?)</a></g>', re.DOTALL)
@@ -179,12 +180,6 @@ def note_apart(label: re.Match[str]) -> str:
     return label[0].replace(last[0], "") + note
 
 
-def line(match: re.Match[str]) -> str:
-    """Return the start of a line without the ids of Atlas; a dashed one is only useful."""
-    kind = ' class="useful"' if "stroke-dasharray" in match[1] else ""
-    return f"<g{kind}>{match[1]}"
-
-
 def dress(svg: str, tree: Tree, boxes: dict[str, TreeNode]) -> str:
     """Prepare a picture of Atlas for the page: hidden like our own, with a place for each state.
 
@@ -213,6 +208,13 @@ def dress(svg: str, tree: Tree, boxes: dict[str, TreeNode]) -> str:
             f'<text class="mark" x="{x + width - 4:g}" y="{y + below:g}"'
             ' text-anchor="end"></text></a>'
         )
+
+    def line(match: re.Match[str]) -> str:
+        """Return the start of a line with the names of its blocks; a dashed one is only useful."""
+        kind = ' class="useful"' if "stroke-dasharray" in match[3] else ""
+        known = match[1] in boxes and match[2] in boxes
+        joined = ends(boxes[match[1]], boxes[match[2]]) if known else ""
+        return f"<g{kind}{joined}>{match[3]}"
 
     svg, heads = HEAD.subn(r'<svg aria-hidden="true"\1>', svg, count=1)
     svg = LINE.sub(line, svg)
