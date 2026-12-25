@@ -334,6 +334,23 @@ mcp:
     like your own. These tries are marked "via: mcp" in the file.'
 pictures:
   words: The picture in words
+run:
+  exercise: '{block} exercise {number} ({name})'
+  passed: passed
+  failed: not passed
+  yours: 'your code is here, in {name}'
+  write: write your code here
+  then: 'Then check it: {tool} check {exercise}'
+  go_on: 'Go on: {tool} next'
+  more: 'One more hint: {tool} hint {exercise}'
+  hint: 'Hint {number} of {total}: {title}'
+  no_hints: This exercise has no written hints.
+  no_more: There are no more hints for this exercise; this is the last one.
+  no_tests: this exercise has no tests to run
+  done: All exercises are passed.
+  none: This course has no exercises yet.
+  unknown: '{ref}: no exercise there. Open the file of an exercise, or run: {tool} next'
+  unsaved: 'The result is not saved: {why}'
 steps:
   back: Back
   next: Next

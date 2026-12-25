@@ -7,6 +7,9 @@
 
 Usage:
     course.py check [--root DIR] [--json] the structure of course.yaml, the blocks and the paths
+    course.py check EXERCISE | --saved    run the tests of an exercise: `<block>`, `<block>/<n>` or a file
+    course.py next                        the first exercise that is not passed
+    course.py hint [EXERCISE | --saved]   one more hint of an exercise, never its solution
     course.py agent-help                  commands, exit codes and the JSON shape, for an AI agent
     course.py fixes [--root DIR]          run the tests: every `(fix)` exercise must still fail one
     course.py site [--root DIR] [--out D] static HTML in build/site, one tree per language
@@ -39,6 +42,7 @@ from course_map import LOCK_NAME, load, load_all
 from course_markdown import QUIZ_FILE
 from course_mcp import serve_mcp, setup_text
 from course_quiz import draft
+from course_run import work
 from course_serve import DEFAULT_PORT, serve
 from course_site import build_site
 from course_sources import dead_links, git_bytes, lock_is_current, pin, write_lock
@@ -106,6 +110,17 @@ class Arguments(argparse.Namespace):
     json: bool = False
     setup: bool = False
     skip_unreadable: bool = False
+    exercise: str = ""
+    saved: bool = False
+
+
+def add_exercise(parser: argparse.ArgumentParser) -> None:
+    """Declare which exercise a command is about."""
+    _ = parser.add_argument(
+        "exercise", nargs="?", default="", help="<block>, <block>/<number> or a file of a block"
+    )
+    _ = parser.add_argument("--saved", action="store_true", help="the exercise you saved last")
+    _ = parser.add_argument("--lang", default="", help="default: the language of the course")
 
 
 def report(errors: list[str], line: str) -> int:
@@ -200,8 +215,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Course tools for format course/1.")
     _ = parser.add_argument("--root", type=Path, default=Path(), help="the course folder")
     commands = parser.add_subparsers(dest="command", required=True)
-    checker = commands.add_parser("check", help="check course.yaml, the blocks and the paths")
+    checker = commands.add_parser(
+        "check", help="check the course, or with an exercise: run its tests"
+    )
     _ = checker.add_argument("--json", action="store_true", help="print the findings as JSON")
+    add_exercise(checker)
+    add_exercise(commands.add_parser("hint", help="one more hint of an exercise"))
+    following = commands.add_parser("next", help="the first exercise that is not passed")
+    _ = following.add_argument("--lang", default="", help="default: the language of the course")
     _ = commands.add_parser("agent-help", help="commands and JSON shape, for an AI agent")
     _ = commands.add_parser("fixes", help="run the tests of the `(fix)` exercises: one must fail")
     site = commands.add_parser("site", help="build the static site")
@@ -250,6 +271,11 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(changelog(args.root, args.tag, args.since), end="")
         return 0
+    exercise = args.command in {"next", "hint"} or (
+        args.command == "check" and bool(args.exercise or args.saved)
+    )
+    if exercise:
+        return work(args.root, args.command, args.exercise, args.lang, saved=args.saved)
     if args.command in {"pack", "quiz", "serve", "mcp"}:
         return run_tool(args)
     if args.command == "lock":

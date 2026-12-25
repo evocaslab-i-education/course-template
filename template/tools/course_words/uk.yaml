@@ -334,6 +334,23 @@ mcp:
     та зарахується як ваша. У файлі ці спроби позначені "via: mcp".'
 pictures:
   words: Те саме словами
+run:
+  exercise: '{block}, вправа {number} ({name})'
+  passed: пройдено
+  failed: не пройдено
+  yours: 'ваш код тут, у {name}'
+  write: напишіть свій код тут
+  then: 'Потім перевірте: {tool} check {exercise}'
+  go_on: 'Далі: {tool} next'
+  more: 'Ще одна підказка: {tool} hint {exercise}'
+  hint: 'Підказка {number} з {total}: {title}'
+  no_hints: Для цієї вправи немає написаних підказок.
+  no_more: Більше підказок для цієї вправи немає; це остання.
+  no_tests: для цієї вправи немає тестів
+  done: Усі вправи пройдено.
+  none: У цьому курсі ще немає вправ.
+  unknown: '{ref}: тут немає вправи. Відкрийте файл вправи або запустіть: {tool} next'
+  unsaved: 'Результат не збережено: {why}'
 steps:
   back: Назад
   next: Далі

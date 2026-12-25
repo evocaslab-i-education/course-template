@@ -1,0 +1,218 @@
+"""`check <exercise>`, `next` and `hint`: what a learner reads, and what is kept in the progress file."""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+import course
+import course_fixes
+import course_run
+import pytest
+from test_course_links import block, manifest, write_course
+
+STUB = '''def double(v: int) -> int:
+    """Exercise 1. Twice the number."""
+    raise NotImplementedError
+
+
+def total(v: list[int]) -> int:
+    """Exercise 2. Add up all of them."""
+    raise NotImplementedError
+'''
+SOLVED_FIRST = STUB.replace('number."""\n    raise NotImplementedError', 'number."""\n    return v * 2')
+TEST = """import pytest
+from ex_numbers import double, total
+
+
+@pytest.mark.xfail(raises=NotImplementedError)
+def test_exercise_1_doubles() -> None:
+    assert double(2) == 4
+
+
+@pytest.mark.xfail(raises=NotImplementedError)
+def test_exercise_2_adds() -> None:
+    assert total([1, 2]) == 3
+"""
+HINTS = """## Exercise 1
+
+### Start
+
+Read the name of the function.
+
+### Then
+
+One operator is enough.
+
+## Exercise 2
+
+### Start
+
+Go through the list.
+
+### Then
+
+Keep a running sum.
+"""
+SECRET = "return v * 2"
+
+
+@pytest.fixture
+def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    folder = tmp_path / "demo"
+    write_course(folder, manifest("demo", block("one")))
+    one = folder / "blocks" / "one"
+    _ = (one / "ex_numbers.py").write_text(STUB, "utf-8")
+    _ = (one / "test_ex_numbers_exercise.py").write_text(TEST, "utf-8")
+    for lang in ("uk", "en"):
+        _ = (one / f"hints.{lang}.md").write_text(HINTS, "utf-8")
+    _ = (folder / "conftest.py").write_text(
+        "import sys\nfrom pathlib import Path\nsys.path.insert(0, str(Path(__file__).parent / 'blocks' / 'one'))\n",
+        "utf-8",
+    )
+    monkeypatch.setattr(course_fixes, "PYTEST", [sys.executable, "-m", "pytest"])
+    return folder
+
+
+def run(root: Path, capsys: pytest.CaptureFixture[str], *arguments: str) -> tuple[int, str]:
+    status = course.main(["--root", str(root), *arguments, "--lang", "en"])
+    return status, capsys.readouterr().out
+
+
+def events(root: Path) -> list[dict[str, Any]]:
+    log = json.loads((root / "build" / "course-progress.json").read_text("utf-8"))
+    assert log["format"] == "course-progress/2"
+    return log["events"]
+
+
+def results(root: Path) -> list[tuple[str, str]]:
+    return [(event["q"], event["result"]) for event in events(root) if event["type"] == "exercise"]
+
+
+def test_a_failed_check_names_file_and_line_and_gives_a_hint(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    status, out = run(root, capsys, "check", "one/1")
+    assert status == 1
+    assert "\nblocks/one/ex_numbers.py:3: NotImplementedError" in out
+    assert "Read the name of the function." in out
+    assert "One operator is enough." not in out
+    assert "exercise 2" not in out
+    assert results(root) == [("demo/one#exercise-1", "wrong")]
+
+
+def test_a_wrong_answer_names_the_test_line_and_the_function(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _ = (root / "blocks/one/ex_numbers.py").write_text(STUB.replace("raise NotImplementedError", "return 0", 1), "utf-8")
+    status, out = run(root, capsys, "check", "one/1")
+    assert status == 1
+    assert "\nblocks/one/test_ex_numbers_exercise.py:7: assert 0 == 4" in out
+    assert "\nblocks/one/ex_numbers.py:1: " in out
+    assert SECRET not in out
+
+
+def test_a_file_checks_its_exercises_and_the_result_is_kept_once(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _ = (root / "blocks/one/ex_numbers.py").write_text(SOLVED_FIRST, "utf-8")
+    for _ in range(2):
+        status, out = run(root, capsys, "check", "blocks/one/ex_numbers.py")
+        assert status == 1
+    assert "exercise 1 (double): passed" in out
+    assert "exercise 2 (total): not passed" in out
+    assert "Go through the list." in out
+    assert results(root) == [("demo/one#exercise-1", "right"), ("demo/one#exercise-2", "wrong")]
+
+
+def test_next_goes_to_the_first_exercise_not_passed(root: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    status, out = run(root, capsys, "next")
+    assert status == 0
+    assert "exercise 1 (double)" in out
+    assert "blocks/one/ex_numbers.py:1" in out
+    _ = (root / "blocks/one/ex_numbers.py").write_text(SOLVED_FIRST, "utf-8")
+    assert run(root, capsys, "check", "one/1")[0] == 0
+    assert "exercise 2 (total)" in run(root, capsys, "next")[1]
+
+
+def test_hints_come_one_at_a_time(root: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    first = run(root, capsys, "hint", "one/1")[1]
+    assert "Read the name" in first
+    assert "One operator" not in first
+    assert "One operator" in run(root, capsys, "hint", "one/1")[1]
+    status, again = run(root, capsys, "hint", "one/1")
+    assert status == 0
+    assert "no more hints" in again
+
+
+def test_a_hint_with_a_solution_is_not_shown(root: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    leak = HINTS.replace("Read the name of the function.", f"```python\ndef double(v):\n    {SECRET}\n```")
+    _ = (root / "blocks/one/hints.en.md").write_text(leak, "utf-8")
+    status, out = run(root, capsys, "check", "one/1")
+    assert status == 1
+    assert SECRET not in out
+
+
+def test_the_saved_file_is_the_one_checked(root: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    other = root / "blocks/one/ex_other.py"
+    _ = other.write_text('def one() -> int:\n    """Exercise 3. One."""\n    raise NotImplementedError\n', "utf-8")
+    _ = (root / "blocks/one/test_ex_other_exercise.py").write_text(
+        "from ex_other import one\n\n\ndef test_exercise_3_one() -> None:\n    assert one() == 1\n", "utf-8"
+    )
+    now = time.time()
+    os.utime(root / "course.yaml", (now - 100, now - 100))
+    os.utime(root / "blocks/one/ex_numbers.py", (now - 200, now - 200))
+    out = run(root, capsys, "check", "--saved")[1]
+    assert "exercise 3 (one)" in out
+    assert "exercise 1" not in out
+
+
+@pytest.mark.parametrize("ref", ["nothing", "one/9", "course.yaml", "../x.py"])
+def test_what_is_no_exercise_is_said(root: Path, capsys: pytest.CaptureFixture[str], ref: str) -> None:
+    with pytest.raises(SystemExit) as stop:
+        _ = run(root, capsys, "check", ref)
+    assert "no exercise" in str(stop.value)
+
+
+def test_a_damaged_progress_file_is_left_alone(root: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (root / "build").mkdir()
+    _ = (root / "build" / "course-progress.json").write_text("{", "utf-8")
+    status, out = run(root, capsys, "check", "one/1")
+    assert status == 1
+    assert "not saved" in out
+    assert (root / "build" / "course-progress.json").read_text("utf-8") == "{"
+
+
+RUST_PANIC = """running 2 tests
+test exercise_1_doubles ... FAILED
+test exercise_2_adds ... ok
+
+failures:
+
+---- exercise_1_doubles stdout ----
+
+thread 'exercise_1_doubles' (12) panicked at blocks/one/code/src/lib.rs:4:5:
+not yet implemented
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+"""
+RUST_BROKEN = """   Compiling one v0.1.0
+warning: unused variable
+ --> blocks/one/code/src/lib.rs:2:1
+error[E0308]: mismatched types
+ --> blocks/one/code/src/lib.rs:4:5
+  |
+error: could not compile `one`
+"""
+
+
+def test_rust_output_gives_file_and_line(tmp_path: Path) -> None:
+    passed, failed = course_run.outcomes(".rs", RUST_PANIC)
+    assert passed == {2}
+    assert failed == {1: course_run.Failure("blocks/one/code/src/lib.rs", 4, "not yet implemented")}
+    assert course_run.broken(tmp_path, ".rs", RUST_BROKEN) == course_run.Failure(
+        "blocks/one/code/src/lib.rs", 4, "error[E0308]: mismatched types"
+    )
