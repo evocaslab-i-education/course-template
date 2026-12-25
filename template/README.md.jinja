@@ -35,7 +35,7 @@ A school can host the site itself: `just host` serves it on port 8080 of the mac
 | Path | What |
 | --- | --- |
 | `course.yaml` | the course map: blocks and paths |
-| `blocks/<id>/` | one atomic block: `uk.md`, `en.md`, examples, exercises, `self-check.<lang>.md`, `hints.<lang>.md`, `quiz.yaml`, `explainer.yaml` (a program to step through) |
+| `blocks/<id>/` | one atomic block: `uk.md`, `en.md`, examples, exercises, `self-check.<lang>.md`, `hints.<lang>.md`, `quiz.yaml`, `explainer.yaml` (a program to step through), `pictures.yaml` (diagrams in the text) |
 | `course.lock.json` | written by `just lock`: the map of each shared course at its pin (only if one is used) |
 | `tools/course.py` | the structure check, the site and the changelog (its parts are `tools/course_*.py`; its words are `tools/course_words/<lang>.yaml`, its look is evocaslab/ui, MIT, in `tools/course_ui/`) |
 

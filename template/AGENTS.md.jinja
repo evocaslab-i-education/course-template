@@ -82,6 +82,14 @@ dev-flow: notes. The steps are in [docs/dev-flow.md](docs/dev-flow.md); the Atla
   name, `state`: owns, borrows, lent, locked, moved, dropped), `heap` (`id`, `value`), optional `error` (what the
   compiler prints) and `ask` (2 to 4 answers to "what happens now?", each `text`, one `correct`). `title`, `choose`,
   `name`, `say` and `text` are one per language. Compile every case and copy the real error. Ask on few steps.
+- `pictures.yaml` (`format: pictures/1`, a list `pictures`): diagrams that Atlas draws into the text at build time. In
+  every language file a paragraph of its own, `[<caption>](pictures.yaml#<id>)`, says where. A picture: `id`, `words`
+  (all it shows, in words: for a screen reader, the study pack and a build without Atlas), `elements` (`id`, `name`,
+  optional `shape`: step, state, terminal, decision or note, `icon`, `parent`: the element that frames it) and
+  `relations` (`from`, `to`, optional `label`, `async: true` for a dashed line, `kind: bad` for a way to an error),
+  optional `direction` (TB or LR). `words`, `name` and `label` are one per language; a line break in a `name` is `\n`.
+  Elements stand from left to right in the order of the file. `check` refuses a picture wider than a phone. Add one
+  only if it shows places or ways faster than a sentence does; where the learner has to act, use an explainer.
 - `self-check.<lang>.md`: `##` a question, then one `###` answer. `hints.<lang>.md`: `##` an exercise, then `###`
   hints, two or more, from a nudge to the last step before the code, never the code. Both exist in every language with
   the same questions; a `quiz.yaml` can take the place of the self-check. `just course` warns what a `draft` lesson or practice lacks and refuses a `ready` one.

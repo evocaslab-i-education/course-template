@@ -1,4 +1,4 @@
-"""The drawing of the technology tree by Atlas (evocaslab/atlas), a released program pinned by hash.
+"""Atlas (evocaslab/atlas), a released program pinned by hash, and its drawing of the tree.
 
 Nobody needs Rust: a site build downloads the release archive for this machine once, compares its
 sha256 with `course_atlas.json` and keeps the program in the cache. `COURSE_ATLAS` names another
@@ -113,7 +113,7 @@ def atlas(*, strict: bool = False) -> Path | None:
         message = f"cannot download {name}.tar.gz: {error}"
         if strict:
             raise SystemExit(message) from error
-        print(f"warning: {message}; the tree is drawn without Atlas", file=sys.stderr)
+        print(f"warning: {message}; the site is drawn without Atlas", file=sys.stderr)
         return None
     if not hmac.compare_digest(hashlib.sha256(archive).hexdigest(), digest):
         message = f"{name}.tar.gz: not the archive that {PIN.name} pins"
