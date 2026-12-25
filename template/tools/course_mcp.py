@@ -223,7 +223,7 @@ def serve_mcp(root: Path) -> int:
     replies, sys.stdout = sys.stdout.buffer, sys.stderr
     try:
         server.run(sys.stdin.buffer, replies)
-    except BrokenPipeError, KeyboardInterrupt:
+    except (BrokenPipeError, KeyboardInterrupt):
         pass
     finally:
         sys.stdout = sys.__stdout__

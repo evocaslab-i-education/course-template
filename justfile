@@ -30,8 +30,12 @@ version:
 render *toolchains:
     scripts/render-check.sh "$@"
 
+# Parse the Python files with the oldest Python that pyproject.toml declares.
+parse:
+    scripts/parse_check.py
+
 # The full gate: what CI runs.
-check: test install-check render
+check: parse test install-check render
 
 # Scan for risks before publishing (needs `ommascan` on PATH and OMMASCAN_RULES, its rules folder).
 scan:

@@ -7,6 +7,8 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- The course tool parses on Python 3.12 again, as it declares (three files needed 3.14). A Python course formats
+  `tools/` for 3.12, and `just parse` of the template checks it.
 - The words of the tool are one file per language (`tools/course_words/`), and no other file holds text for learners.
 - `check` refuses a path that puts a block before one it requires, and warns when a path leaves a required one out.
 - The course tool is several files (`tools/course_*.py`, with `course.py` as the command). No command changed.

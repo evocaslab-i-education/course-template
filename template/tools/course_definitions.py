@@ -163,7 +163,7 @@ def python_tree(code: str) -> ast.Module | None:
     for text in (code, PROMPT.sub("", code)):
         try:
             return ast.parse(textwrap.dedent(text))
-        except SyntaxError, ValueError:
+        except (SyntaxError, ValueError):
             continue
     return None
 
