@@ -371,6 +371,65 @@ test("an old page does not clear the log of a later session", async () => {
   assert.strictEqual(later.unsent(), 1, "still there to be sent");
 });
 
+// A page whose reading of the log waits at `step` until `release`, so that something else can happen meanwhile.
+const reading = async (host, step) => {
+  const home = browser(host);
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  let reached;
+  const waiting = new Promise((resolve) => (reached = resolve));
+  const pause = async () => {
+    reached();
+    await held;
+  };
+  const request = async (address, options) => {
+    const reply = await host.request(address, options);
+    if (address !== API || options.method !== "GET") return reply;
+    if (step === "answer") {
+      await pause();
+      return reply;
+    }
+    const json = async () => {
+      const body = await reply.json();
+      await pause();
+      return body;
+    };
+    return { ok: reply.ok, status: reply.status, headers: reply.headers, json };
+  };
+  const page = home.open({ code: "good", request });
+  const begun = page.begin();
+  await waiting;
+  return { home, page, release, begun };
+};
+
+test("a sign-out seen while the log is read leaves nothing of it in the common log", async () => {
+  const host = server();
+  const day = "2026-12-24";
+  const mark = { id: "x", at: `${day}T10:00:00Z`, day, type: "block", block: "demo/one", done: true };
+  host.logs.ann = new Map([["x", mark]]);
+  const { home, page, release, begun } = await reading(host, "body");
+  host.signedOut = true;
+  await page.wake();
+  release();
+  await begun;
+  assert.deepStrictEqual(page.store.events(), [], "not shown to the next person");
+  assert.ok(!home.all().includes("demo/one"), home.all());
+  assert.strictEqual(page.state(), "ended");
+});
+
+test("an answer that comes after the session ended still says signed out", async () => {
+  for (const late of ["refusal", "success"]) {
+    const host = server();
+    host.signedOut = late === "refusal";
+    const { page, release, begun } = await reading(host, "answer");
+    host.signedOut = true;
+    await page.wake();
+    release();
+    await begun;
+    assert.strictEqual(page.state(), "ended", late);
+  }
+});
+
 test("the end of the token's time keeps the log for the next opening", async () => {
   const host = server();
   host.codes.again = "ann";

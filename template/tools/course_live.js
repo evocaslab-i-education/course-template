@@ -211,6 +211,8 @@
     };
 
     const wait = (seconds) => {
+      // A parallel request ended the session: there is nothing to wait for.
+      if (!grant) return;
       set("waiting");
       if (timer !== null) return;
       timer = later(
@@ -228,6 +230,8 @@
 
     // Returns true when the reply was good; else the session has another state now.
     const accepted = (reply) => {
+      // A parallel request ended the session meanwhile: that stands, whatever this one was answered.
+      if (!grant) return false;
       if (reply.ok) return true;
       if (reply.status === 401) {
         if (over()) set("expired");
@@ -285,7 +289,8 @@
         const reply = await call("", "GET");
         if (!accepted(reply)) return;
         const log = await reply.json();
-        if (!Array.isArray(log.events)) return;
+        // Signed out while the answer was read: `store` is the common log by now.
+        if (!grant || !Array.isArray(log.events)) return;
         store.absorb(log.events);
         remember(log.events.map((event) => event?.id).filter((id) => typeof id === "string"));
       } catch {
