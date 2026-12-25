@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import html
 import textwrap
-from typing import TYPE_CHECKING, NamedTuple, TypedDict, cast
+from typing import TYPE_CHECKING, NamedTuple, NotRequired, TypedDict, cast
 
 from course_changes import changes_of, updated_badge
 from course_map import (
@@ -33,6 +33,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 TREE_FORMAT = "course-tree/1"
+# The most characters of `author` and `version`.
+LABEL = 100
 # The version of the course tool; a test keeps it equal to the `version` of the template's package.
 TOOL_VERSION = "0.1.0"
 # The drawing, in pixels.
@@ -77,11 +79,21 @@ class TreePath(TypedDict):
     blocks: list[str]
 
 
+class Release(TypedDict, total=False):
+    """Who wrote the course and which release this is, one line each; left out when unknown."""
+
+    author: str
+    version: str
+
+
 class Tree(TypedDict):
     """The file tree.json."""
 
     format: str
     course: str
+    # The keys of `Release`.
+    author: NotRequired[str]
+    version: NotRequired[str]
     tool: str
     # The commit of the course that the site was built from; None when that is not known for sure.
     commit: str | None
@@ -135,6 +147,21 @@ def steps(requires: dict[str, list[str]]) -> dict[str, int]:
     return found
 
 
+def release(course: Course, commit: str | None) -> Release:
+    """Return `author` and `version`: a learning system that reads a course elsewhere shows them.
+
+    A course without a `version` of its own is named by its commit.
+    """
+    found: Release = {}
+    author = " ".join(course.get("authors", "").split())[:LABEL]
+    version = " ".join((course.get("version") or (commit or "")[:12]).split())[:LABEL]
+    if author:
+        found["author"] = author
+    if version:
+        found["version"] = version
+    return found
+
+
 def tree_data(courses: Courses, url: Callable[[Node, str], str], commit: str | None = None) -> Tree:
     """Return the tree of a course; `url` gives the page of a block in a language."""
     nodes = closure(courses, all_refs(courses[""]))
@@ -178,6 +205,7 @@ def tree_data(courses: Courses, url: Callable[[Node, str], str], commit: str | N
         "paths": paths,
         "skills": {},
         "nodes": [],
+        **release(courses[""], commit),
     }
     for name in sorted(shown, key=lambda item: order[item]):
         node = shown[name]

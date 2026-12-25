@@ -7,6 +7,9 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- A course hosted elsewhere can be connected to a learning system (`B-261225-course-tool-for-external-hosting`):
+  `tree.json` names `author` and `version`, and a link with `#lms-connect&lms=<origin>` sends progress to that
+  instance after the learner agrees. **To do in an existing course:** `copier update`.
 - `architecture`: Atlas draws `docs/architecture/<id>.svg` from `docs/architecture/pictures.yaml`, for a page that
   GitHub shows; `check` refuses an old picture (`B-261225-course-lesson-diagrams-by-atlas`).
   **To do in an existing course:** nothing; a course without that file is not touched.

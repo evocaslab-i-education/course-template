@@ -4,6 +4,9 @@
 // The page asks first: it keeps a secret in its tab and shows the learning system only the SHA-256 of it. A code that
 // this tab did not ask for is ignored, so a link of somebody else cannot connect a learner to their account.
 //
+// A course hosted elsewhere has no `/-/live.json`: the link names the instance (`#lms-connect&lms=<origin>`), the learner
+// is asked before the first use of it, and its token goes to no storage: each page asks for its own.
+//
 // All courses of one address share its storage, so a script of another course can read what is stored there. The token
 // is never in localStorage and never in an address: it lives in this page and in the state of its history entry, and
 // waits in the sessionStorage of the tab only from a click until the next page takes it out.
@@ -34,7 +37,19 @@
 
   const hex = (bytes) => [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
   const randomName = (length) => hex(crypto.getRandomValues(new Uint8Array(length)));
-  const withMarker = (href) => `${href}${href.includes("#") ? "&" : "#"}${MARKER}`;
+  const markerFor = (lms) => (lms ? `${MARKER}&lms=${encodeURIComponent(lms)}` : MARKER);
+  const withMarker = (href, lms) => `${href}${href.includes("#") ? "&" : "#"}${markerFor(lms)}`;
+
+  // The instance that a link names: an https origin, or http on this computer. Else null.
+  const instance = (raw) => {
+    try {
+      const url = new URL(decodeURIComponent(raw));
+      const local = url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname);
+      return (url.protocol === "https:" || local) && url.origin === decodeURIComponent(raw) ? url.origin : null;
+    } catch {
+      return null;
+    }
+  };
 
   // The page of this course that a link opens, or null. A link in a drawing is an SVG element, whose `href` is no text.
   const pageOf = (link, base, root) => {
@@ -72,10 +87,12 @@
   const createSession = (env) => {
     const { course, storage, plain, named, early, request, digest, ask = () => false, go } = env;
     const { changed = () => {}, shown = () => {}, keep = () => {}, now = Date.now, later = setTimeout } = env;
+    const { consent = () => false } = env;
     let code = isName(env.code) && isName(env.verifier) ? env.code : null;
     let grant = isGrant(env.grant) ? env.grant : null;
     let verifier = null;
     let host = null;
+    const lms = env.grant?.lms ?? env.lms ?? null;
     let state;
     let known = new Set();
     let running = null;
@@ -153,10 +170,15 @@
       changed();
     };
 
-    // The places come from the host of the site, never from a link: a link must not name who gets the answers.
+    // The places come from the host of the site. Only a host that has none leaves the instance to the link, and then
+    // the learner is asked first: a link alone must not name who gets the answers.
     const places = async () => {
       if (host) return host;
       const reply = await request(WHERE, { cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(PATIENCE) });
+      if (reply.status === 404 && lms) {
+        host = { url: `${lms}/-/api/v1/progress/live`, connect: `${lms}/connect`, lms };
+        return host;
+      }
       const found = reply.ok ? await reply.json() : null;
       const isWeb = (address) => /^https?:$/.test(new URL(address).protocol);
       if (found?.format !== FORMAT || !isWeb(found.url) || !isWeb(found.connect)) throw new Error("no live progress");
@@ -261,7 +283,7 @@
     };
 
     // What this tab keeps while the learning system is asked; answers given meanwhile come along.
-    const keepAsked = () => ask({ verifier, at: now(), events: early.events() });
+    const keepAsked = () => ask({ verifier, at: now(), events: early.events(), ...(lms && { lms }) });
 
     const flush = async (asks = false) => {
       if (verifier) keepAsked();
@@ -303,7 +325,8 @@
       // A browser has it only on https and on this computer.
       if (!digest) return alone("insecure");
       try {
-        const { connect: there } = await places();
+        const { connect: there, lms: named } = await places();
+        if (named && !consent(named)) return alone("none");
         const secret = randomName(32);
         const challenge = hex(new Uint8Array(await digest("SHA-256", new TextEncoder().encode(secret))));
         verifier = secret;
@@ -324,7 +347,7 @@
         const got = reply.ok ? await reply.json() : {};
         const made = { token: got.token, until: now() + got.expires_in * 1000, log: got.log, session: got.session };
         if (!isGrant(made)) throw new Error("no token");
-        return made;
+        return host.lms ? { ...made, lms: host.lms } : made;
       } catch {
         return null;
       }
@@ -367,8 +390,9 @@
         const done = new Map(store.blocks().map((event) => [event.block, event.done]));
         for (const [block, yes] of done) if (yes) store.mark(block, [], false);
       },
-      // For the next page of the course in this tab.
-      handover: () => (grant ? { at: now(), grant } : null),
+      // For the next page of the course in this tab. The token of a named instance goes to no storage.
+      handover: () => (grant && !grant.lms ? { at: now(), grant } : null),
+      instance: () => lms,
       others: () => ({ logs: others().length, unsent: others().reduce((sum, log) => sum + unsentOf(log), 0) }),
       keepOthers() {
         for (const log of others()) quietly(() => storage?.setItem(keptKey(log), "1"));
@@ -384,7 +408,7 @@
     };
   };
 
-  if (typeof module !== "undefined") module.exports = { createSession, pageOf, withMarker };
+  if (typeof module !== "undefined") module.exports = { createSession, instance, pageOf, withMarker };
   if (typeof document === "undefined") return;
 
   const root = new URL(".", document.currentScript.src).href;
@@ -401,7 +425,7 @@
     const line = box.querySelector(".live");
     const text = document.createElement("span");
     const link = document.createElement("a");
-    link.href = `#${MARKER}`;
+    link.href = `#${markerFor(session.instance())}`;
     link.textContent = say.liveConnect;
     line.append(text, " ", link);
 
@@ -459,6 +483,7 @@
       const mine = found?.kind === "code" && isNew(asked, ASK_TIME, Date.now());
       const handed = isNew(next, HANDOVER_TIME, Date.now()) ? next.grant : history.state?.courseLive;
       const connects = found?.kind === "connect";
+      const lms = (connects ? instance(found.value) : mine ? asked.lms : handed?.lms) ?? null;
       if (Array.isArray(asked?.events)) logs.early.absorb(asked.events);
       let notes = () => {};
       const session = createSession({
@@ -472,6 +497,14 @@
         verifier: mine ? asked.verifier : null,
         connect: connects,
         grant: found ? null : handed,
+        lms,
+        consent(origin) {
+          const key = `course-live-consent/${document.body.dataset.course}/${origin}`;
+          if (quietly(() => logs.storage?.getItem(key)) === "yes") return true;
+          if (!confirm(document.getElementById("progress").dataset.liveAsk.replace("{origin}", origin))) return false;
+          quietly(() => logs.storage?.setItem(key, "yes"));
+          return true;
+        },
         keep,
         digest: crypto.subtle && ((name, bytes) => crypto.subtle.digest(name, bytes)),
         // The part of the page that was opened comes back with the code.
@@ -505,13 +538,13 @@
         if (stays && opening && !connects) {
           // The code is on its way, and works once: go when the token is here.
           event.preventDefault();
-          void ready.finally(() => location.assign(!session.live() || handOver() ? there : withMarker(there)));
+          void ready.finally(() => location.assign(!session.live() || handOver() ? there : withMarker(there, lms)));
           return;
         }
         if (stays && !opening && handOver()) return;
         // Another tab asks for its own access. The browser reads the address after this event; then the link is as it was.
         const before = link.getAttribute("href");
-        link.setAttribute("href", withMarker(there));
+        link.setAttribute("href", withMarker(there, lms));
         setTimeout(() => link.setAttribute("href", before));
       };
       window.addEventListener("click", follow);
