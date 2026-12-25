@@ -31,6 +31,9 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Added
 
+- Live progress: a learning system that hosts the site can open it with a one-time code, and the site then sends the
+  learner's marks and answers there by itself, also those made offline. Without a code nothing is sent, as before. The
+  contract (`course-live/1`) is in `docs/tree-format.md` of the template.
 - Optional keys in `course.yaml` for the first page: `title` and `description` of the course (a line per language) and
   `minutes` of a block. An existing course adds them by hand; without a title the page shows the course's name.
   A new course starts with its English title only, and `check` reminds of a missing language.

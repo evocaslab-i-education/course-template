@@ -1,5 +1,6 @@
 // The learner's answer log (course-progress/2): in localStorage, exported to and imported from a file.
-// Nothing is sent. Only facts are stored; two logs merge by taking every event once.
+// Nothing is sent from here; course_live.js sends the log of a site that a learning system opened.
+// Only facts are stored; two logs merge by taking every event once.
 // A file is untrusted: it is checked whole before anything is written, and no text of it reaches the page.
 // An event with a wrong or future time is set aside (`aside`): not counted, never thrown away.
 "use strict";
@@ -124,8 +125,11 @@
   const localDay = (date) =>
     [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
 
-  // `storage` is localStorage or null (turned off); `clock` returns the time now.
-  const createStore = (storage, clock = () => new Date()) => {
+  // `storage` is localStorage or null (turned off); `clock` returns the time now. A `name` makes a log of its
+  // own, beside the common one; it takes nothing from that or from the marks of the first version.
+  const createStore = (storage, clock = () => new Date(), name = "") => {
+    const own = name ? `${KEY}/${name}` : KEY;
+    const exportedAt = name ? `${EXPORTED}/${name}` : EXPORTED;
     // What could not be written: kept while the page is open, so that the export still has it.
     let unsaved = empty();
     let failed = storage === null;
@@ -146,15 +150,15 @@
 
     // `raw` is the stored text of a log that this version cannot read; it is then left as it is.
     const stored = () => {
-      const saved = get(KEY);
-      const marked = get(OLD);
+      const saved = get(own);
+      const marked = name ? null : get(OLD);
       // A clock that was set back makes it read again: an event may now lie in the future.
       if (cache && cache.saved === saved && cache.marked === marked && cache.from <= clock().getTime()) return cache;
       const old = oldMarks(marked);
       try {
-        const own = saved === null ? empty() : load(saved);
+        const kept = saved === null ? empty() : load(saved);
         const now = clock();
-        const found = { log: merge(settle(own, now), old), raw: null, saved, marked, from: now.getTime() };
+        const found = { log: merge(settle(kept, now), old), raw: null, saved, marked, from: now.getTime() };
         cache = found.log.aside ? null : found;
         return found;
       } catch {
@@ -172,8 +176,8 @@
         if (raw !== null || storage === null) throw refuse("unsaved");
         // `log` comes from `merge` or `added`, so its keys already stand in order.
         const written = `${JSON.stringify(log)}\n`;
-        storage.setItem(KEY, written);
-        cache = log.aside ? null : { log, raw: null, saved: written, marked: get(OLD), from: clock().getTime() };
+        storage.setItem(own, written);
+        cache = log.aside ? null : { log, raw: null, saved: written, marked: name ? null : get(OLD), from: clock().getTime() };
         unsaved = empty();
         failed = false;
         return true;
@@ -219,12 +223,25 @@
 
     const history = () => current().events.filter((event) => event.type === "answer");
     const answers = () => history().length;
+    const mark = (block, was, done) => add({ type: "block", block, done }, [block, ...was]);
 
     return {
       add,
       history,
       marks,
-      mark: (block, was, done) => add({ type: "block", block, done }, [block, ...was]),
+      mark,
+      events: () => current().events,
+      // Events from the learner's other log or device; a bad one is left out.
+      absorb(events) {
+        const good = settle({ format: FORMAT, events }, clock()).events;
+        if (good.length) save(merge(current(), { format: FORMAT, events: good }));
+      },
+      // Take every mark back with an event, so that it is taken back on the other side too.
+      unmark() {
+        const done = new Map();
+        for (const event of current().events) if (event.type === "block") done.set(event.block, event.done);
+        for (const [block, yes] of done) if (yes) mark(block, [], false);
+      },
       // A log that cannot be read is exported as it is, or beside the answers given since.
       exportText() {
         const { raw } = stored();
@@ -248,7 +265,7 @@
       clear() {
         unsaved = empty();
         cache = null;
-        for (const key of [KEY, OLD, EXPORTED]) {
+        for (const key of name ? [own, exportedAt] : [own, OLD, exportedAt]) {
           try {
             storage?.removeItem(key);
           } catch {
@@ -262,7 +279,7 @@
         const count = answers();
         if (!count) return false;
         try {
-          const last = JSON.parse(get(EXPORTED));
+          const last = JSON.parse(get(exportedAt));
           return !(count - last.answers < MANY && clock() - Date.parse(last.at) < WEEK);
         } catch {
           return true;
@@ -270,7 +287,7 @@
       },
       exported() {
         try {
-          storage?.setItem(EXPORTED, JSON.stringify({ at: stamp(clock()), answers: answers() }));
+          storage?.setItem(exportedAt, JSON.stringify({ at: stamp(clock()), answers: answers() }));
         } catch {
           failed = true;
         }
@@ -279,7 +296,27 @@
     };
   };
 
-  if (typeof module !== "undefined") module.exports = { createStore, merge, parse, text };
+  // Storage that lasts as long as the page.
+  const memory = () => {
+    const items = new Map();
+    return {
+      getItem: (key) => items.get(key) ?? null,
+      setItem: (key, value) => void items.set(key, String(value)),
+      removeItem: (key) => void items.delete(key),
+      key: (index) => [...items.keys()][index] ?? null,
+      get length() {
+        return items.size;
+      },
+    };
+  };
+
+  // What a learning system, or the page before, put at the end of a fragment, and the rest of it.
+  const split = (hash) => {
+    const found = /(?:^#?|&)lms-(code|live)=([\w.-]*)$/.exec(hash);
+    return found && { rest: hash.slice(0, found.index), kind: found[1], value: found[2] };
+  };
+
+  if (typeof module !== "undefined") module.exports = { createStore, memory, merge, parse, split, text };
   if (typeof document === "undefined") return;
 
   let storage = null;
@@ -288,7 +325,18 @@
   } catch {
     // Storage is turned off: the page says so.
   }
-  const store = createStore(storage);
+  // Taken out at once: an address may be copied, and the browser keeps it in its history.
+  const opened = split(location.hash);
+  if (opened) {
+    history.replaceState(null, "", `${location.pathname}${location.search}`);
+    if (opened.rest) location.replace(opened.rest);
+  }
+  const plain = createStore(storage);
+  // The log of this browser. When a learning system opened the site, one in memory until course_live.js is here.
+  const local = (store, state) => ({ store, state: () => state, live: () => false, unsent: () => 0, flush() {} });
+  let leaving = false;
+  const isOpened = Boolean(opened || history.state?.courseLive);
+  let session = isOpened ? local(createStore(memory()), "opening") : local(plain, "off");
   const box = document.getElementById("progress");
   const say = box.dataset;
   const warning = box.querySelector('[role="alert"]');
@@ -296,17 +344,18 @@
 
   const download = () => {
     const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([store.exportText()], { type: "application/json" }));
-    link.download = `course-progress-${store.today()}.json`;
+    link.href = URL.createObjectURL(new Blob([session.store.exportText()], { type: "application/json" }));
+    link.download = `course-progress-${session.store.today()}.json`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-    store.exported();
+    session.store.exported();
     update();
   };
 
   // A line that asks for an export, or null.
   const offer = () => {
-    if (!store.offer()) return null;
+    // What was sent is not lost with this browser.
+    if (session.state() === "on" || !session.store.offer()) return null;
     const line = document.createElement("p");
     const button = document.createElement("button");
     line.textContent = `${say.offer} `;
@@ -327,7 +376,7 @@
   // The blocks to look at again, from the log and the list of quizzes that the build wrote. Nothing to say: empty.
   let shown = "";
   const weak = () => {
-    const found = window.courseSchedule?.weakest(window.courseQuizzed ?? [], store.history()) ?? [];
+    const found = window.courseSchedule?.weakest(window.courseQuizzed ?? [], session.store.history()) ?? [];
     const key = JSON.stringify(found.map((one) => [one.block.url, one.missed, one.answered]));
     // Written only on a change: a link in it may hold the focus.
     if (key === shown) return;
@@ -350,9 +399,31 @@
     box.querySelector(".weak").replaceChildren(...(found.length ? [heading, make("p", say.weakRule), list] : []));
   };
 
+  // What a learner may expect of the sending. Set only on a change: it is read out.
+  const told = [...document.querySelectorAll("[data-private]")].map((line) => [line, line.textContent]);
+  const sending = () => {
+    const state = session.state();
+    const live = session.live() || state === "opening";
+    for (const [line, before] of told) {
+      const text = live ? say.liveAbout : before;
+      if (line.textContent !== text) line.textContent = text;
+    }
+    const notes = {
+      waiting: say.liveWaiting.replace("{count}", String(session.unsent())),
+      expired: say.liveExpired,
+      ended: say.liveEnded,
+      none: say.liveNone,
+      refused: say.liveRefused,
+    };
+    const line = box.querySelector(".live");
+    const note = notes[state] ?? "";
+    if (line.textContent !== note) line.textContent = note;
+  };
+
   const update = () => {
     weak();
-    const state = store.state();
+    sending();
+    const state = session.store.state();
     const found = [
       state.unreadable ? say.unreadable : state.unsaved ? say.unsaved : "",
       state.aside ? say.aside.replace("{count}", String(state.aside)) : "",
@@ -373,23 +444,38 @@
   };
 
   window.courseProgress = {
-    marks: store.marks,
-    history: store.history,
-    today: store.today,
+    // Asked each time: the log may change to the learner's own one after the page is shown.
+    marks: () => session.store.marks(),
+    history: () => session.store.history(),
+    today: () => session.store.today(),
     mark(block, was, done) {
-      store.mark(block, was, done);
+      session.store.mark(block, was, done);
       update();
+      void session.flush();
     },
     add(fields) {
-      store.add(fields);
+      session.store.add(fields);
       update();
+      void session.flush();
     },
     clear() {
-      store.clear();
-      status.textContent = say.cleared;
+      const live = session.live();
+      // The other side keeps what it got: there a mark goes only with an event that takes it back.
+      if (live) session.store.unmark();
+      else session.store.clear();
+      status.textContent = live ? say.liveCleared : say.cleared;
       changed();
+      void session.flush();
     },
     offer,
+    // course.js leaves the start page for the learner's language: the unused code goes along. Null: stay here.
+    carry(href) {
+      if (!isOpened) return href;
+      if (!opened) return null;
+      const carried = `${href}#lms-${opened.kind}=${opened.value}`;
+      leaving = true;
+      return carried;
+    },
     // A quiz is done: ask the browser not to drop the storage when the disk is full.
     finished() {
       navigator.storage?.persist?.().catch(() => {});
@@ -405,10 +491,11 @@
     status.textContent = "";
     try {
       if (chosen.size > LIMIT) throw refuse("invalid");
-      const { saved, added, conflicts } = store.importText(await chosen.text());
+      const { saved, added, conflicts } = session.store.importText(await chosen.text());
       const kept = conflicts ? ` ${say.conflicts.replace("{count}", String(conflicts))}` : "";
       status.textContent = saved ? say.imported.replace("{count}", String(added)) + kept : say.failed;
       changed();
+      void session.flush();
     } catch (error) {
       status.textContent = say[error.code] ?? say.invalid;
     }
@@ -421,5 +508,29 @@
   if (navigator.vendor.startsWith("Apple") && !standalone) box.querySelector(".safari").hidden = false;
   window.addEventListener("storage", update);
   box.hidden = false;
+  if (isOpened) {
+    const { src } = document.currentScript;
+    // After every script of the page: course.js may take the code along to another page, and it works once.
+    document.addEventListener("DOMContentLoaded", () => {
+      if (leaving) return;
+      const early = session.store;
+      const script = document.createElement("script");
+      script.src = new URL("course_live.js", src).href;
+      script.addEventListener("load", () => {
+        const named = (name) => createStore(storage, undefined, name);
+        const shown = () => update();
+        session = window.courseLive.open(opened, { plain, named, early, storage, changed, shown });
+        changed();
+      });
+      script.addEventListener("error", () => {
+        plain.absorb(early.events());
+        session = local(plain, "none");
+        changed();
+      });
+      document.head.append(script);
+    });
+  }
+  // The learning system opened this very page again, in this tab.
+  window.addEventListener("hashchange", () => split(location.hash) && location.reload());
   update();
 })();

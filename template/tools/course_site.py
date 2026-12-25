@@ -135,6 +135,7 @@ ASSETS = (
     "course_steps.css",
     "course_tree.css",
     "course_tree.js",
+    "course_live.js",
     "course_progress.js",
     "course_schedule.js",
     "course_kinds.css",
@@ -353,12 +354,12 @@ def progress_box(lang: str, up: str) -> str:
     return (
         f'<section id="progress" {data} data-up="{up}" hidden>\n'
         f'<p role="alert"></p>\n<p class="safari" hidden>{say["safari"]}</p>\n'
-        f"<details><summary>{say['progress']}</summary>\n<p>{say['about']}</p>\n"
+        f"<details><summary>{say['progress']}</summary>\n<p data-private>{say['about']}</p>\n"
         '<div class="weak"></div>\n'
         f'<p><button type="button" class="ui-chip export">{say["export"]}</button></p>\n'
         f'<p><label>{say["import"]} <input type="file" accept=".json,application/json">'
         "</label></p>\n</details>\n"
-        '<p role="status"></p>\n<div class="offer"></div>\n</section>\n'
+        '<p role="status"></p>\n<p class="live" role="status"></p>\n<div class="offer"></div>\n</section>\n'
     )
 
 

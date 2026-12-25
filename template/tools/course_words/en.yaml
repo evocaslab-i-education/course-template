@@ -224,6 +224,17 @@ progress:
   weak-rule: 'A block stands here when you answered at least 3 of its quiz questions and some were not right
     the last time. The first answer of a day counts.'
   missed: 'not right the last time: {count} of {all}'
+  live-about: 'The learning system that you opened this course from gets your marks and answers in this
+    course. A copy stays in this browser until you sign out there.'
+  live-waiting: 'Not sent yet: {count}. They are kept here and go by themselves when the connection is back.'
+  live-expired: Sending has stopped after a while, for safety. New answers are kept here; open the course
+    from the learning system again to send them.
+  live-ended: You are signed out of the learning system, so your answers in this course were removed from
+    this browser. What you do now is kept only here.
+  live-none: This page has no access to the learning system, so what you do now is kept only here. Open the
+    course from the learning system again to send it.
+  live-refused: The learning system takes no more of your answers. New ones are kept only here; export them.
+  live-cleared: Your marks are taken back. Your answers stay in the learning system.
 tree:
   tree: Technology tree
   intro: 'What opens what: a block becomes available when all the blocks it needs are done. This is

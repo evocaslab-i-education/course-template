@@ -16,7 +16,7 @@ from test_course_kinds import ALL
 from test_course_quiz import QUIZ
 
 # Kilobytes of all styles and scripts of the heaviest page (one with a quiz), compressed.
-MOST_KB = 25
+MOST_KB = 26
 
 
 @pytest.fixture
