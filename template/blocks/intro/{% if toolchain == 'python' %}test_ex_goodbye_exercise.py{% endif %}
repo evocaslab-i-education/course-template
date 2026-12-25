@@ -1,0 +1,8 @@
+import pytest
+from ex_goodbye import goodbye
+
+
+# Expected to fail until the exercise is written; `course.py check` runs it all the same.
+@pytest.mark.xfail(raises=NotImplementedError)
+def test_exercise_1_names_the_person() -> None:
+    assert goodbye("Ada") == "Goodbye, Ada!"

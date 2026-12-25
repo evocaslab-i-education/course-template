@@ -12,3 +12,12 @@ uv run pytest blocks/intro
 {% else %}cargo run -p intro
 cargo test -p intro
 {% endif %}```
+
+## Вправа
+
+Відкрийте `blocks/intro/{% if toolchain == 'python' %}ex_goodbye.py{% else %}code/src/lib.rs{% endif %}` і напишіть тіло `goodbye`. Потім перевірте його
+кнопкою «course: check this exercise» вашого редактора або в терміналі:
+
+```bash
+uv run --script tools/course.py check intro/1
+```

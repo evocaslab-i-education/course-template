@@ -12,3 +12,12 @@ uv run pytest blocks/intro
 {% else %}cargo run -p intro
 cargo test -p intro
 {% endif %}```
+
+## Exercise
+
+Open `blocks/intro/{% if toolchain == 'python' %}ex_goodbye.py{% else %}code/src/lib.rs{% endif %}` and write the body of `goodbye`. Then check it with the
+"course: check this exercise" button of your editor, or in a terminal:
+
+```bash
+uv run --script tools/course.py check intro/1
+```

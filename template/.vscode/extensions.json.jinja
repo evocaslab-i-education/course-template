@@ -1,4 +1,4 @@
-{
+{% if toolchain == 'python' %}{
   "recommendations": [
     "ms-python.python",
     "ms-python.debugpy",
@@ -9,3 +9,12 @@
   ],
   "unwantedRecommendations": ["ms-python.vscode-pylance"]
 }
+{% else %}{
+  "recommendations": [
+    "rust-lang.rust-analyzer",
+    "tamasfe.even-better-toml",
+    "davidanson.vscode-markdownlint",
+    "eamodio.gitlens"
+  ]
+}
+{% endif %}

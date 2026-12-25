@@ -1,0 +1,23 @@
+[
+  {
+    "label": "course: check this exercise",
+    "command": "uv",
+    "args": ["run", "--quiet", "--script", "tools/course.py", "check", "$ZED_RELATIVE_FILE"],
+    "save": "current",
+    "reveal": "always",
+    "tags": ["rust-test", "rust-main", "python-pytest-method", "python-module-main-method"]
+  },
+  {
+    "label": "course: hint for this exercise",
+    "command": "uv",
+    "args": ["run", "--quiet", "--script", "tools/course.py", "hint", "$ZED_RELATIVE_FILE"],
+    "save": "current",
+    "reveal": "always"
+  },
+  {
+    "label": "course: next exercise",
+    "command": "uv",
+    "args": ["run", "--quiet", "--script", "tools/course.py", "next"],
+    "reveal": "always"
+  }
+]
