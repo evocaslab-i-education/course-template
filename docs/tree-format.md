@@ -29,6 +29,9 @@ A sample: [tests/vectors/tree.json](../tests/vectors/tree.json), which a test co
 
 `title` and `url` hold one entry per language of the course; the same languages in every node.
 
+A build without `--strict` leaves a block of a linked course that it cannot read out of `paths`, without a message. A
+host that needs every block of a path builds with `--strict`, which fails instead.
+
 `commit` is `null` when the site was built from a folder that is not the top of a git repository, or that had
 uncommitted or untracked files (ignored ones do not count). A host that must know which content it serves builds from
 a clean checkout and refuses `null`.
