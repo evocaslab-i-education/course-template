@@ -45,6 +45,11 @@ lock:
 site:
     uv run --script tools/course.py site
 
+# Serve the site to your network from a container (needs Docker), for a school's own host: just host [port].
+host port="8080": site
+    docker run --rm -p "$1:80" -v "$PWD/build/site:/usr/share/nginx/html:ro" \
+        nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+
 # Write study packs for an AI tutor into build/packs/<lang>: just pack, just pack <block> --lang en, just pack --path standard.
 pack *args:
     uv run --script tools/course.py pack "$@"
