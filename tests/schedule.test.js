@@ -32,6 +32,39 @@ test("the shared vectors of the ladder", () => {
   }
 });
 
+const quizzed = (key, ids, was = []) => ({ names: [key, ...was], questions: ids.map((id) => [id, 1]) });
+
+test("weakest blocks: enough answers and a missed one, the largest share first", () => {
+  const blocks = [
+    quizzed("c/few", ["1", "2", "3"]),
+    quizzed("c/good", ["1", "2", "3"]),
+    quizzed("c/some", ["1", "2", "3", "4"]),
+    quizzed("c/most", ["1", "2", "3"], ["c/old"]),
+  ];
+  const of = (block, results) => results.map((result, at) => event(`${block}#${at + 1}`, "2026-01-01", result));
+  const events = [
+    ...of("c/few", ["wrong", "wrong"]),
+    ...of("c/good", ["right", "right", "right"]),
+    ...of("c/some", ["wrong", "right", "right", "right"]),
+    ...of("c/old", ["partly", "wrong", "right"]),
+  ];
+  const found = schedule.weakest(blocks, events);
+  assert.deepStrictEqual(
+    found.map((one) => [one.block.names[0], one.missed, one.answered]),
+    [["c/most", 2, 3], ["c/some", 1, 4]],
+  );
+});
+
+test("weakest blocks: the first answer of the last day counts, an old revision does not", () => {
+  const blocks = [quizzed("c/a", ["1", "2", "3"])];
+  const right = ["1", "2", "3"].map((id) => event(`c/a#${id}`, "2026-01-01", "right"));
+  const retried = [event("c/a#1", "2026-01-02", "wrong"), event("c/a#1", "2026-01-02", "right")];
+  assert.strictEqual(schedule.weakest(blocks, [...right, ...retried]).length, 1);
+  assert.deepStrictEqual(schedule.weakest(blocks, [...right, ...retried, event("c/a#1", "2026-01-03", "right")]), []);
+  const newer = [{ names: ["c/a"], questions: [["1", 2], ["2", 1], ["3", 1]] }];
+  assert.deepStrictEqual(schedule.weakest(newer, [...right, ...retried]), []);
+});
+
 test("only what was answered and is due appears: wrong first, then the most overdue", () => {
   const questions = ["new", "late", "later", "wrong", "not-due"].map((id) => question("c/a", id));
   const events = [

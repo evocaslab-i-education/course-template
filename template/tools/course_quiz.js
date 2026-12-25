@@ -124,7 +124,18 @@
       else list.before(node);
     };
 
-    const run = () => {
+    // The names of this block in the log, for its done mark.
+    const was = (say.was ?? "").split(" ").filter(Boolean);
+    // The learner said "I know this": every answer right at the first try marks the block done, as its box does.
+    const prove = (passed) => {
+      if (passed) {
+        window.courseProgress?.mark(say.quiz, was, true);
+        document.dispatchEvent(new Event("course-marked"));
+      }
+      return element("p", passed ? say.proved : say.unproved, { class: "verdict" });
+    };
+
+    const run = (proving = false) => {
       const seed = crypto.getRandomValues(new Uint32Array(1))[0];
       const keep = "fixed" in say;
       let turns;
@@ -161,7 +172,7 @@
         const again = element("button", say.again, { type: "button", class: "ui-chip" });
         again.addEventListener("click", () => run().focus());
         const box = element("div", "", { class: "run ui-card" });
-        box.append(score, again);
+        box.append(score, ...(proving ? [prove(right === tried.size)] : []), again);
         const rest = due ? planned() : null;
         if (rest && !rest.turns.length && rest.waiting) box.append(...pause(rest));
         const offer = window.courseProgress?.offer();
@@ -229,6 +240,7 @@
         const check = element("button", built.label, { type: "submit", class: "ui-chip" });
         const result = element("p", "", { role: "status", class: "result", tabindex: "-1" });
         form.append(fields, check, result);
+        if (proving) form.prepend(element("p", say.proving));
 
         // The answer is judged: count it, keep it and offer the next one.
         const finish = (verdict, pick, text) => {
@@ -311,6 +323,18 @@
     }
     run();
     list.hidden = true;
+    // "I know this" stands at the top of a block page while the block is not done.
+    const know = section.id === "quiz" && !due ? document.getElementById("know") : null;
+    if (know) {
+      const offer = () => {
+        know.hidden = !window.courseProgress || window.courseProgress.marks()([say.quiz, ...was]);
+      };
+      know.querySelector("button").addEventListener("click", () => run(true).focus());
+      // `change`: the box at the end of the page.
+      for (const event of ["change", "course-marked", "course-progress"]) document.addEventListener(event, offer);
+      for (const event of ["pageshow", "storage"]) window.addEventListener(event, offer);
+      offer();
+    }
     // An import or a clear changes what is known.
     document.addEventListener("course-progress", () => {
       if (warm) questions = chosen();

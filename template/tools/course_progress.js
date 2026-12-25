@@ -324,7 +324,34 @@
     return line;
   };
 
+  // The blocks to look at again, from the log and the list of quizzes that the build wrote. Nothing to say: empty.
+  let shown = "";
+  const weak = () => {
+    const found = window.courseSchedule?.weakest(window.courseQuizzed ?? [], store.history()) ?? [];
+    const key = JSON.stringify(found.map((one) => [one.block.url, one.missed, one.answered]));
+    // Written only on a change: a link in it may hold the focus.
+    if (key === shown) return;
+    shown = key;
+    const make = (name, text) => {
+      const made = document.createElement(name);
+      made.textContent = text;
+      return made;
+    };
+    const list = make("ul", "");
+    for (const { block, missed, answered } of found) {
+      const item = make("li", "");
+      const link = make("a", block.title);
+      link.href = `${say.up}${block.url}`;
+      item.append(link, `: ${say.missed.replace("{count}", String(missed)).replace("{all}", String(answered))}`);
+      list.append(item);
+    }
+    const heading = make("p", "");
+    heading.append(make("strong", say.weak));
+    box.querySelector(".weak").replaceChildren(...(found.length ? [heading, make("p", say.weakRule), list] : []));
+  };
+
   const update = () => {
+    weak();
     const state = store.state();
     const found = [
       state.unreadable ? say.unreadable : state.unsaved ? say.unsaved : "",

@@ -25,3 +25,20 @@ questions:
       - id: all-inputs
         text: {en: "That the code is right for every input", uk: "Що код правильний для будь-яких даних"}
         why: {en: "A test checks only the cases that it names.", uk: "Тест перевіряє лише ті випадки, які в ньому названо."}
+  - id: what-it-prints
+    section: 1
+    kind: predict
+    type: output
+    prompt: {en: "What does this program print?", uk: "Що надрукує ця програма?"}
+    code: |
+{% if toolchain == 'python' %}      name = "Ada"
+      print(f"Hello, {name}!")
+{% else %}      fn main() {
+          let name = "Ada";
+          println!("Hello, {name}!");
+      }
+{% endif %}    answer: "Hello, Ada!"
+    why: {en: "The value of `name` takes the place of `{name}`.", uk: "Значення `name` стає на місце `{name}`."}
+    traps:
+      - answer: "Hello, {name}!"
+        why: {en: "The braces are not printed: they mark the place of a value.", uk: "Фігурні дужки не друкуються: вони позначають місце для значення."}

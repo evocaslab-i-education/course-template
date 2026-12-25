@@ -139,6 +139,97 @@ def warm_up(browser: Browser, work: Path, errors: list[str]) -> None:
     context.close()
 
 
+THIRD = """  - id: third
+    prompt: {en: "And this?", uk: "А це?"}
+    choices:
+      - id: sure
+        correct: true
+        text: {en: "Yes", uk: "Так"}
+        why: {en: "It is so.", uk: "Це так."}
+      - id: never
+        text: {en: "No", uk: "Ні"}
+        why: {en: "It is not.", uk: "Це не так."}
+"""
+RIGHT = ("moved", "a", "b", "sure")
+
+
+def build_known(work: Path) -> Path:
+    """Write a course with a quiz of three questions, and its site."""
+    course = work / "known"
+    shutil.rmtree(course, ignore_errors=True)
+    write_course(course, manifest("demo", block("one")))
+    for lang in ("uk", "en"):
+        file = course / "blocks" / "one" / f"{lang}.md"
+        _ = file.write_text(file.read_text("utf-8") + "\n## Part\n\nText.\n", "utf-8")
+    _ = (course / "blocks" / "one" / "quiz.yaml").write_text(QUIZ + SECOND + THIRD, "utf-8")
+    out = work / "site-known"
+    _ = course_site.build_site(course, out)
+    return out
+
+
+def take_quiz(page: Page, *, right: bool) -> None:
+    """Answer a whole run of the quiz; with `right` false every try is wrong."""
+    while page.locator(".run legend").count():
+        values = page.locator(".run input").evaluate_all("nodes => nodes.map((node) => node.value)")
+        good = [value for value in values if value in RIGHT]
+        for value in good if right else [one for one in values if one not in RIGHT][:1]:
+            page.locator(f".run input[value='{value}']").check()
+        press(page, page.locator(".run button[type=submit]"))
+        press(page, page.locator(".run > button:not([hidden]):not([type=submit])"))
+
+
+def known(browser: Browser, work: Path, errors: list[str]) -> None:
+    """"I know this" by keyboard, and the weakest blocks in the progress box; 320 px; without scripts."""
+    base = serve(build_known(work))
+    context = browser.new_context(viewport={"width": 320, "height": 800})
+    page = watched(context.new_page(), errors)
+    _ = page.goto(f"{base}/blocks/one/en.html")
+    button = page.get_by_role("button", name="I know this")
+    weak = page.locator("#progress .weak")
+    expect(button).to_be_visible()
+    expect(weak).to_be_empty()
+    press(page, button)
+    expect(page.locator(".run legend")).to_be_focused()
+    expect(page.locator(".run > p").first).to_have_text("Every answer right at the first try marks this block done.")
+    take_quiz(page, right=False)
+    expect(page.locator(".run .verdict")).to_contain_text("Nothing was marked")
+    expect(page.locator("#mark-done input")).not_to_be_checked()
+    expect(button).to_be_visible()
+    page.locator("#progress summary").click()
+    expect(weak).to_contain_text("Your weakest blocks")
+    expect(weak.locator("li")).to_have_text("one EN: not right the last time: 3 of 3")
+    expect(weak.locator("a")).to_have_attribute("href", "../../blocks/one/en.html")
+    assert overflow(page) <= 0, f"know: sideways {overflow(page)}px"
+    _ = page.screenshot(path=work / "weakest-320.png", full_page=True)
+
+    press(page, button)
+    take_quiz(page, right=True)
+    expect(page.locator(".run .verdict")).to_contain_text("now marked done")
+    expect(page.locator("#mark-done input")).to_be_checked()
+    expect(page.locator("#know")).to_be_hidden()
+    events = json.loads(page.evaluate(STORED))["events"]
+    marked = [event for event in events if event["type"] == "block"]
+    assert [(event["block"], event["done"]) for event in marked] == [("demo/one", True)], marked
+    # The box takes the mark back, and the offer returns.
+    page.locator("#mark-done input").uncheck()
+    expect(button).to_be_visible()
+    # A run that was not asked for as a test marks nothing.
+    press(page, page.get_by_role("button", name="Start again"))
+    take_quiz(page, right=True)
+    expect(page.locator(".run .verdict")).to_have_count(0)
+    expect(page.locator("#mark-done input")).not_to_be_checked()
+    _ = page.goto(f"{base}/index.en.html")
+    page.locator("#progress summary").click()
+    expect(page.locator("#progress .weak a")).to_have_attribute("href", "blocks/one/en.html")
+    context.close()
+
+    context = browser.new_context(java_script_enabled=False)
+    page = watched(context.new_page(), errors)
+    _ = page.goto(f"{base}/blocks/one/uk.html")
+    expect(page.locator("#know")).to_be_hidden()
+    context.close()
+
+
 def build_explainer(work: Path) -> Path:
     """Write a course with the ownership explainer, and its site."""
     course = work / "explained"
@@ -784,6 +875,8 @@ def main() -> None:
         print("keyboard only: ok")
         warm_up(browser, work, errors)
         print("warm-up: ok")
+        known(browser, work, errors)
+        print("I know this and the weakest blocks: ok")
         explainer(browser, work, errors)
         print("explainer: ok")
         without_scripts(browser, base, errors)

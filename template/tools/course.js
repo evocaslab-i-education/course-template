@@ -127,6 +127,8 @@
     });
     window.addEventListener("pageshow", show);
     document.addEventListener("course-progress", show);
+    // The quiz marked the block (course_quiz.js).
+    document.addEventListener("course-marked", show);
   }
 
   const copy = document.getElementById("copy-pack");

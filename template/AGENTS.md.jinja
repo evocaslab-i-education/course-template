@@ -56,6 +56,10 @@ dev-flow: notes. The steps are in [docs/dev-flow.md](docs/dev-flow.md); the Atla
   `correct`, `text`, `why`, optional `pin`) and optional `rev`, `section` (the number of the `##` part of the text),
   `kind` (recall, apply, predict), `code`, `shuffle`. Texts are one per language, side by side. Raise `rev` when a
   question means something else. The answers are in the page source: a learning aid, not an exam.
+  A block whose text or files hold code asks at least one `output` or `line` question; `check` warns without one.
+  A block page offers "I know this": the quiz first, and every answer right at the first try marks the block done
+  (an `open` question by the learner's own rating). "My progress" names the learner's weakest blocks: three or more
+  questions answered and some not right the last time, so a quiz of fewer than 3 questions never stands there.
   An answered question comes back after 1, 3, 7, 21 and 60 days on the page `due.<lang>.html`; only a higher
   `rev` starts its history again.
   `type` is `choice` unless set. `output`: `code`, `answer` (what it prints), `why`, optional `traps` (`answer`,
@@ -90,6 +94,13 @@ dev-flow: notes. The steps are in [docs/dev-flow.md](docs/dev-flow.md); the Atla
   marked as expected to fail, so the gate stays green: `@pytest.mark.xfail(raises=AssertionError)` (Python),
   `#[ignore = "exercise"]` (Rust). `course.py fixes` in `just check` runs them all the same and refuses an exercise
   with no failing test, so a published solution is found. A learner who solved one sees it refused there.
+- A topic that comes back in rounds gets less help each time:
+  - round 1: predict and complete (`output` questions; `Exercise <n> (complete).`);
+  - round 2: fix or change, then write (`line` questions; `Exercise <n> (fix).`, then an exercise to write);
+  - round 3: write, compare, a project step (an exercise to write; a question or a task that compares two ways; one
+    step of a longer program, described in the text).
+
+  `check` does not test this rule.
 - `just pack` refuses a block with a solution it can find: a solved exercise, a solution file, code under a heading
   "Solution", a code block in a hint, a second definition of an exercise function (in any file and at any depth, commented
   out too). It cannot find a solution that has no marker, no test and another name, a method in a subclass, or a method

@@ -26,6 +26,9 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Added
 
+- A block page offers "I know this" (the quiz first; all right at the first try marks the block done), "My progress"
+  names the learner's weakest blocks, authors have a rule for how help goes down per round, and `check` warns about
+  a block with code whose quiz has no `output` or `line` question.
 - A program to step through: `blocks/<id>/explainer.yaml` (format `explainer/1`) draws the stack and the heap line by
   line, asks "what happens now?" first, and stands on the page as figures one under another without a script.
 - The site has a search over the blocks on its first page, and a zip of the whole site (`offline.zip`, linked

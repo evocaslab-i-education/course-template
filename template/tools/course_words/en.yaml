@@ -134,6 +134,12 @@ quiz:
   partly: Partly
   bad: Not yet
   first: Write your answer first.
+  know-about: 'Know this already? Take the quiz of this block now. If every answer is right at the first try, the
+    block is marked done, as with the box at the end of the page. A wrong answer marks nothing.'
+  know: I know this
+  proving: 'Every answer right at the first try marks this block done.'
+  proved: Every answer was right at the first try. This block is now marked done.
+  unproved: Not every answer was right at the first try. Nothing was marked.
 warm:
   warm: Warm-up
   from: 'First recall what you learned in {block}.'
@@ -165,6 +171,10 @@ progress:
     screen, or export your progress.
   offer: Export your progress now, so that it is not lost.
   cleared: Cleared. Importing an older file brings its entries back.
+  weak: Your weakest blocks
+  weak-rule: 'A block stands here when you answered at least 3 of its quiz questions and some were not right
+    the last time. The first answer of a day counts.'
+  missed: 'not right the last time: {count} of {all}'
 tree:
   tree: Technology tree
   intro: 'What opens what: a block becomes available when all the blocks it needs are done. This is

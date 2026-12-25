@@ -12,6 +12,8 @@ One entry per goal a person reaches with the template.
 | US-2 | take later template fixes as a reviewed diff | course author | planned |
 | US-3 | study a block with an AI tutor without being handed the answers | learner | planned |
 | US-4 | step through a program to see what each line changes | learner | planned |
+| US-5 | pass over a block that is already known | learner | planned |
+| US-6 | see which blocks to study again | learner | planned |
 
 ## US-1: start a course that checks itself
 
@@ -64,4 +66,32 @@ status: planned
 accept:
   - gwt: Given a block with an explainer, when its page is read without scripts, then every step is there with its sentence.
   - gwt: Given the same page with scripts, when only the keyboard is used, then every step and case can be reached.
+```
+
+## US-5: pass over a block that is already known
+
+```yaml
+schema: 1
+id: US-5
+actor: learner
+goal: pass over a block that is already known
+why: so that time goes to what is new
+status: planned
+accept:
+  - gwt: Given a block with a quiz, when the learner chooses "I know this" and every first answer is right, then the block is marked done.
+  - gwt: Given the same page, when one first answer is wrong, then nothing is marked.
+```
+
+## US-6: see which blocks to study again
+
+```yaml
+schema: 1
+id: US-6
+actor: learner
+goal: see which blocks to study again
+why: so that the next hour goes to the weakest ones
+status: planned
+accept:
+  - gwt: Given answers to 3 or more questions of a block with one not right, when "My progress" opens, then the block is named.
+  - gwt: Given fewer answers, when "My progress" opens, then no list of weak blocks is shown.
 ```
