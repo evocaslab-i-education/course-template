@@ -155,6 +155,8 @@ class Block(TypedDict):
     # `core` (the default) or `optional`; an optional block names what makes it useful.
     importance: NotRequired[str]
     needed_by: NotRequired[list[Moment]]
+    # How long the block takes a learner, about.
+    minutes: NotRequired[int]
     # A topic that comes back: the block that taught enough to use it, and what this one adds.
     deepens: NotRequired[Round]
     # Old names of a renamed block: they still resolve, and no other block may take them.
@@ -181,6 +183,9 @@ class Course(TypedDict):
     languages: list[str]
     blocks: list[Block]
     paths: list[CoursePath]
+    # What the site calls the course, and one line about it, per language.
+    title: NotRequired[dict[str, str]]
+    description: NotRequired[dict[str, str]]
     # A short name we own, not a GitHub organisation.
     publisher: NotRequired[str]
     # The release, such as 1.4.0.
@@ -243,6 +248,12 @@ def word_problems(lang: str) -> list[str]:
             != sorted(set(PLACE.findall(found.get(key) or text)))
         ]
     return problems
+
+
+def course_title(course: Course, lang: str) -> str:
+    """Return the name of a course for people; without a `title` its id, written as words."""
+    name = course["course"].replace("-", " ")
+    return course.get("title", {}).get(lang) or name[:1].upper() + name[1:]
 
 
 def skill_titles(course: Course, block: Block, lang: str) -> list[str]:

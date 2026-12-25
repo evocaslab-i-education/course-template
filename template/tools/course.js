@@ -1,5 +1,5 @@
-// Block marks and the copy button of the course site. Nothing is sent: see course_progress.js.
-// Every page works without this file; the controls it needs are hidden until it runs.
+// Block marks, the chosen path, the list of contents and the copy button of the course site. Nothing is sent: see
+// course_progress.js. Every page works without this file; the controls it needs are hidden until it runs.
 "use strict";
 
 (() => {
@@ -20,7 +20,6 @@
   // The answer log of course_progress.js: one for every course of this address, so a shared block done in one
   // course is done in all.
   const progress = window.courseProgress;
-  const MARKS = { done: "✓", available: "○", locked: "◇" };
 
   // A block that was renamed: a mark under an old name counts for the new one.
   const wasOf = (item) => (item.dataset.was ?? "").split(" ").filter(Boolean);
@@ -32,85 +31,54 @@
     }
     return saved;
   };
-
   const write = (item, done) => progress.mark(item.dataset.block, wasOf(item), done);
+  window.courseMarks = { read, write, wasOf };
 
-  const stateOf = (block, needs, saved) => {
-    if (saved[block] === "done") return "done";
-    return needs.every((need) => saved[need] === "done") ? "available" : "locked";
-  };
-
-  const showTree = (tree) => {
-    const saved = read();
-    const items = [...tree.querySelectorAll("li[data-block]")];
-    const done = { core: 0, extra: 0 };
-    for (const item of items) {
-      const block = item.dataset.block;
-      const state = stateOf(block, item.dataset.needs.split(" ").filter(Boolean), saved);
-      if (state === "done") done["optional" in item.dataset ? "extra" : "core"] += 1;
-      item.dataset.state = state;
-      const text = item.querySelector(".state");
-      text.textContent = `${MARKS[state]} ${tree.dataset[state]}`;
-      text.hidden = false;
-      item.querySelector("label").hidden = false;
-      item.querySelector("input").checked = state === "done";
-      for (const box of document.querySelectorAll(".box")) {
-        if (box.dataset.block !== block) continue;
-        box.dataset.state = state;
-        box.querySelector(".mark").textContent = MARKS[state];
+  // The path chosen on the first page, kept by this browser. Several courses may share one address.
+  const PATH = `${document.body.dataset.course}/path`;
+  window.coursePath = {
+    get: () => {
+      try {
+        return localStorage.getItem(PATH);
+      } catch {
+        return null;
       }
-    }
-    // Start here: the first core block to do, else any block to do; with nothing left, no line.
-    const open = items.filter((item) => item.dataset.state === "available");
-    const next = open.find((item) => !("optional" in item.dataset)) ?? open[0];
-    tree.dataset.next = next?.dataset.block ?? "";
-    const start = document.getElementById("start");
-    if (start) {
-      start.hidden = !next;
-      if (next) {
-        const title = next.querySelector(".title");
-        const link = start.querySelector("a");
-        link.href = title.getAttribute("href");
-        link.textContent = title.textContent;
+    },
+    set: (path) => {
+      try {
+        localStorage.setItem(PATH, path);
+      } catch {
+        // No storage: the choice holds for this page.
       }
-    }
-    document.getElementById("count").textContent = tree.dataset.count
-      .replace("{done}", String(done.core))
-      .replace("{all}", String(items.length))
-      .replace("{core}", String(done.core))
-      .replace("{cores}", String(items.filter((item) => !("optional" in item.dataset)).length))
-      .replace("{extra}", String(done.extra));
+    },
   };
+  const steps = [...document.querySelectorAll(".lesson [data-path]")];
+  const chosen = window.coursePath.get();
+  if (steps.some((step) => step.dataset.path === chosen)) {
+    for (const step of steps) step.hidden = step.dataset.path !== chosen;
+  }
 
-  const tree = document.getElementById("tree");
-  if (tree) {
-    tree.addEventListener("change", (event) => {
-      const item = event.target.closest("li[data-block]");
-      if (!item) return;
-      write(item, event.target.checked);
-      showTree(tree);
+  const contents = document.querySelector(".contents");
+  if (contents) {
+    // Beside the text on a wide screen, a closed line above it on a narrow one.
+    const wide = matchMedia("(min-width: 72rem)");
+    const fit = () => {
+      contents.open = wide.matches;
+    };
+    wide.addEventListener("change", fit);
+    fit();
+    const links = [...contents.querySelectorAll("a")];
+    const parts = links.map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1))));
+    // The part that is read now: the last one whose heading has passed the upper third of the window.
+    const follow = () => {
+      const at = parts.findLastIndex((part) => part.getBoundingClientRect().top < innerHeight / 3);
+      links.forEach((link, i) => link.toggleAttribute("data-now", i === at));
+    };
+    const watch = new IntersectionObserver(follow, { rootMargin: "0px 0px -66%" });
+    for (const part of parts) watch.observe(part);
+    contents.addEventListener("click", (event) => {
+      if (!wide.matches && event.target.closest("a")) contents.open = false;
     });
-    const reset = document.getElementById("reset");
-    reset.hidden = false;
-    reset.addEventListener("click", () => {
-      if (!window.confirm(tree.dataset.sure)) return;
-      progress.clear();
-      showTree(tree);
-    });
-    // Another tab, or a return to this page with the back button.
-    window.addEventListener("storage", () => showTree(tree));
-    document.addEventListener("course-progress", () => showTree(tree));
-    window.addEventListener("pageshow", () => showTree(tree));
-    for (const [state, sign] of Object.entries(MARKS)) document.querySelector(`.sign-${state}`).textContent = sign;
-    document.querySelector(".legend").hidden = false;
-    showTree(tree);
-    // A narrow screen shows a part of the drawing: open it at the block that "start here" names.
-    const drawing = document.querySelector(".drawing");
-    const next = [...drawing.querySelectorAll(".box")]
-      .find((box) => box.dataset.block === tree.dataset.next)
-      ?.getBoundingClientRect();
-    const frame = drawing.getBoundingClientRect();
-    if (next) drawing.scrollLeft = next.left + next.width / 2 - frame.left - frame.width / 2;
   }
 
   const mark = document.getElementById("mark-done");

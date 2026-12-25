@@ -137,7 +137,7 @@
   // The weakest blocks of a learner. A block is {names, questions: [[id, rev]]}. A question is missed when its last
   // counted answer (the first one of the last day) is not right. A block stands here with ENOUGH_ANSWERED answered
   // questions or more and at least one missed: the largest share of missed first, then the most missed.
-  const weakest = (blocks, events) => {
+  const weakest = (blocks, events, count = WEAKEST) => {
     const names = byName(events);
     const found = [];
     for (const block of blocks) {
@@ -153,7 +153,7 @@
       if (answered >= ENOUGH_ANSWERED && missed) found.push({ block, missed, answered });
     }
     found.sort((a, b) => b.missed / b.answered - a.missed / a.answered || b.missed - a.missed);
-    return found.slice(0, WEAKEST);
+    return found.slice(0, count);
   };
 
   const schedule = { track, plan, warm, standing, others, weakest };

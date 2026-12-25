@@ -263,6 +263,28 @@ def block_problems(courses: Courses) -> list[str]:
     return problems
 
 
+def shown_problems(course: Course) -> list[str]:
+    """Return what is wrong in the optional keys that only the site shows."""
+    problems: list[str] = []
+    for key in ("title", "description"):
+        if key not in course:
+            continue
+        texts = cast("object", course.get(key))
+        if not isinstance(texts, dict):
+            problems.append(f"course.yaml: {key} is not a text per language")
+            continue
+        found = cast("dict[str, object]", texts)
+        for lang in course["languages"]:
+            text = found.get(lang)
+            if not isinstance(text, str) or not text.strip() or "\n" in text.strip():
+                problems.append(f"course.yaml: {key} has no line of text in {lang}")
+    for block in course["blocks"]:
+        minutes = cast("object", block.get("minutes", 1))
+        if not isinstance(minutes, int) or isinstance(minutes, bool) or minutes < 1:
+            problems.append(f"{block['id']}: minutes is not a whole number above 0: {minutes!r}")
+    return problems
+
+
 def catalogue_problems(courses: Courses) -> list[str]:
     """Return what is wrong in course.yaml and its lock, without the block folders."""
     course = courses[""]
@@ -279,7 +301,7 @@ def catalogue_problems(courses: Courses) -> list[str]:
         problems.append(f"course.yaml: site is not https://<host>/<path>/: {course['site']!r}")
     problems += [problem for lang in course["languages"] for problem in word_problems(lang)]
     problems += block_problems(courses) + shared_problems(courses) + licence_problems(courses)
-    problems += mark_problems(courses) + round_problems(courses)
+    problems += mark_problems(courses) + round_problems(courses) + shown_problems(course)
     cycle = requires_cycle(courses)
     if cycle:
         problems.append(f"cyclic requires: {' -> '.join(cycle)}")

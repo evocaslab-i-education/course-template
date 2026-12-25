@@ -120,7 +120,8 @@ def page_of(root: Path, tmp_path: Path, lang: str) -> str:
 
 def test_the_page_lists_the_questions_with_closed_answers(tmp_path: Path) -> None:
     page = page_of(make(tmp_path), tmp_path, "en")
-    quiz = page[page.index('<section id="quiz"') : page.index("</section>")]
+    start = page.index('<section id="quiz"')
+    quiz = page[start : page.index("</section>", start)]
     assert 'data-quiz="demo/one"' in quiz
     assert "<details><summary>Answer and explanations</summary>" in quiz
     assert "<details open" not in quiz

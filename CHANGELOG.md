@@ -7,6 +7,11 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- The site has a new design. The first page shows the course, one button (start, or go on at the next block), what is
+  due today and one path at a time as cards with their state; a block page has a list of contents, the place in the
+  path, the blocks before and after, framed code with colours and a copy button, and its own look for the parts and
+  notes it knows by their first words (`kinds` and `notes` in `tools/course_words/`). The tool now needs `pygments`:
+  a Python course gets it in its dev group through `copier update`; run `uv lock` after it.
 - A quiz run ends even when every answer is wrong: a wrong question comes back once in the run, then tomorrow.
 - A course's workflows pin the `just` version and call `check.yml` with the self-repository form `$/`, and
   `needs.yaml` no longer tells anyone to pipe a download into a shell.
@@ -26,6 +31,8 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Added
 
+- Optional keys in `course.yaml` for the first page: `title` and `description` of the course (a line per language) and
+  `minutes` of a block. An existing course adds them by hand; without a title the page shows the course's name.
 - A block page offers "I know this" (the quiz first; all right at the first try marks the block done), "My progress"
   names the learner's weakest blocks, authors have a rule for how help goes down per round, and `check` warns about
   a block with code whose quiz has no `output` or `line` question.

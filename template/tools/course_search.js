@@ -38,5 +38,19 @@
     if (!input.value.trim()) status.textContent = "";
     else status.textContent = found.length ? box.dataset.found.replace("{count}", found.length) : box.dataset.none;
   });
+  // The arrows walk from the field through the found blocks and back; Enter opens the first one; Escape clears.
+  box.addEventListener("keydown", (event) => {
+    const stops = [input, ...list.querySelectorAll("a")];
+    const at = stops.indexOf(document.activeElement);
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (step) stops[at + step]?.focus();
+    else if (event.key === "Enter" && at === 0) stops[1]?.click();
+    else if (event.key === "Escape" && input.value) {
+      input.value = "";
+      input.dispatchEvent(new Event("input"));
+      input.focus();
+    } else return;
+    event.preventDefault();
+  });
   box.hidden = false;
 })();

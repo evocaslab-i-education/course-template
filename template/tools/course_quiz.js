@@ -80,10 +80,11 @@
     list.before(standing);
 
     // How many questions a day; kept only for this choice.
-    const LIMIT = "course-due-limit";
+    const LIMIT = `${document.body.dataset.course}/due-limit`;
     const limit = () => {
       try {
-        return Number(localStorage.getItem(LIMIT)) || 20;
+        // The second one is its name from before several courses shared an address.
+        return Number(localStorage.getItem(LIMIT) ?? localStorage.getItem("course-due-limit")) || 20;
       } catch {
         return 20;
       }
@@ -214,7 +215,7 @@
           ];
           const why = element("ul", "", { class: "answers" });
           for (const one of sorted) {
-            const item = element("li");
+            const item = element("li", "", { class: correct.has(one) ? "right" : "wrong" });
             if (picked.includes(one)) item.append(element("p", say.yours, { class: "yours" }));
             item.append(...copies(answers.get(one)));
             why.append(item);
@@ -250,6 +251,7 @@
           // A wrong one comes again in this run, after at least three other questions.
           if (verdict === "wrong") repeat(turns, at);
           result.textContent = text;
+          form.dataset.result = verdict;
           const last = at + 1 === turns.length;
           const next = element("button", last ? say.finish : say.next, { type: "button", class: "ui-chip" });
           next.addEventListener("click", () => {

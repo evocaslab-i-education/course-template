@@ -36,7 +36,7 @@ def test_a_page_loads_only_files_of_the_site(out: Path) -> None:
     files = [(file.parent / link).resolve() for link in links]
     assert all(item.is_file() and item.is_relative_to(out.resolve()) for item in files)
     kit = {item.name for item in files if item.parent.name == "ui"}
-    assert kit == {"theme-init.js", "tokens.css", "ui.css", "parts.css", "ui.js"}
+    assert kit == {"theme-init.js", "tokens.css", "ui.css", "parts.css", "code.css", "ui.js"}
     assert "MIT License" in (out / "ui" / "LICENSE").read_text(encoding="utf-8")
     assert sum(len(gzip.compress(item.read_bytes())) for item in files) < MOST_KB * 1000
 
@@ -61,8 +61,11 @@ def test_the_theme_switch_speaks_the_language_of_the_page(out: Path) -> None:
     assert '<input type="radio" name="ui-theme" value="dark"> Темна</label>' in page
 
 
-def test_the_style_of_the_course_has_no_colour_of_its_own() -> None:
-    style = Path(course_site.__file__).with_name("course.css").read_text(encoding="utf-8")
+@pytest.mark.parametrize(
+    "name", sorted(file.name for file in Path(course_site.__file__).parent.glob("course*.css"))
+)
+def test_the_style_of_the_course_has_no_colour_of_its_own(name: str) -> None:
+    style = Path(course_site.__file__).with_name(name).read_text(encoding="utf-8")
     rules = re.sub(r"/\*.*?\*/", "", style, flags=re.DOTALL)
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:rgb|hsl|oklch|oklab)a?\(", rules)
 

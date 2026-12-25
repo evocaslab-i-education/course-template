@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["markdown-it-py>=3.0.0", "pyyaml>=6.0.2"]
+# dependencies = ["markdown-it-py>=3.0.0", "pygments>=2.19.0", "pyyaml>=6.0.2"]
 # ///
 """Check a course (format `course/1`), build its site and print its changelog.
 

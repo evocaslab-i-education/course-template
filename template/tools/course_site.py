@@ -1,5 +1,7 @@
 """The static site: one page per block and language, and an index of the paths."""
 
+from __future__ import annotations
+
 import hashlib
 import hmac
 import html
@@ -12,6 +14,8 @@ from typing import NamedTuple, cast
 
 from course_atlas import atlas, atlas_drawing
 from course_check import catalogue_problems
+from course_home import Card, Home, Route, duration, home_body
+from course_look import Entry, contents, framed_code, icon, marked_notes, sections, summary
 from course_map import (
     Block,
     Course,
@@ -20,6 +24,7 @@ from course_map import (
     Node,
     all_refs,
     closure,
+    course_title,
     find_block,
     label,
     load_all,
@@ -29,7 +34,7 @@ from course_map import (
     words,
 )
 from course_markdown import QUIZ_FILE, study_items
-from course_offline import ARCHIVE, Found, found_page, search_script, zip_site
+from course_offline import Found, found_page, search_script, zip_site
 from course_optional import deeper
 from course_quiz import (
     Placed,
@@ -81,26 +86,40 @@ PAGE = """<!doctype html>
 <link rel="stylesheet" href="{up}ui/tokens.css">
 <link rel="stylesheet" href="{up}ui/ui.css">
 <link rel="stylesheet" href="{up}ui/parts.css">
+<link rel="stylesheet" href="{up}ui/code.css">
 <link rel="stylesheet" href="{up}course.css">
-<script src="{up}ui/ui.js" defer></script>
+{styles}<script src="{up}ui/ui.js" defer></script>
 <script src="{up}quizzed.{lang}.js" defer></script>
 <script src="{up}course_schedule.js" defer></script>
 <script src="{up}course_progress.js" defer></script>
 <script src="{up}course.js" defer></script>
 </head>
-<body>
+<body data-course="{id}">
+<a class="skip" href="#content">{skip}</a>
 <header>
+<a class="home" href="{up}index.{lang}.html">{course}</a>
 <nav>{nav}</nav>
-{picker}{themes}</header>
-<main>
+{picker}<button type="button" class="menu" popovertarget="theme" aria-label="{menu}">{icon}</button>
+<div id="theme" popover>{themes}</div>
+</header>
+<main id="content">
 {body}
 {progress}</main>
+<footer>
+<a href="{up}index.{lang}.html">{course}</a>
+{nav}
+</footer>
 </body>
 </html>
 """
 ASSETS = (
     "course.css",
     "course.js",
+    "course_home.css",
+    "course_home.js",
+    "course_steps.css",
+    "course_tree.css",
+    "course_tree.js",
     "course_progress.js",
     "course_schedule.js",
     "course_kinds.css",
@@ -251,7 +270,8 @@ class Sheet(NamedTuple):
     address: str
     # The languages it has.
     languages: list[str]
-    nav: list[str]
+    # The styles that only this kind of page needs.
+    styles: tuple[str, ...] = ()
 
     @property
     def up(self) -> str:
@@ -327,14 +347,38 @@ def progress_box(lang: str, up: str) -> str:
     )
 
 
-def page(course: Course, sheet: Sheet, body: str, *, start: bool = False) -> str:
+def site_links(site: SiteBuild, sheet: Sheet) -> str:
+    """Return the links to the pages beside the blocks; the current one is marked."""
+    say = words("site", sheet.lang)
+    pages = [("tree", say["tree"])]
+    if sheet.lang in site.due:
+        pages.append(("due", words("due", sheet.lang)["due"]))
+    links: list[str] = []
+    for name, text in pages:
+        now = ' aria-current="page"' if sheet.address.startswith(f"{name}.") else ""
+        address = f"{sheet.up}{name}.{sheet.lang}.html"
+        links.append(f'<a href="{address}"{now}>{html.escape(text)}</a>')
+    return "\n".join(links)
+
+
+def page(site: SiteBuild, sheet: Sheet, body: str, *, start: bool = False) -> str:
     """Wrap a body in the page layout; the `start` page opens in the language of the reader."""
+    course = site.courses[""]
+    say = words("site", sheet.lang)
     return PAGE.format(
         lang=sheet.lang,
         start=" data-start" if start else "",
         title=html.escape(sheet.title),
         alternates=alternates(course, sheet),
-        nav=" · ".join(sheet.nav),
+        styles="".join(
+            f'<link rel="stylesheet" href="{sheet.up}{name}">\n' for name in sheet.styles
+        ),
+        id=html.escape(course["course"]),
+        skip=say["skip"],
+        course=html.escape(course_title(course, sheet.lang)),
+        nav=site_links(site, sheet),
+        menu=html.escape(say["menu"]),
+        icon=icon("theme"),
         picker=picker(sheet),
         themes=theme_switch(sheet.lang),
         body=body,
@@ -391,6 +435,48 @@ class SiteBuild(NamedTuple):
     commit: str | None
     # The block pages by language, for the search.
     found: dict[str, list[Found]]
+    # A few words about each block, for the first page; filled while the block pages are written.
+    notes: dict[tuple[Node, str], str]
+    # The languages that get a page of what is due: known before the first page is written.
+    due: set[str]
+
+
+class Outline:
+    """The parts of a block page, collected for its list of contents."""
+
+    def __init__(self, lang: str) -> None:
+        """Start an empty list."""
+        self.lang: str = lang
+        self.entries: list[Entry] = []
+        self._taken: set[str] = set()
+
+    def add(self, body: str) -> str:
+        """Make a section of each heading, and list it."""
+        text, entries = sections(body, self.lang, self._taken)
+        self.entries += entries
+        return text
+
+    def keep(self, section: str) -> str:
+        """List a section that has its own id, unchanged."""
+        found = re.search(r'<section id="([^"]+)"[^>]*>\n<h2>(.*?)</h2>', section)
+        if found:
+            self.entries.append(Entry(found[1], found[2]))
+        return section
+
+
+def due_languages(site: SiteBuild, texts: dict[tuple[Node, str], str]) -> set[str]:
+    """Return the languages in which some block has a quiz that can be read."""
+    languages = site.courses[""]["languages"]
+    own: list[Node] = [("", block["id"]) for block in site.courses[""]["blocks"]]
+    found: set[str] = set()
+    for node in dict.fromkeys([*own, *(node for node, _ in texts)]):
+        files = block_files(site.root, node) or {}
+        here = {lang for lang in languages if f"{lang}.md" in files} - found
+        if here and QUIZ_FILE in files and parse_quiz(files[QUIZ_FILE], languages)[0]:
+            found |= here
+        if found == set(languages):
+            break
+    return found
 
 
 def site_pack(site: SiteBuild, node: Node, lang: str) -> str | None:
@@ -475,31 +561,31 @@ def write_block_page(
     course, block = site.courses[""], cast("Block", find_block(site.courses, node))
     say = words("site", lang)
     up = "../" * (folder.count("/") + 1)
-    links = [
-        f'<a href="{up}index.{lang}.html">{html.escape(course["course"])}</a>',
-        f'<a href="{up}tree.{lang}.html">{say["tree"]}</a>',
-    ]
     text = files[f"{lang}.md"].decode("utf-8")
     body = render(text, {address: up + target for address, target in site.pages.items()})
     title, end, rest = body.partition("</h1>\n")
     warm, asked = warm_up(site, node, lang, up)
     heading = block["title"].get(lang, block["id"])
+    # Both read the plain text, before the page is dressed.
     entry = found_page(heading, f"{folder}/{lang}.html", body)
     site.found.setdefault(lang, []).append(entry)
+    site.notes[node, lang] = summary(rest, lang)
     placed = placed_quiz(site, node, lang, files, folder)
-    body = title + end + (know_box(lang) if placed else "")
-    body += again_note(site, node, lang, up) + warm + rest
-    body += explainer_part(site, node, lang, files, up)
-    body += enough_section(site, node, lang, up)
+    outline = Outline(lang)
+    explained = explainer_part(site, node, lang, files, up)
+    head = title + end + place_lines(site, node, lang)
+    body = (know_box(lang) if placed else "") + again_note(site, node, lang, up) + warm
+    body += outline.add(marked_notes(framed_code(rest, lang), lang)) + outline.keep(explained)
+    body += outline.add(enough_section(site, node, lang, up))
     if placed:
         site.quizzes.setdefault(lang, []).append(placed)
-        body += quiz_section(placed, lang, RENDER)
+        body += outline.keep(quiz_section(placed, lang, RENDER))
         asked = [*asked, *placed.quiz.questions]
     if asked:
         body += scripts(up, asked)
     source = site.courses[node[0]]
     site.blocks.update([progress_key(source, block), *old_keys(source, block)])
-    body += study_section(files, lang)
+    body += outline.add(framed_code(study_section(files, lang), lang, "study"))
     pack = site_pack(site, node, lang)
     target = inside(site.out, site.out / folder)
     target.mkdir(parents=True, exist_ok=True)
@@ -510,21 +596,76 @@ def write_block_page(
     was = was_data(old_keys(site.courses[node[0]], block))
     body += (
         f'<p id="mark-done" data-block="{key}"{was} hidden><label><input type="checkbox">'
-        f" {say['done']}</label></p>\n"
+        f" {say['done']}</label></p>\n{pagers(site, node, lang, up)}"
     )
-    body += deeper_section(site, node, lang, up) + see_section(block, lang)
+    body += outline.add(deeper_section(site, node, lang, up) + see_section(block, lang))
     if node[0]:
         body += source_note(site.courses[node[0]], block, node, lang)
     sheet = Sheet(
         lang,
-        block["title"].get(lang, block["id"]),
+        heading,
         folder + "/{lang}.html",
         [other for other in course["languages"] if f"{other}.md" in files],
-        links,
+        ("course_steps.css",) if explained else (),
     )
+    crumbs = (
+        f'<nav class="crumbs" aria-label="{html.escape(say["crumbs"])}"><ol>'
+        f"<li>{anchor(f'{up}index.{lang}.html', course_title(course, lang))}</li>"
+        f'<li aria-current="page">{html.escape(heading)}</li></ol></nav>\n'
+    )
+    listed = contents(outline.entries, lang)
+    body = f'<article class="lesson">\n{crumbs}{head}{listed}{body}</article>\n'
     _ = inside(target, target / f"{lang}.html").write_text(
-        page(course, sheet, body), encoding="utf-8"
+        page(site, sheet, body), encoding="utf-8"
     )
+
+
+def places(site: SiteBuild, node: Node, lang: str) -> list[tuple[str, str, int, list[Node]]]:
+    """Return every path that holds a block: its id, its title, the place there and its blocks."""
+    found: list[tuple[str, str, int, list[Node]]] = []
+    for path in site.courses[""]["paths"]:
+        nodes = path_nodes(site.courses, path)
+        if node in nodes:
+            title = path["title"].get(lang, path["id"])
+            found.append((path["id"], title, nodes.index(node), nodes))
+    return found
+
+
+def place_lines(site: SiteBuild, node: Node, lang: str) -> str:
+    """Return where a block stands in its paths, and its time.
+
+    Only the first path shows; the script shows the one that the learner chose on the first page.
+    """
+    lines = [
+        f'<span data-path="{html.escape(name)}"{" hidden" if at else ""}>'
+        + html.escape(
+            words("site", lang)["place"].format(number=place + 1, all=len(nodes), path=title)
+        )
+        + "</span>"
+        for at, (name, title, place, nodes) in enumerate(places(site, node, lang))
+    ]
+    minutes = cast("Block", find_block(site.courses, node)).get("minutes")
+    if minutes:
+        lines.append(f"<span>{duration(minutes, lang)}</span>")
+    return f'<p class="facts">{" ".join(lines)}</p>\n' if lines else ""
+
+
+def pagers(site: SiteBuild, node: Node, lang: str, up: str) -> str:
+    """Return the links to the blocks before and after this one, for each path that holds it."""
+    say = words("site", lang)
+    parts: list[str] = []
+    for name, title, place, nodes in places(site, node, lang):
+        links = ""
+        for side, other in (("previous", place - 1), ("next", place + 1)):
+            if 0 <= other < len(nodes):
+                link = block_link(site, nodes[other], lang, up)
+                links += f'<div class="{side}"><small>{say[side]}</small> {link}</div>'
+        if links:
+            # The first one shows without a script, also when it is not of the first path.
+            path = f'data-path="{html.escape(name)}" aria-label="{html.escape(title)}"'
+            hidden = " hidden" if parts else ""
+            parts.append(f'<nav class="pager" {path}{hidden}>{links}</nav>\n')
+    return "".join(parts)
 
 
 def block_url(site: SiteBuild, node: Node, lang: str) -> str:
@@ -544,10 +685,10 @@ def block_link(site: SiteBuild, node: Node, lang: str, up: str) -> str:
 
 def link_list(site: SiteBuild, found: list[tuple[Node, str]], lang: str, up: str) -> str:
     """Return a list of blocks, each with a sentence."""
-    items = [
-        f"<li>{block_link(site, other, lang, up)}: {html.escape(text)}</li>"
-        for other, text in found
-    ]
+    items: list[str] = []
+    for other, text in found:
+        sentence = re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(text))
+        items.append(f"<li>{block_link(site, other, lang, up)}: {sentence}</li>")
     return f"<ul>{''.join(items)}</ul>\n"
 
 
@@ -600,11 +741,12 @@ def write_tree(site: SiteBuild) -> None:
     _ = (site.out / "tree.json").write_text(text, encoding="utf-8")
     program = atlas(strict=site.strict)
     for lang in course["languages"]:
-        links = [f'<a href="index.{lang}.html">{html.escape(course["course"])}</a>']
         title = words("site", lang)["tree"]
-        sheet = Sheet(lang, title, "tree.{lang}.html", course["languages"], links)
+        styles = ("course_tree.css",)
+        sheet = Sheet(lang, title, "tree.{lang}.html", course["languages"], styles)
         picture = atlas_drawing(program, tree, lang) if program else drawing(tree, lang)
-        text = page(course, sheet, tree_body(tree, lang, picture))
+        script = '\n<script src="course_tree.js" defer></script>'
+        text = page(site, sheet, tree_body(tree, lang, picture) + script)
         _ = inside(site.out, site.out / f"tree.{lang}.html").write_text(text, encoding="utf-8")
 
 
@@ -614,12 +756,11 @@ def write_due(site: SiteBuild) -> int:
     names = [course["course"], *course.get("aliases", [])]
     languages = [lang for lang in course["languages"] if lang in site.quizzes]
     for lang in languages:
-        links = [f'<a href="index.{lang}.html">{html.escape(course["course"])}</a>']
         title = words("due", lang)["due"]
-        sheet = Sheet(lang, title, "due.{lang}.html", languages, links)
+        sheet = Sheet(lang, title, "due.{lang}.html", languages)
         body = due_section(site.quizzes[lang], names, sorted(site.blocks), lang, RENDER)
         _ = inside(site.out, site.out / f"due.{lang}.html").write_text(
-            page(course, sheet, body), encoding="utf-8"
+            page(site, sheet, body), encoding="utf-8"
         )
     return len(languages)
 
@@ -643,54 +784,63 @@ def pack_list(site: SiteBuild, lang: str) -> str:
     return f"<details><summary>{say['packs']}</summary><ul>{''.join(items)}</ul></details>"
 
 
-def path_items(courses: Courses, path: CoursePath, lang: str, pages: dict[str, str]) -> str:
-    """Return the list items of a path: local pages, shared pages or links to the source."""
-    items: list[str] = []
+def path_nodes(courses: Courses, path: CoursePath) -> list[Node]:
+    """Return the blocks of a path; an unknown one stops the build."""
+    nodes: list[Node] = []
     for ref in path["blocks"]:
         node = resolve(courses, "", ref)
-        block = find_block(courses, node) if node else None
-        if node is None or block is None:
+        if node is None or find_block(courses, node) is None:
             message = f"path {path['id']}: unknown block {ref}"
             raise SystemExit(message)
-        address = text_url(*node, lang)
-        url = pages.get(address, address) if node[0] else f"blocks/{node[1]}/{lang}.html"
-        items.append(f"<li>{anchor(url, block['title'].get(lang, ref))}</li>")
-    return "".join(items)
+        nodes.append(node)
+    return nodes
 
 
-def search_section(lang: str) -> str:
-    """Return the search box of the first page; hidden without its script."""
-    say = words("site", lang)
-    found, none = html.escape(say["found"]), html.escape(say["none"])
-    return (
-        f'<section id="search" data-found="{found}" data-none="{none}" hidden>\n'
-        f'<p><label>{say["search"]} <input type="search" autocomplete="off"></label></p>\n'
-        '<p role="status"></p>\n<ul></ul>\n</section>\n'
-        f'<script src="search.{lang}.js" defer></script>\n'
-        '<script src="course_search.js" defer></script>'
+def block_title(courses: Courses, node: Node, lang: str) -> str:
+    """Return the title of a block."""
+    return cast("Block", find_block(courses, node))["title"].get(lang, node[1])
+
+
+def card(site: SiteBuild, node: Node, lang: str) -> Card:
+    """Return a block as the first page shows it."""
+    course, block = site.courses[node[0]], cast("Block", find_block(site.courses, node))
+    needs = [resolve(site.courses, node[0], ref) for ref in block["requires"]]
+    return Card(
+        block_title(site.courses, node, lang),
+        block_url(site, node, lang),
+        progress_key(course, block),
+        was_data(old_keys(course, block)),
+        site.notes.get((node, lang), ""),
+        [block_title(site.courses, need, lang) for need in needs if need],
+        block.get("minutes", 0),
     )
 
 
 def index_page(site: SiteBuild, lang: str, *, start: bool = False, offline: bool = False) -> str:
-    """Return the first page: the search, the paths, the tree and the packs.
+    """Return the first page: where to go on, the search, the paths, the tree and the packs.
 
     `offline` adds the link to the zip; the pages inside the zip do not have it.
     """
     course = site.courses[""]
-    name, say = course["course"], words("site", lang)
-    sections = [search_section(lang), f'<p><a href="tree.{lang}.html">{say["tree"]}</a></p>']
-    if lang in site.quizzes:
-        sections.append(f'<p><a href="due.{lang}.html">{words("due", lang)["due"]}</a></p>')
-    for path in course["paths"]:
-        items = path_items(site.courses, path, lang, site.pages)
-        heading = html.escape(path["title"].get(lang, path["id"]))
-        sections.append(f"<h2>{heading}</h2>\n<ol>{items}</ol>")
-    sections.append(pack_list(site, lang))
-    if offline:
-        sections.append(f'<p><a href="{ARCHIVE}" download>{say["offline"]}</a></p>')
-    body = f"<h1>{html.escape(name)}</h1>\n" + "\n".join(sections)
-    sheet = Sheet(lang, name, "index.{lang}.html", course["languages"], [html.escape(name)])
-    return page(course, sheet, body, start=start)
+    title = course_title(course, lang)
+    routes = [
+        Route(
+            path["id"],
+            path["title"].get(lang, path["id"]),
+            [card(site, node, lang) for node in path_nodes(site.courses, path)],
+        )
+        for path in course["paths"]
+    ]
+    home = Home(
+        title,
+        course.get("description", {}).get(lang, ""),
+        routes,
+        pack_list(site, lang),
+        due=lang in site.quizzes,
+        offline=offline,
+    )
+    sheet = Sheet(lang, title, "index.{lang}.html", course["languages"], ("course_home.css",))
+    return page(site, sheet, home_body(home, lang), start=start)
 
 
 def write_indexes(site: SiteBuild, *, offline: bool = False) -> None:
@@ -755,9 +905,11 @@ def prepare(root: Path, out: Path) -> None:
 
 
 def served(content: bytes) -> bytes:
-    """Return a script without its comment lines: a learner does not download them."""
-    lines = content.splitlines(keepends=True)
-    return b"".join(line for line in lines if not line.lstrip().startswith(b"//"))
+    """Return a script or a style without its comments and indents: nobody downloads them."""
+    lines = [line.lstrip(b" ") for line in content.splitlines(keepends=True)]
+    text = b"".join(line for line in lines if not line.startswith(b"//"))
+    # The scripts have no such comments; in a style they stand on lines of their own.
+    return re.sub(rb"^\s*/\*.*?\*/\n", b"", text, flags=re.MULTILINE | re.DOTALL)
 
 
 def build_site(root: Path, out: Path, *, strict: bool = False) -> int:
@@ -787,7 +939,8 @@ def build(root: Path, out: Path, *, strict: bool = False) -> tuple[SiteBuild, in
     shared = {
         text_url(*node, lang): f"{shared_folder(courses, node)}/{lang}.html" for node, lang in texts
     }
-    site = SiteBuild(root, out, courses, shared, strict, {}, set(), commit, {})
+    site = SiteBuild(root, out, courses, shared, strict, {}, set(), commit, {}, {}, set())
+    site.due.update(due_languages(site, texts))
     pages = len(texts) + write_blocks(site, texts)
     pages += write_due(site)
     write_tree(site)
