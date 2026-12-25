@@ -14,6 +14,7 @@ Usage:
     course.py fixes [--root DIR]          run the tests: every `(fix)` exercise must still fail one
     course.py site [--root DIR] [--out D] static HTML in build/site, one tree per language
     course.py pack [BLOCK | --path ID]    study packs for an AI tutor, in build/packs
+    course.py architecture [--check]      draw docs/architecture from its pictures.yaml
     course.py quiz --draft BLOCK          quiz.yaml from a block's self-check, with gaps to fill
     course.py serve [--model NAME]        the site on 127.0.0.1 with feedback from a local model
     course.py mcp [--setup --lang uk]     tools for an AI client, MCP over stdio
@@ -35,10 +36,12 @@ COURSE_GIT_BASE (default https://github.com).
 import argparse
 import re
 import sys
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
 from course_agent import AGENT_HELP, check_json
+from course_architecture import architecture
 from course_check import check
 from course_fixes import fix_problems
 from course_map import LOCK_NAME, load, load_all
@@ -93,6 +96,10 @@ def changelog(root: Path, tag: str, since: str) -> str:
     messages = [message for message in log.split(SEPARATOR) if message.strip()]
     day = datetime.now(tz=UTC).strftime("%Y-%m-%d")
     return section(tag, day, entries(messages))
+
+
+# The commands that `run_tool` runs.
+TOOL_COMMANDS = {"pack", "quiz", "serve", "mcp", "next", "hint", "roadmap"}
 
 
 class Arguments(argparse.Namespace):
@@ -196,6 +203,14 @@ def run_lock(root: Path, *, compare: bool, skip_unreadable: bool) -> int:
     return 0
 
 
+def run_architecture(root: Path, *, compare: bool) -> int:
+    """Draw the pictures of the architecture page, or compare them."""
+    errors, warnings = architecture(root, compare=compare)
+    for warning in warnings:
+        print(f"warning: {warning}", file=sys.stderr)
+    return report(errors, f"course architecture: {len(errors)} errors")
+
+
 def run_pack(args: Arguments) -> int:
     """Write the study packs that the command line names."""
     courses = load_all(args.root)
@@ -223,6 +238,15 @@ def run_draft(root: Path, name: str) -> int:
     noun = "question" if count == 1 else "questions"
     print(f"quiz: {count} {noun} in {file}; write the ids and points marked TODO, then run check")
     return 0
+
+
+def add_checks(add: Callable[..., argparse.ArgumentParser]) -> None:
+    """Declare the commands that check one thing of the repo."""
+    _ = add("fixes", help="run the tests of the `(fix)` exercises: one must fail")
+    drawing = add("architecture", help="draw docs/architecture")
+    _ = drawing.add_argument(
+        "--check", dest="compare", action="store_true", help="compare, write nothing"
+    )
 
 
 def add_serve(parser: argparse.ArgumentParser) -> None:
@@ -279,7 +303,7 @@ def main(argv: list[str] | None = None) -> int:
     following = commands.add_parser("next", help="the first exercise that is not passed")
     _ = following.add_argument("--lang", default="", help="default: the language of the course")
     _ = commands.add_parser("agent-help", help="commands and JSON shape, for an AI agent")
-    _ = commands.add_parser("fixes", help="run the tests of the `(fix)` exercises: one must fail")
+    add_checks(commands.add_parser)
     site = commands.add_parser("site", help="build the static site")
     _ = site.add_argument("--out", type=Path, help="default: build/site")
     _ = site.add_argument(
@@ -328,7 +352,7 @@ def main(argv: list[str] | None = None) -> int:
             print(changelog(args.root, args.tag, args.since), end="")
         return 0
     exercise = args.command == "check" and bool(args.exercise or args.saved)
-    if exercise or args.command in {"pack", "quiz", "serve", "mcp", "next", "hint", "roadmap"}:
+    if exercise or args.command in TOOL_COMMANDS:
         return run_tool(args)
     if args.command == "lock":
         return run_lock(args.root, compare=args.compare, skip_unreadable=args.skip_unreadable)
@@ -339,7 +363,9 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def run_check(args: Arguments) -> int:
-    """Run `check`, as lines or as JSON, or `fixes`, or print `agent-help`."""
+    """Run `check`, as lines or as JSON, `fixes` or `architecture`, or print `agent-help`."""
+    if args.command == "architecture":
+        return run_architecture(args.root, compare=args.compare)
     if args.command == "fixes":
         broken, total = fix_problems(args.root)
         return report(broken, f"course fixes: {total} exercises, {len(broken)} errors")

@@ -44,6 +44,7 @@ there breaks `copier update` for everyone else. Later, `uvx copier update` bring
 | more languages | an entry in `languages`, the texts, `tools/course_words/<code>.yaml`, names of skills in `skills` |
 | a roadmap: one goal over several courses | `course roadmap check\|lock\|site <file>`, [format](docs/roadmap-format.md) |
 | gate and CI | `just check`, `.github/workflows/check.yml` |
+| the picture of the architecture page | `docs/architecture/pictures.yaml`, drawn to `<id>.svg` by `tools/course.py architecture`; `check` refuses an old one |
 | Pages deploy | `.github/workflow-drafts/pages.yml`, enabled once the repo is public |
 | Python or Rust examples | the `toolchain` question |
 

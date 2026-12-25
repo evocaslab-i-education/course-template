@@ -7,6 +7,9 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- `architecture`: Atlas draws `docs/architecture/<id>.svg` from `docs/architecture/pictures.yaml`, for a page that
+  GitHub shows; `check` refuses an old picture (`B-261225-course-lesson-diagrams-by-atlas`).
+  **To do in an existing course:** nothing; a course without that file is not touched.
 - Exercises work from the editor (`B-261225-courses-in-the-editor`, first part). `course.py check <exercise>` runs the
   tests of one exercise, names the file and line where it stopped and shows a hint; `next` and `hint` go with it, and
   results are kept in `build/course-progress.json`. Every course gets run buttons for VS Code, Zed and JetBrains IDEs
