@@ -43,6 +43,8 @@ FEWEST_LINES_TO_ORDER = 2
 POINTS = range(2, 6)
 # A draft leaves this where a person has to write.
 GAP = "TODO"
+# How many questions of an earlier block warm up a later one.
+WARM_QUESTIONS = 3
 # A right choice this much longer than every wrong one gives itself away.
 CLEARLY_LONGER = 1.3
 LANGUAGE = re.compile(r"[a-z]{2}")
@@ -668,17 +670,49 @@ class Placed(NamedTuple):
     url: str
 
 
-def quiz_section(placed: Placed, lang: str, up: str, render: Renderers) -> str:
+def old_names(placed: Placed) -> str:
+    """Return the names of a block from before a rename, as an attribute for the script."""
+    return f' data-was="{html.escape(" ".join(placed.was))}"' if placed.was else ""
+
+
+def warm_questions(quiz: Quiz) -> list[Question]:
+    """Return the questions that can warm up: an `open` one takes long and nothing checks it."""
+    return [question for question in quiz.questions if question.type != "open"]
+
+
+def warm_section(placed: Placed, lang: str, source: str, render: Renderers) -> str:
+    """Return the warm-up of a later block: questions of the earlier one, `placed`.
+
+    All of them are in the list for the script to choose from; the fixed ones, the first, are in
+    sight without it. `source` is the link to the earlier block.
+    """
+    questions = warm_questions(placed.quiz)
+    if not questions:
+        return ""
+    say = words("warm", lang)
+    fixed = "" if placed.quiz.shuffle else " data-fixed"
+    items = "\n".join(
+        question_item(question, lang, render, "" if at < WARM_QUESTIONS else " hidden")
+        for at, question in enumerate(questions)
+    )
+    return (
+        f'<section id="warm-up" data-quiz="{html.escape(placed.key)}"{old_names(placed)}{fixed}'
+        f' data-pick="{WARM_QUESTIONS}" {said(words("quiz", lang))}>\n'
+        f"<h2>{say['warm']}</h2>\n<p>{say['from'].format(block=source)}</p>\n"
+        f'<ol class="questions">\n{items}\n</ol>\n</section>\n<hr>\n'
+    )
+
+
+def quiz_section(placed: Placed, lang: str, render: Renderers) -> str:
     """Return the quiz of a block page."""
     say = words("quiz", lang)
     quiz, key = placed.quiz, placed.key
     fixed = "" if quiz.shuffle else " data-fixed"
-    old = f' data-was="{html.escape(" ".join(placed.was))}"' if placed.was else ""
     items = "\n".join(question_item(question, lang, render) for question in quiz.questions)
     return (
-        f'<section id="quiz" data-quiz="{html.escape(key)}"{old}{fixed} {said(say)}>\n'
+        f'<section id="quiz" data-quiz="{html.escape(key)}"{old_names(placed)}{fixed}'
+        f" {said(say)}>\n"
         f'<h2>{say["quiz"]}</h2>\n<ol class="questions">\n{items}\n</ol>\n</section>\n'
-        f"{scripts(up, quiz.questions)}"
     )
 
 

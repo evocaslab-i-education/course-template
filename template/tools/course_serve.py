@@ -183,7 +183,7 @@ class Handler(BaseHTTPRequestHandler):
             return None
         try:
             value = cast("object", json.loads(self.rfile.read(int(length))))
-        except ValueError, RecursionError:
+        except (ValueError, RecursionError):
             return None
         if not isinstance(value, dict):
             return None

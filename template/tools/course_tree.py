@@ -1,6 +1,8 @@
 """The technology tree of a course: its blocks and all they require, also in linked courses.
 
 `tree.json` is the data; the page is a list by steps that needs no script, with a drawing above it.
+The file is a contract for programs that host a course: see `docs/tree-format.md` of the course
+template.
 """
 
 from __future__ import annotations
@@ -29,6 +31,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 TREE_FORMAT = "course-tree/1"
+# The version of the course tool; a test keeps it equal to the `version` of the template's package.
+TOOL_VERSION = "0.1.0"
 # The drawing, in pixels.
 BOX_WIDTH, BOX_HEIGHT, GAP_X, GAP_Y, MARGIN = 158, 64, 14, 44, 12
 TITLE_WIDTH, TITLE_LINES = 16, 2
@@ -47,6 +51,8 @@ class TreeNode(TypedDict):
     course: str
     title: dict[str, str]
     kind: str
+    # The `version` of the block, 1 when it names none.
+    version: int
     level: int
     status: str
     step: int
@@ -58,11 +64,24 @@ class TreeNode(TypedDict):
     url: dict[str, str]
 
 
+class TreePath(TypedDict):
+    """A path of this course: blocks in the order of study."""
+
+    id: str
+    title: dict[str, str]
+    # The `id` of nodes.
+    blocks: list[str]
+
+
 class Tree(TypedDict):
     """The file tree.json."""
 
     format: str
     course: str
+    tool: str
+    # The commit of the course that the site was built from; None when that is not known for sure.
+    commit: str | None
+    paths: list[TreePath]
     # The names of the skills in `provides`, per language.
     skills: dict[str, dict[str, str]]
     nodes: list[TreeNode]
@@ -105,7 +124,7 @@ def steps(requires: dict[str, list[str]]) -> dict[str, int]:
     return found
 
 
-def tree_data(courses: Courses, url: Callable[[Node, str], str]) -> Tree:
+def tree_data(courses: Courses, url: Callable[[Node, str], str], commit: str | None = None) -> Tree:
     """Return the tree of a course; `url` gives the page of a block in a language."""
     nodes = closure(courses, all_refs(courses[""]))
     names = identities(courses, nodes)
@@ -130,7 +149,25 @@ def tree_data(courses: Courses, url: Callable[[Node, str], str]) -> Tree:
         return [{"block": names[n], "when": when} for n, when in found if n in names]
 
     languages = courses[""]["languages"]
-    tree: Tree = {"format": TREE_FORMAT, "course": courses[""]["course"], "skills": {}, "nodes": []}
+    paths: list[TreePath] = []
+    for path in courses[""]["paths"]:
+        found = [resolve(courses, "", ref) for ref in path["blocks"]]
+        paths.append(
+            {
+                "id": path["id"],
+                "title": {lang: path["title"].get(lang, path["id"]) for lang in languages},
+                "blocks": list(dict.fromkeys(names[node] for node in found if node in names)),
+            }
+        )
+    tree: Tree = {
+        "format": TREE_FORMAT,
+        "course": courses[""]["course"],
+        "tool": TOOL_VERSION,
+        "commit": commit,
+        "paths": paths,
+        "skills": {},
+        "nodes": [],
+    }
     for name in sorted(shown, key=lambda item: order[item]):
         node = shown[name]
         course, block = courses[node[0]], cast("Block", find_block(courses, node))
@@ -146,6 +183,7 @@ def tree_data(courses: Courses, url: Callable[[Node, str], str]) -> Tree:
                 "course": course["course"],
                 "title": {lang: block["title"].get(lang, block["id"]) for lang in languages},
                 "kind": block["kind"],
+                "version": block.get("version", 1),
                 "level": block["level"],
                 "status": block["status"],
                 "step": order[name],

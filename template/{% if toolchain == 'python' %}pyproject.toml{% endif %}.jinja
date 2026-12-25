@@ -27,6 +27,11 @@ exclude-newer = "7 days"
 line-length = 100
 target-version = "py314"
 
+# The course tool runs on Python 3.12: with the target of the examples the formatter would rewrite it into
+# syntax that 3.12 cannot read (`except A, B:`).
+[tool.ruff.per-file-target-version]
+"tools/*.py" = "py312"
+
 [tool.ruff.lint]
 select = ["ALL"]
 ignore = [

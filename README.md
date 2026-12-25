@@ -108,7 +108,7 @@ solutions out of it. It runs no scripts of its own.
 
 ## Docs map
 
-[Architecture](ARCHITECTURE.md), [user stories](docs/user-stories.md), [decisions](docs/decisions/D-261224-rendered-tool.md),
+[Architecture](ARCHITECTURE.md), [`tree.json` for hosts](docs/tree-format.md), [user stories](docs/user-stories.md), [decisions](docs/decisions/D-261224-rendered-tool.md),
 [contributing](CONTRIBUTING.md),
 [support](SUPPORT.md), [security](SECURITY.md), [changelog](CHANGELOG.md), [brand](docs/brand.md)
 ([values](brand/brand.yaml)), [the questions of a new course](copier.yml).

@@ -87,6 +87,26 @@
     return { turns, waiting, done };
   };
 
+  // The warm-up of a later block: `count` questions of an earlier one. First those that are due, as `plan` orders
+  // them, then those never answered, then those due soonest. So without answers it is the first `count`.
+  const warm = (questions, events, today, count) => {
+    const ranked = questions.map((question, at) => {
+      const found = history(question, events);
+      if (!found) return { question, at, group: 1 };
+      if (found.due > today) return { question, at, group: 2, due: found.due };
+      const overdue = (number(today) - number(found.due)) / LADDER[found.step - 1];
+      return { question, at, group: 0, wrong: found.wrong, overdue };
+    });
+    ranked.sort(
+      (a, b) =>
+        a.group - b.group ||
+        (a.group === 0 ? b.wrong - a.wrong || b.overdue - a.overdue : 0) ||
+        (a.group === 2 ? before(a.due, b.due) : 0) ||
+        a.at - b.at,
+    );
+    return ranked.slice(0, count).map((one) => one.question);
+  };
+
   // A block is learned when all its questions are, apart from open ones, which nobody checked; it never locks
   // again, it can ask for review.
   const standing = (questions, events, today) => {
@@ -110,7 +130,7 @@
     return [...courses].sort(before);
   };
 
-  const schedule = { track, plan, standing, others };
+  const schedule = { track, plan, warm, standing, others };
   if (typeof module !== "undefined") module.exports = schedule;
   if (typeof window !== "undefined") window.courseSchedule = schedule;
 })();

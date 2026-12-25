@@ -7,6 +7,10 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- `tree.json` (`course-tree/1`) also holds the paths, a `version` per block, the course's `commit` and the version of
+  the tool, and is a documented contract (`docs/tree-format.md` of the template). Older readers keep working.
+- The course tool parses on Python 3.12 again, as it declares (three files needed 3.14). A Python course formats
+  `tools/` for 3.12, and `just parse` of the template checks it.
 - The words of the tool are one file per language (`tools/course_words/`), and no other file holds text for learners.
 - `check` refuses a path that puts a block before one it requires, and warns when a path leaves a required one out.
 - The course tool is several files (`tools/course_*.py`, with `course.py` as the command). No command changed.
@@ -21,6 +25,8 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 - A second form of exercise, `Exercise <n> (complete).`: a part of the body is given and the learner fills the gaps. The
   check, the tests and the study pack treat it like the first form; it is solved when no gap is left.
+- Warm-up: a block that `deepens` another starts with up to three quiz questions of the earlier block: those the
+  repetition schedule names, else the first ones. Answers count for those questions; `open` questions are left out.
 - A topic that comes back: `deepens` in a later block names the earlier one and what it `adds`. The earlier page says
   "Enough for now" and what was left out, the later page says where the topic was used. `check` refuses a later round
   that does not require the first, and warns when nothing stands between them or the first has no quiz.

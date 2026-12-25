@@ -130,6 +130,9 @@ quiz:
   partly: Partly
   bad: Not yet
   first: Write your answer first.
+warm:
+  warm: Warm-up
+  from: 'First recall what you learned in {block}.'
 due:
   due: Due today
   nothing: Nothing is due today.

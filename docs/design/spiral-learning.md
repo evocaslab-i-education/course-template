@@ -100,6 +100,9 @@ A tool cannot check rule 1; a reviewer reads the two texts side by side.
 | The earlier block has no quiz, so nothing brings the topic back in between | built, warning |
 | An exercise uses nothing that was not shown | not built, see below |
 
+The page of the later block also warms up: the build puts questions of the earlier block's quiz at its top, up to three,
+chosen by the repetition schedule in the browser and otherwise the first ones. Authors write nothing for it.
+
 The last one is possible for Python: collect the kinds of syntax (a loop, `lambda`, a default value) in an exercise and
 its tests, and compare them with the examples of the block and of all it requires. It would only show that something
 appeared, not that it was explained, and would report harmless helper code in tests. Try it as a warning on one course

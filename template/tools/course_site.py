@@ -30,7 +30,17 @@ from course_map import (
 )
 from course_markdown import QUIZ_FILE, study_items
 from course_optional import deeper
-from course_quiz import Placed, Renderers, due_section, parse_quiz, quiz_section
+from course_quiz import (
+    Placed,
+    Question,
+    Renderers,
+    due_section,
+    parse_quiz,
+    quiz_section,
+    scripts,
+    warm_questions,
+    warm_section,
+)
 from course_rounds import earlier, later
 from course_sources import archive_files, fetch, git_bytes
 from course_study import (
@@ -369,6 +379,7 @@ class SiteBuild(NamedTuple):
     quizzes: dict[str, list[Placed]]
     # The names in the learner's log of every block that has a page, also their old ones.
     blocks: set[str]
+    commit: str | None
 
 
 def site_pack(site: SiteBuild, node: Node, lang: str) -> str | None:
@@ -382,27 +393,54 @@ def site_pack(site: SiteBuild, node: Node, lang: str) -> str | None:
         return None
 
 
-def block_quiz(site: SiteBuild, node: Node, lang: str, files: dict[str, bytes], folder: str) -> str:
-    """Return the quiz of a block; without `strict` a broken one only costs the quiz."""
+def placed_quiz(
+    site: SiteBuild, node: Node, lang: str, files: dict[str, bytes], folder: str
+) -> Placed | None:
+    """Return the quiz of a block at its page; without `strict` a broken one only costs the quiz."""
     if QUIZ_FILE not in files:
-        return ""
+        return None
     quiz, problems = parse_quiz(files[QUIZ_FILE], site.courses[""]["languages"])
     if quiz is None:
         message = f"{label(site.courses, node)}/{QUIZ_FILE}: {'; '.join(problems)}"
         if site.strict:
             raise SystemExit(message)
         print(f"warning: {message}", file=sys.stderr)
-        return ""
+        return None
     course, block = site.courses[node[0]], cast("Block", find_block(site.courses, node))
-    placed = Placed(
+    return Placed(
         quiz,
         progress_key(course, block),
         old_keys(course, block),
         block["title"].get(lang, block["id"]),
         f"{folder}/{lang}.html",
     )
-    site.quizzes.setdefault(lang, []).append(placed)
-    return quiz_section(placed, lang, "../" * (folder.count("/") + 1), RENDER)
+
+
+def warm_up(site: SiteBuild, node: Node, lang: str, up: str) -> tuple[str, list[Question]]:
+    """Return the warm-up of a block that deepens another, and its questions.
+
+    A broken quiz of the earlier block is reported at that block's page.
+    """
+    found = earlier(site.courses, node, lang)
+    if found is None:
+        return "", []
+    files = block_files(site.root, found[0]) or {}
+    if QUIZ_FILE not in files:
+        return "", []
+    quiz, _ = parse_quiz(files[QUIZ_FILE], site.courses[""]["languages"])
+    if quiz is None:
+        return "", []
+    target = found[0]
+    course, block = site.courses[target[0]], cast("Block", find_block(site.courses, target))
+    placed = Placed(
+        quiz,
+        progress_key(course, block),
+        old_keys(course, block),
+        "",
+        block_url(site, target, lang),
+    )
+    link = block_link(site, target, lang, up)
+    return warm_section(placed, lang, link, RENDER), warm_questions(quiz)
 
 
 def write_block_page(
@@ -419,9 +457,16 @@ def write_block_page(
     text = files[f"{lang}.md"].decode("utf-8")
     body = render(text, {address: up + target for address, target in site.pages.items()})
     title, end, rest = body.partition("</h1>\n")
-    body = title + end + again_note(site, node, lang, up) + rest
+    warm, asked = warm_up(site, node, lang, up)
+    body = title + end + again_note(site, node, lang, up) + warm + rest
     body += enough_section(site, node, lang, up)
-    body += block_quiz(site, node, lang, files, folder)
+    placed = placed_quiz(site, node, lang, files, folder)
+    if placed:
+        site.quizzes.setdefault(lang, []).append(placed)
+        body += quiz_section(placed, lang, RENDER)
+        asked = [*asked, *placed.quiz.questions]
+    if asked:
+        body += scripts(up, asked)
     source = site.courses[node[0]]
     site.blocks.update([progress_key(source, block), *old_keys(source, block)])
     body += study_section(files, lang)
@@ -502,10 +547,24 @@ def again_note(site: SiteBuild, node: Node, lang: str, up: str) -> str:
     return f"<p>{text}</p>\n"
 
 
+def head_commit(root: Path) -> str | None:
+    """Return the commit that a course is built from.
+
+    None without a repository of its own, or with changes that the commit does not hold.
+    """
+    top = git_bytes(root, "rev-parse", "--show-toplevel")
+    if top is None or Path(top.decode("utf-8").strip()).resolve() != root.resolve():
+        return None
+    head = git_bytes(root, "rev-parse", "--verify", "HEAD")
+    if head is None or git_bytes(root, "status", "--porcelain") != b"":
+        return None
+    return head.decode("ascii").strip()
+
+
 def write_tree(site: SiteBuild) -> None:
     """Write the technology tree: tree.json and a page per language."""
     course = site.courses[""]
-    tree = tree_data(site.courses, lambda node, lang: block_url(site, node, lang))
+    tree = tree_data(site.courses, lambda node, lang: block_url(site, node, lang), site.commit)
     text = json.dumps(tree, ensure_ascii=False, indent=2) + "\n"
     _ = (site.out / "tree.json").write_text(text, encoding="utf-8")
     program = atlas(strict=site.strict)
@@ -658,6 +717,8 @@ def build(root: Path, out: Path, *, strict: bool = False) -> tuple[SiteBuild, in
     problems = catalogue_problems(courses) if strict else []
     if problems:
         raise SystemExit("\n".join(problems))
+    # Before the site is written: its own files must not count as changes.
+    commit = head_commit(root)
     prepare(root, out)
     texts = shared_texts(courses, out, strict=strict)
     wanted = [node for node in closure(courses, all_refs(course)) if node[0]]
@@ -667,7 +728,7 @@ def build(root: Path, out: Path, *, strict: bool = False) -> tuple[SiteBuild, in
     shared = {
         text_url(*node, lang): f"{shared_folder(courses, node)}/{lang}.html" for node, lang in texts
     }
-    site = SiteBuild(root, out, courses, shared, strict, {}, set())
+    site = SiteBuild(root, out, courses, shared, strict, {}, set(), commit)
     pages = len(texts) + write_blocks(site, texts)
     pages += write_due(site)
     write_tree(site)
