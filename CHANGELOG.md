@@ -84,6 +84,8 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Fixed
 
+- A commit after `just check` no longer fails on Markdown that the build wrote: markdownlint ignores `build/` and
+  `target/`.
 - The Pages workflow draft pinned a commit of `actions/deploy-pages` that does not exist.
 - A pin to a commit that the source repository does not have is an error, not "no access".
 - Two versions of one block in a path, and cycles across repositories, are also found after a rename.
