@@ -31,8 +31,9 @@ header .ui-lang a { padding: 0 0.6rem; }
 .menu { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; padding: 0; color: inherit;
   background: none; border: 1px solid var(--ui-border-strong); border-radius: var(--ui-control-radius); cursor: pointer; }
 /* The kit shows radio buttons that do nothing without its script. */
-ui-theme-switch:not(:defined), .menu:has(+ * :not(:defined)) { display: none; }
-#theme { position: fixed; inset: calc(var(--bar) + 0.25rem) max(1rem, 50% - 34rem) auto auto; padding: 0.75rem;
+ui-theme-switch:not(:defined) { display: none; }
+.menu > span { place-items: center; }
+#menu { position: fixed; inset: calc(var(--bar) + 0.25rem) max(1rem, 50% - 34rem) auto auto; padding: 0.75rem;
   color: inherit; background: var(--ui-surface); border: 1px solid var(--ui-border-strong);
   border-radius: var(--ui-card-radius); box-shadow: var(--ui-shadow-raised); }
 .skip { position: absolute; z-index: 6; padding: 0.75rem 1rem; background: var(--ui-surface); }
@@ -61,6 +62,7 @@ pre { overflow: auto; padding: 0.8rem; border: 1px solid var(--line); border-rad
   --code-line: var(--line); --code-label: var(--ui-muted); --code-comment: var(--ui-muted); }
 .code-bar { min-height: 2.75rem; padding-block: 0; }
 .code-bar button { border: 0; font-weight: 600; }
+.code-bar ui-copy { text-align: end; }
 .code pre { font-size: 0.9rem; }
 table { display: block; overflow-x: auto; border-collapse: collapse; }
 summary { min-height: 1.8rem; cursor: pointer; }
@@ -84,6 +86,7 @@ input[type="checkbox"] { width: 1.5rem; height: 1.5rem; vertical-align: middle; 
 .contents ol { margin: 0; padding: 0 1rem 0.75rem; list-style: none; }
 .contents a { display: block; padding: 0.5rem 0.75rem; color: inherit; text-decoration: none; line-height: 1.35;
   border-inline-start: 3px solid var(--line); }
+.contents .rest { margin-block-start: 0.5rem; color: var(--ui-muted); }
 .contents a:hover { text-decoration: underline; }
 .contents a[data-now] { font-weight: 600; border-color: var(--ui-primary); }
 .part { position: relative; margin-block-start: 2.25rem; }
@@ -103,7 +106,9 @@ blockquote, .note { margin: 1.25rem 0; padding: 0.75rem 1rem; border: 1px solid 
 .note > .icon { position: absolute; inset: 0.95rem auto auto 1rem; color: var(--ui-primary-text); }
 blockquote > :first-child, blockquote > .icon + p { margin-block-start: 0; }
 blockquote > :last-child { margin-block-end: 0; }
-.need { background: none; }
+/* The third box before the first step is one too many: it reads as text. */
+.lesson .aside { padding: 0; border: 0; background: none; }
+#know { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: center; color: var(--ui-muted); }
 .new { border-color: var(--ui-primary); }
 .warning { border: 2px solid var(--ui-danger); }
 .warning > .icon { color: var(--ui-danger); }
@@ -125,6 +130,7 @@ blockquote > :last-child { margin-block-end: 0; }
 .questions > li { margin-block: 1rem; }
 /* The card is a grid: without these a long word in an answer widens the page. */
 .run { margin-block: 1rem; padding: 1.25rem; overflow-wrap: anywhere; }
+.kind.run { margin-block: 2.25rem 0; padding: 1.5rem 0 0; }
 .run > * { min-width: 0; }
 .run fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .run legend { padding: 0; color: var(--ui-muted); font-size: 0.95rem; font-weight: 600; }
@@ -156,8 +162,14 @@ blockquote > :last-child { margin-block-end: 0; }
 #progress [role="alert"]:not(:empty) { padding: 0.5rem 0.75rem; border: 2px solid var(--ui-ink); font-weight: 600; }
 #progress input { max-width: 100%; font: inherit; color: inherit; }
 
+/* On a phone the links of the header stand in its menu; on a wide screen the menu holds only the theme. */
 @media (max-width: 47.99rem) {
-  header nav { display: none; }
+  header > nav, .wide { display: none; }
+  #menu nav { display: grid; margin-block-end: 0.75rem; }
+  #menu nav a { font-size: 1.05rem; }
+}
+@media (min-width: 48rem) {
+  .narrow, header:has(#menu :not(:defined)) .menu { display: none; }
 }
 @media (min-width: 72rem) {
   /* It stands in the margin of the text, so the text does not move. */

@@ -110,7 +110,7 @@ def test_a_time_is_shown_for_a_path_only_when_every_block_has_one(tmp_path: Path
     ("head", "more", "expected"),
     [
         ("title: Trial\n", "", "title is not a text per language"),
-        ("title: {en: Trial}\n", "", "title has no line of text in uk"),
+        ("title: {uk: 5, en: Trial}\n", "", "title has no line of text in uk"),
         ('description: {uk: " ", en: x}\n', "", "description has no line of text in uk"),
         ("", ", minutes: 0", "one: minutes is not a whole number above 0: 0"),
         ("", ", minutes: true", "one: minutes is not a whole number above 0: True"),
@@ -125,6 +125,31 @@ def test_check_refuses_a_broken_text_of_the_first_page(
     assert [error for error in course_check.check(tmp_path)[0] if expected in error]
 
 
+def test_a_title_in_one_language_is_a_warning_and_the_other_shows_the_name(tmp_path: Path) -> None:
+    out = build(tmp_path, head="title: {en: Trial}\n")
+    errors, warnings = course_check.check(tmp_path / "demo")
+    assert not [error for error in errors if "title" in error]
+    assert "course.yaml: title has no uk: the first page does without it" in warnings
+    assert "<h1>Trial</h1>" in (out / "index.en.html").read_text(encoding="utf-8")
+    assert "<h1>Demo</h1>" in (out / "index.uk.html").read_text(encoding="utf-8")
+
+
+def test_a_new_course_does_not_call_an_english_title_ukrainian() -> None:
+    template = Path(course_site.__file__).parent.parent / "course.yaml.jinja"
+    assert "\ntitle: {en: {{ title | tojson }}}\n" in template.read_text(encoding="utf-8")
+
+
+def test_a_heading_in_a_quote_or_a_list_opens_no_section() -> None:
+    body = course_site.render("## One\n\n> ## Quoted\n\n- ## Listed\n\n## Two\n\nText.\n")
+    text, entries = course_look.sections(body, "en", set())
+    assert [entry.title for entry in entries] == ["One", "Two"]
+    first, second = text.split("</section>\n")[:2]
+    assert "<h2>Quoted</h2>" in first
+    assert first.count("<blockquote>") == first.count("</blockquote>") == 1
+    assert first.count("<ul>") == first.count("</ul>") == 1
+    assert "<h2>Two</h2>" in second
+
+
 def test_the_contents_lead_to_every_part_and_no_id_repeats(out: Path) -> None:
     page = lesson_of(out)
     listed = page[page.index('<details class="contents">') :]
@@ -133,6 +158,10 @@ def test_the_contents_lead_to_every_part_and_no_id_repeats(out: Path) -> None:
         for link in re.findall(r'href="#([^"]+)"', listed[: listed.index("</details>")])
     ]
     ids = [html.unescape(name) for name in re.findall(r'\sid="([^"]+)"', page)]
+    # The numbered steps, then the rest apart.
+    steps, rest = listed[: listed.index("</details>")].split('<ol class="rest">')
+    assert steps.count("<li>") == 3
+    assert '<li><a href="#quiz">Quiz</a></li>' in rest
     assert anchors[:3] == ["s-1-run-it", "s-2-your-turn", "s-2-your-turn-2"]
     assert set(anchors) <= set(ids)
     assert len(ids) == len(set(ids))
@@ -147,12 +176,46 @@ def test_a_part_and_a_note_get_the_look_of_their_first_words(out: Path) -> None:
     assert "<p><strong>Bold</strong> is not a note.</p>" in page
 
 
+def test_what_a_block_needs_stands_beside_its_place_and_not_in_a_box(out: Path) -> None:
+    page = lesson_of(out, "two")
+    facts = page[page.index('<p class="facts">') :]
+    facts = facts[: facts.index("</p>")]
+    assert '<span class="need">You need first: <a href="../one/en.html">one EN</a>.</span>' in facts
+    assert "<blockquote" not in page
+
+
+def test_two_boxes_stand_before_the_first_step_and_a_warning_is_always_one() -> None:
+    box = '<p class="note new"><svg>x</svg>N</p>'
+    quote = "<blockquote>\n<p>Q</p>\n</blockquote>"
+    warning = '<p class="note warning"><svg>x</svg>W</p>'
+    plain = '<blockquote class="aside">\n<p>Q</p>\n</blockquote>'
+    step = f"<h2>1. Run</h2>{box}{quote}"
+    assert course_look.few_boxes(box + box + quote + step, 2) == box + box + plain + step
+    assert course_look.few_boxes(box + quote + warning + step, 2) == box + plain + warning + step
+    assert course_look.few_boxes(box + box + step, 1) == box + "<p>N</p>" + step
+
+
+def test_a_check_with_a_number_is_not_a_step() -> None:
+    _, entries = course_look.sections("<h2>1. Run it</h2>\n<h2>2. Check yourself</h2>\n", "en", set())
+    assert [(entry.title, entry.step) for entry in entries] == [("1. Run it", True), ("Check yourself", False)]
+
+
+def test_the_lessons_come_before_the_search_on_the_first_page(out: Path) -> None:
+    page = (out / "index.en.html").read_text(encoding="utf-8")
+    order = [page.index(text) for text in ('id="go"', 'class="paths"', 'id="today"', 'id="search"')]
+    assert order == sorted(order)
+
+
 def test_code_has_colours_and_a_copy_button_and_output_only_a_label(out: Path) -> None:
     page = lesson_of(out)
     frames = re.findall(r'<div class="code">.*?</pre></div>', page, re.DOTALL)
     assert len(frames) == 2
     assert '<span class="k">fn</span>' in frames[0]
     assert '<ui-copy data-target="#code-1">' in frames[0]
+    # A button with a name of its own hides what is said inside it.
+    button = frames[0][frames[0].index("<button") : frames[0].index("</button>")]
+    assert "status" not in button
+    assert '<span role="status"><span data-when="copied">Copied.</span>' in frames[0]
     assert "ui-copy" not in frames[1]
     assert "<span>Output</span>" in frames[1]
 

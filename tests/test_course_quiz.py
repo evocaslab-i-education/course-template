@@ -216,12 +216,13 @@ def test_a_block_with_a_quiz_offers_to_take_it_first(tmp_path: Path) -> None:
     root = make(tmp_path)
     page = page_of(root, tmp_path, "en")
     assert '<div id="know" hidden>' in page
-    assert "I know this</button>" in page
-    assert "A wrong answer marks nothing." in page
+    assert "Go to the quiz</button>" in page
+    # The run itself says what a right answer to everything does.
+    assert "Every answer right at the first try marks this block done." in page
     assert page.index("</h1>") < page.index('id="know"') < page.index('<section id="quiz"')
     assert page.count('<section id="quiz"') == 1
     assert 'data-proved="' in page
-    assert "Я це знаю" in page_of(root, tmp_path, "uk")
+    assert "Одразу до тесту" in page_of(root, tmp_path, "uk")
     (root / "blocks" / "one" / "quiz.yaml").unlink()
     assert 'id="know"' not in page_of(root, tmp_path, "en")
 

@@ -15,7 +15,17 @@ from typing import NamedTuple, cast
 from course_atlas import atlas, atlas_drawing
 from course_check import catalogue_problems
 from course_home import Card, Home, Route, duration, home_body
-from course_look import Entry, contents, framed_code, icon, marked_notes, sections, summary
+from course_look import (
+    Entry,
+    contents,
+    few_boxes,
+    framed_code,
+    icon,
+    marked_notes,
+    sections,
+    summary,
+    without_need,
+)
 from course_map import (
     Block,
     Course,
@@ -99,8 +109,13 @@ PAGE = """<!doctype html>
 <header>
 <a class="home" href="{up}index.{lang}.html">{course}</a>
 <nav>{nav}</nav>
-{picker}<button type="button" class="menu" popovertarget="theme" aria-label="{menu}">{icon}</button>
-<div id="theme" popover>{themes}</div>
+<div id="menu" popover>
+<nav class="narrow">{nav}</nav>
+{themes}</div>
+{picker}<button type="button" class="menu" popovertarget="menu">
+<span class="narrow">{menu_icon}<span class="only-read">{menu}</span></span>
+<span class="wide">{theme_icon}<span class="only-read">{theme}</span></span>
+</button>
 </header>
 <main id="content">
 {body}
@@ -378,7 +393,9 @@ def page(site: SiteBuild, sheet: Sheet, body: str, *, start: bool = False) -> st
         course=html.escape(course_title(course, sheet.lang)),
         nav=site_links(site, sheet),
         menu=html.escape(say["menu"]),
-        icon=icon("theme"),
+        menu_icon=icon("menu"),
+        theme=html.escape(say["theme"]),
+        theme_icon=icon("theme"),
         picker=picker(sheet),
         themes=theme_switch(sheet.lang),
         body=body,
@@ -573,9 +590,12 @@ def write_block_page(
     placed = placed_quiz(site, node, lang, files, folder)
     outline = Outline(lang)
     explained = explainer_part(site, node, lang, files, up)
-    head = title + end + place_lines(site, node, lang)
+    need, rest = without_need(rest, lang)
+    head = title + end + place_lines(site, node, lang, need)
     body = (know_box(lang) if placed else "") + again_note(site, node, lang, up) + warm
-    body += outline.add(marked_notes(framed_code(rest, lang), lang)) + outline.keep(explained)
+    # The warm-up is a box too.
+    lesson = few_boxes(marked_notes(framed_code(rest, lang), lang), 1 if warm else 2)
+    body += outline.add(lesson) + outline.keep(explained)
     body += outline.add(enough_section(site, node, lang, up))
     if placed:
         site.quizzes.setdefault(lang, []).append(placed)
@@ -631,8 +651,8 @@ def places(site: SiteBuild, node: Node, lang: str) -> list[tuple[str, str, int, 
     return found
 
 
-def place_lines(site: SiteBuild, node: Node, lang: str) -> str:
-    """Return where a block stands in its paths, and its time.
+def place_lines(site: SiteBuild, node: Node, lang: str, need: str) -> str:
+    """Return where a block stands in its paths, its time and what it needs (HTML).
 
     Only the first path shows; the script shows the one that the learner chose on the first page.
     """
@@ -647,6 +667,8 @@ def place_lines(site: SiteBuild, node: Node, lang: str) -> str:
     minutes = cast("Block", find_block(site.courses, node)).get("minutes")
     if minutes:
         lines.append(f"<span>{duration(minutes, lang)}</span>")
+    if need:
+        lines.append(f'<span class="need">{need}</span>')
     return f'<p class="facts">{" ".join(lines)}</p>\n' if lines else ""
 
 

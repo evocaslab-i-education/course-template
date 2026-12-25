@@ -29,8 +29,9 @@
     );
     const { turns, waiting } = schedule.plan(questions, events, today, Infinity);
     const count = turns.length + waiting;
-    box.querySelector(".count").textContent = count ? box.dataset.due.replace("{count}", String(count)) : box.dataset.rested;
-    box.querySelector(".review").hidden = !count;
+    const line = box.querySelector(".count");
+    line.textContent = box.dataset.due.replace("{count}", String(count));
+    line.hidden = box.querySelector(".review").hidden = !count;
     const look = box.querySelector(".look");
     look.hidden = !weakest.length;
     if (weakest.length) {
@@ -38,7 +39,7 @@
       link.href = weakest[0].block.url;
       link.textContent = weakest[0].block.title;
     }
-    box.hidden = false;
+    box.hidden = !count && !weakest.length;
   };
 
   const show = () => {

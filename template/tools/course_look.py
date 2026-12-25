@@ -45,6 +45,7 @@ ICONS = {
         "16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,"
         "0 12,2M11,17H13V11H11V17Z"
     ),
+    "menu": "M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z",
     "need": (
         "M9,1H19A2,2 0 0,1 21,3V19L19,18.13V3H7A2,2 0 0,1 9,1M15,20V7H5V20L10,17.82L15,20M15,5C"
         "16.11,5 17,5.9 17,7V23L10,20L3,23V7A2,2 0 0,1 5,5H15Z"
@@ -99,10 +100,18 @@ LANGUAGE_NAMES = {
     "yaml": "YAML",
 }
 CODE = re.compile(r'<pre tabindex="0"><code class="language-([^"]+)">(.*?)</code></pre>', re.DOTALL)
-HEADING = re.compile(r"^<h2>(.*?)</h2>$", re.MULTILINE)
+HEADING = re.compile(r"<h2>(.*?)</h2>")
+# A heading, or the edge of something that can hold one: a quote, a list.
+HOLDER = re.compile(r"<h2>.*?</h2>|<(/?)(?:blockquote|ul|ol|details|div|table)\b[^>]*>")
 NOTE = re.compile(r"(<blockquote>\n)?<p><strong>([^<]+)</strong>")
+NEED = re.compile(r"\s*<blockquote>\n<p>(<strong>([^<]+)</strong>.*?)</p>\n</blockquote>\n")
 TAG = re.compile(r"<[^>]*>")
 NUMBER = re.compile(r"^\d+[.)]\s*")
+BOX = re.compile(
+    r'<(?P<tag>blockquote|p)(?: class="note (?P<kind>\w+)")?>(?P<icon>\n?<svg.*?</svg>)?', re.DOTALL
+)
+# The kinds of parts that are not steps, also with a number of their own.
+AFTER = {"check", "hint", "enough", "deeper"}
 SUMMARY_LENGTH = 170
 
 
@@ -112,6 +121,8 @@ class Entry(NamedTuple):
     anchor: str
     # HTML: the heading without its links.
     title: str
+    # A numbered part of the lesson, something to do; not a check or what comes after.
+    step: bool = False
 
 
 def icon(name: str) -> str:
@@ -183,11 +194,10 @@ def framed_code(body: str, lang: str, prefix: str = "code") -> str:
         else:
             spoken = html.escape(f"{say['copy_code']}: {label}")
             button = (
-                f'<ui-copy data-target="#{name}"><button type="button" aria-label="{spoken}">'
-                f'<span data-when="idle">{say["copy_code"]}</span>'
-                f'<span data-when="copied" role="status">{say["copied"]}</span>'
-                f'<span data-when="failed" role="status">{say["not_copied"]}</span>'
-                "</button></ui-copy>"
+                f'<ui-copy data-target="#{name}"><span role="status">'
+                f'<span data-when="copied">{say["copied"]}</span>'
+                f'<span data-when="failed">{say["not_copied"]}</span></span>'
+                f'<button type="button" aria-label="{spoken}">{say["copy_code"]}</button></ui-copy>'
             )
         return (
             f'<div class="code"><div class="code-bar"><span>{html.escape(label)}</span>{button}'
@@ -213,6 +223,34 @@ def marked_notes(body: str, lang: str) -> str:
     return NOTE.sub(mark, body)
 
 
+def without_need(body: str, lang: str) -> tuple[str, str]:
+    """Take the "you need first" box from the start of a text; return its line and the rest."""
+    found = NEED.match(body)
+    if not found or kind_of("notes", html.unescape(found[2]), lang) != "need":
+        return "", body
+    line = re.sub(r"</?strong>", "", found[1])
+    return line, body[found.end() :]
+
+
+def few_boxes(body: str, most: int) -> str:
+    """Leave at most so many boxes before the first heading; a warning always stays one."""
+    first = next((heading.start() for heading in own_headings(body)), len(body))
+    head, rest = body[:first], body[first:]
+    boxes = [box for box in BOX.finditer(head) if box["tag"] == "blockquote" or box["kind"]]
+    left = most - sum(box["kind"] == "warning" for box in boxes)
+
+    def shown(box: re.Match[str]) -> str:
+        nonlocal left
+        if (box["tag"] == "p" and not box["kind"]) or box["kind"] == "warning":
+            return box[0]
+        left -= 1
+        if left >= 0:
+            return box[0]
+        return '<blockquote class="aside">' if box["tag"] == "blockquote" else "<p>"
+
+    return BOX.sub(shown, head) + rest
+
+
 def slug(text: str, taken: set[str]) -> str:
     """Return a new anchor for a heading; the prefix keeps it apart from the ids of the page."""
     base = "s-" + ("-".join(re.findall(r"\w+", text.lower())) or "part")
@@ -224,18 +262,33 @@ def slug(text: str, taken: set[str]) -> str:
     return found
 
 
+def own_headings(body: str) -> list[re.Match[str]]:
+    """Return the `<h2>` of a text that stand in no quote, list or other element."""
+    found: list[re.Match[str]] = []
+    depth = 0
+    for match in HOLDER.finditer(body):
+        heading = HEADING.fullmatch(body, match.start(), match.end())
+        if heading is None:
+            depth += -1 if match[1] else 1
+        elif depth == 0:
+            found.append(heading)
+    return found
+
+
 def sections(body: str, lang: str, taken: set[str]) -> tuple[str, list[Entry]]:
     """Wrap each `<h2>` and what follows it into a section with an anchor and its kind."""
-    found = list(HEADING.finditer(body))
+    found = own_headings(body)
     if not found:
         return body, []
     parts, entries = [body[: found[0].start()]], list[Entry]()
     for at, heading in enumerate(found):
         end = found[at + 1].start() if at + 1 < len(found) else len(body)
         text = plain(heading[1])
-        entry = Entry(slug(text, taken), re.sub(r"</?a\b[^>]*>", "", heading[1]))
-        entries.append(entry)
         kind = kind_of("kinds", text, lang)
+        step = bool(NUMBER.match(text)) and kind not in AFTER
+        title = re.sub(r"</?a\b[^>]*>", "", heading[1])
+        entry = Entry(slug(text, taken), title if step else NUMBER.sub("", title), step)
+        entries.append(entry)
         look, sign = (f" kind {kind}", icon(kind)) if kind else ("", "")
         parts += [
             f'<section class="part{look}" id="{html.escape(entry.anchor)}">{sign}\n',
@@ -248,13 +301,18 @@ def contents(entries: list[Entry], lang: str) -> str:
     """Return the list of contents: closed at first, a script opens it on a wide screen."""
     if len(entries) < 2:  # noqa: PLR2004 (a list of one line leads nowhere)
         return ""
-    items = "".join(
+    items = [
         f'<li><a href="#{html.escape(entry.anchor)}">{entry.title}</a></li>' for entry in entries
-    )
+    ]
+    # What follows the last step stands apart: the quiz, the self-check, the hints.
+    steps = max((at for at, entry in enumerate(entries, 1) if entry.step), default=0)
+    lists = f"<ol>{''.join(items[:steps])}</ol>" if steps else ""
+    if items[steps:]:
+        lists += f'<ol class="rest">{"".join(items[steps:])}</ol>'
     title = words("site", lang)["contents"]
     return (
         f'<details class="contents"><summary>{title}</summary>\n'
-        f'<nav aria-label="{html.escape(title)}"><ol>{items}</ol></nav></details>\n'
+        f'<nav aria-label="{html.escape(title)}">{lists}</nav></details>\n'
     )
 
 

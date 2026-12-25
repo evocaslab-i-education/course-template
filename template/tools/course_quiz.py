@@ -675,8 +675,8 @@ def know_box(lang: str) -> str:
     """Return the offer to take the quiz of the block first; hidden without the script."""
     say = words("quiz", lang)
     return (
-        f'<div id="know" hidden>\n<p>{say["know-about"]}</p>\n'
-        f'<p><button type="button" class="ui-chip">{say["know"]}</button></p>\n</div>\n'
+        f'<div id="know" hidden><span>{say["know-about"]}</span> '
+        f'<button type="button" class="ui-chip">{say["know"]}</button></div>\n'
     )
 
 

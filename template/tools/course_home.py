@@ -127,11 +127,11 @@ def search_section(lang: str) -> str:
 
 
 def today_section(lang: str) -> str:
-    """Return what waits today; hidden until the script has read the log."""
+    """Return what waits today; hidden while the log names nothing to do."""
     say = words("home", lang)
     return (
-        f'<section id="today" class="ui-card" data-due="{html.escape(say["due"])}"'
-        f' data-rested="{html.escape(say["rested"])}" hidden>\n<h2>{say["today"]}</h2>\n'
+        f'<section id="today" class="ui-card" data-due="{html.escape(say["due"])}" hidden>\n'
+        f"<h2>{say['today']}</h2>\n"
         f'<p class="count"></p>\n<p class="review"><a href="due.{lang}.html">{say["review"]}</a>'
         f'</p>\n<p class="look" hidden>{say["weak"]} <a></a></p>\n</section>\n'
     )
@@ -163,9 +163,9 @@ def home_body(home: Home, lang: str) -> str:
     return (
         '<div class="start-page">\n'
         f"{hero(home.title, home.description, home.routes, lang)}"
+        f"{chooser(home.routes, lang)}"
         f'<div class="side">\n{today_section(lang) if home.due else ""}{search_section(lang)}'
-        f"</div>\n{chooser(home.routes, lang)}"
-        f'<div class="side more">\n<section class="ui-card"><h2>{site["tree"]}</h2>\n'
+        f'<section class="ui-card"><h2>{site["tree"]}</h2>\n'
         f'<p>{say["tree"]}</p>\n<p><a href="tree.{lang}.html">{site["tree"]}</a></p></section>\n'
         f"{offline}{home.packs}</div>\n</div>\n"
         f'<script src="search.{lang}.js" defer></script>\n'

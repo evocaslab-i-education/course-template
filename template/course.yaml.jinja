@@ -14,11 +14,11 @@
 # aliases (old names, here or in a block; a name is never used again).
 # site: the address of the published site (https://<host>/<path>/), for complete `hreflang` links.
 # licence, authors: of the texts; a block may name its own. `visibility: public` once the repo is public.
-# title, description: what the first page of the site says, one line per language.
+# title, description: what the first page of the site says, one line per language; add the `uk` title below.
 # minutes: in a block, about how long it takes a learner.
 format: course/1
 course: {{ name }}
-title: {uk: {{ title | tojson }}, en: {{ title | tojson }}}
+title: {en: {{ title | tojson }}}
 language: uk
 languages: [uk, en]
 licence: CC-BY-4.0

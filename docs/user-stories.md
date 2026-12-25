@@ -79,7 +79,7 @@ goal: pass over a block that is already known
 why: so that time goes to what is new
 status: planned
 accept:
-  - gwt: Given a block with a quiz, when the learner chooses "I know this" and every first answer is right, then the block is marked done.
+  - gwt: Given a block with a quiz, when the learner takes the quiz first and every first answer is right, then the block is marked done.
   - gwt: Given the same page, when one first answer is wrong, then nothing is marked.
 ```
 
