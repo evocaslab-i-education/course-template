@@ -1,0 +1,148 @@
+# The course word list: one name for one idea, in both languages. `course.py check` warns about an
+# `avoid` entry in the texts of a course, outside code, and names the word to write instead.
+# `term` names the idea; `uk` and `en` are what to write; `why` says what was wrong.
+# `avoid` is per language. A `*` stands for any ending, so one entry covers the Ukrainian cases.
+# On first use a professional term keeps the English original in brackets: students meet it at work.
+# Code names (`source()`, `#[source]`, files, commands) belong in backticks: code is not checked.
+- term: production
+  uk: для справжніх користувачів (production)
+  en: production
+  avoid:
+    uk: [продакшен*, продакшн*, "прод-середовищ*"]
+    en: ["prod environment"]
+  why: A transliteration or a short slang form says less than the words.
+- term: production service
+  uk: сервіс для реальних користувачів (production)
+  en: a service for real users
+  avoid:
+    uk: ["промислов* сервіс*"]
+    en: ["industrial service*"]
+  why: "«Промисловий» reads as industry, not as a service that real people depend on."
+- term: cause chain
+  uk: ланцюжок причин
+  en: chain of causes
+  avoid:
+    uk: ["source chain", "ланцюжок source", "ланцюжок джерел"]
+    en: ["source chain*"]
+  why: "«Source» also means source code and a document; the chain links causes. `source()` keeps its name."
+- term: cause of an error
+  uk: причина помилки
+  en: cause of the error
+  avoid:
+    uk: ["джерел* помилки", "помилк*-джерел*"]
+    en: ["source error*"]
+  why: "«Джерело» reads as a document or a place; here it is the error behind this one."
+- term: source code
+  uk: вихідний код
+  en: source code
+  avoid:
+    uk: [сирці, сирцях, сирців, "сирцев* код*", сорси, сорсів, вихідники, вихідників]
+  why: Slang for source code; «джерело» alone would read as a document.
+- term: deployment
+  uk: розгортання (deployment)
+  en: deployment
+  avoid:
+    uk: [деплой*, задепло*]
+  why: A transliteration; Ukrainian has its own word.
+- term: build
+  uk: збирання (build)
+  en: build
+  avoid:
+    uk: [білд*]
+  why: A transliteration; Ukrainian has its own word.
+- term: debugging
+  uk: налагодження (debugging)
+  en: debugging
+  avoid:
+    uk: [дебаг*, задебаж*]
+  why: A transliteration; Ukrainian has its own word.
+- term: log
+  uk: журнал (log)
+  en: log
+  avoid:
+    uk: [лог, логу, логом, логи, логів, логам, логами, логах, логування]
+  why: The courses call it «журнал» everywhere; two names read as two things.
+- term: default
+  uk: типове значення (default)
+  en: default
+  avoid:
+    uk: [дефолт*]
+  why: A transliteration; Ukrainian has its own word.
+- term: merge
+  uk: злиття (merge)
+  en: merge
+  avoid:
+    uk: [мерж, мержі, мержити, мердж*, змерж*, змердж*]
+  why: A transliteration; Ukrainian has its own word.
+- term: pull request
+  uk: pull request
+  en: pull request
+  avoid:
+    uk: [пулреквест*, "пул-реквест*", "пул реквест*"]
+  why: The name on the screen is in English; a transliteration is neither.
+- term: handler
+  uk: обробник (handler)
+  en: handler
+  avoid:
+    uk: [хендлер*, хендлінг*]
+  why: A transliteration; Ukrainian has its own word.
+- term: user
+  uk: користувач
+  en: user
+  avoid:
+    uk: [юзер*]
+  why: Slang.
+- term: update
+  uk: оновлення
+  en: update
+  avoid:
+    uk: [апдейт*]
+  why: Slang.
+- term: feature
+  uk: можливість (feature)
+  en: feature
+  avoid:
+    uk: [фіча, фічі, фічу, фічею, фіч, фічам, фічами, фічах]
+  why: Slang; for a Cargo feature write «можливість Cargo (feature)».
+- term: health check
+  uk: перевірка працездатності (health check)
+  en: health check
+  avoid:
+    uk: ["перевірк* здоров'я"]
+  why: A word-for-word translation; a program works or not, it has no health.
+- term: folder
+  uk: тека
+  en: folder
+  avoid:
+    uk: [папка, папки, папку, папці, папкою, папок, папках, директорі*]
+  why: One word for one thing; the courses say «тека».
+- term: reviewer
+  uk: рецензент (reviewer)
+  en: reviewer
+  avoid:
+    uk: ["рев'юер*"]
+  why: A transliteration; Ukrainian has its own word.
+- term: bug
+  uk: помилка в коді (bug)
+  en: bug
+  avoid:
+    uk: [баг, баги, багу, багів, багом]
+  why: Slang.
+- term: caller
+  uk: код, який викликає
+  en: caller
+  avoid:
+    uk: [викликач*]
+  why: A coined word that no Ukrainian text uses.
+- term: wall clock
+  uk: системний годинник (wall clock)
+  en: wall clock
+  avoid:
+    uk: ["настінн* годинник*", "годинник* на стіні"]
+  why: A word-for-word translation; a program reads the clock of the system.
+- term: push
+  uk: зробити push
+  en: push
+  avoid:
+    uk: [пушити, пушить, пушите, пушать, пушимо, запуш*]
+  why: Slang made of the command's name.

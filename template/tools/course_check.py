@@ -37,6 +37,7 @@ from course_quiz import quiz_problems, quiz_warnings
 from course_rounds import gap_warnings, later, round_problems
 from course_steps import steps_problems
 from course_study import local_files, missing_for_ready, study_problems
+from course_terms import term_warnings
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -441,6 +442,7 @@ def check(root: Path) -> tuple[list[str], list[str]]:
     courses = load_all(root)
     errors, warnings = file_problems(root, courses)
     unnamed, nameless = skill_problems(courses[""])
+    warnings += term_warnings(root, courses[""]["languages"])
     return (
         catalogue_problems(courses) + unnamed + errors,
         order_problems(courses)[1] + gap_warnings(courses) + nameless + warnings,

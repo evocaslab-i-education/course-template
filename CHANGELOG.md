@@ -5,6 +5,11 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ## 0.1.0 (not released yet)
 
+### Added
+
+- One word list for every course (`tools/course_terms.yaml`: the term, what to write in `uk` and `en`, what to avoid
+  and why). `check` warns about an avoided word outside code, in lessons, hints, quizzes and `course.yaml`.
+
 ### Changed
 
 - The site has a new design. The first page shows the course, one button (start, or go on at the next block), what is

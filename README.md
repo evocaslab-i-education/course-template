@@ -41,6 +41,7 @@ there breaks `copier update` for everyone else. Later, `uvx copier update` bring
 | blocks of another course at a pinned commit | `uses` in `course.yaml`, `<alias>:<block>`, `course.lock.json` (`just lock`, `just pin`) |
 | links to practices, explainers and AI skills | `see` of a block; a public course may hold only public links |
 | more languages | an entry in `languages`, the texts, `tools/course_words/<code>.yaml`, names of skills in `skills` |
+| one name per idea in all courses | `tools/course_terms.yaml`; `check` warns about an avoided word outside code |
 | gate and CI | `just check`, `.github/workflows/check.yml` |
 | Pages deploy | `.github/workflow-drafts/pages.yml`, enabled once the repo is public |
 | Python or Rust examples | the `toolchain` question |
