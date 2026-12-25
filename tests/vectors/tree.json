@@ -133,5 +133,7 @@
         "en": "blocks/extra/en.html"
       }
     }
-  ]
+  ],
+  "author": "Ada Lovelace",
+  "version": "0123456789ab"
 }

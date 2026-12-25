@@ -33,7 +33,7 @@ def root(tmp_path: Path) -> Path:
         + block("extra", "one", f", importance: optional, needed_by: [{{block: two, when: {WHEN}}}]")
     )
     paths = "\n  - {id: standard, title: {uk: Стандартний, en: Standard}, blocks: [one, two]}"
-    skills = "skills:\n  one: {uk: Перше, en: First}\n"
+    skills = "skills:\n  one: {uk: Перше, en: First}\nauthors: Ada Lovelace\n"
     write_course(tmp_path / "demo", manifest("demo", blocks, paths, skills))
     _ = (tmp_path / "demo" / ".gitignore").write_text("build/\n", encoding="utf-8")
     return tmp_path / "demo"
@@ -47,7 +47,8 @@ def tree_of(root: Path) -> str:
 
 def test_the_sample_is_what_the_tool_writes(root: Path) -> None:
     head = commit(root)
-    assert tree_of(root).replace(head, SAMPLE_COMMIT) == SAMPLE.read_text(encoding="utf-8")
+    written = tree_of(root).replace(head, SAMPLE_COMMIT).replace(head[:12], SAMPLE_COMMIT[:12])
+    assert written == SAMPLE.read_text(encoding="utf-8")
 
 
 def test_a_reader_of_the_old_keys_still_finds_them(root: Path) -> None:
@@ -97,3 +98,11 @@ def test_the_bytes_are_the_same_for_one_commit(root: Path, tmp_path: Path) -> No
 def test_the_tool_version_is_the_one_of_the_package() -> None:
     text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert re.findall(r'^version = "(.*)"$', text, re.MULTILINE) == [course_tree.TOOL_VERSION]
+
+
+def test_tree_json_names_who_wrote_it_and_which_release() -> None:
+    commit = "a" * 40
+    named = course_tree.release({"authors": " Ada\n Lovelace ", "version": "1.4.0"}, commit)
+    assert named == {"author": "Ada Lovelace", "version": "1.4.0"}
+    assert course_tree.release({}, commit) == {"version": "a" * 12}
+    assert course_tree.release({}, None) == {}

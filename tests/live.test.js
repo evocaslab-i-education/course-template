@@ -616,3 +616,44 @@ test("a browser that stores nothing still sends", async () => {
   }
   assert.strictEqual(host.sent("ann").length, 2);
 });
+
+const LMS = "https://learn.example.org";
+
+test("a course hosted elsewhere asks the instance of the link, only after the learner agreed", async () => {
+  const host = server();
+  host.where = null;
+  const { page, gone } = await connecting(host, { lms: LMS, consent: (origin) => origin === LMS });
+  assert.strictEqual(page.state(), "opening");
+  assert.ok(gone[0].startsWith(`${LMS}/connect#challenge=`), gone[0]);
+  const refused = await connecting(host, { lms: LMS, consent: () => false });
+  assert.strictEqual(refused.page.state(), "none");
+  assert.deepStrictEqual(refused.gone, []);
+});
+
+test("a host with its own places ignores the instance of a link", async () => {
+  const { gone } = await connecting(server(), { lms: LMS, consent: () => true });
+  assert.ok(gone[0].startsWith(`${CONNECT}#`), gone[0]);
+});
+
+test("the token of a named instance is not handed to the next page through storage", () => {
+  const grant = { token: "t", log: "ann", session: "s", until: START + 3600 * 1000 };
+  const away = browser(server()).open({ grant: { ...grant, lms: LMS } });
+  assert.strictEqual(away.handover(), null);
+  assert.strictEqual(away.instance(), LMS);
+  assert.ok(browser(server()).open({ grant }).handover());
+});
+
+test("only an origin over https, or on this computer, names an instance", () => {
+  for (const good of [LMS, "http://localhost:8080", "http://127.0.0.1:8080"]) {
+    assert.strictEqual(live.instance(encodeURIComponent(good)), good);
+  }
+  for (const bad of ["http://learn.example.org", `${LMS}/path`, "javascript:alert(1)", "%", undefined]) {
+    assert.strictEqual(live.instance(bad), null, String(bad));
+  }
+  const marked = live.withMarker("https://c.example.org/a.html", LMS);
+  assert.deepStrictEqual(split(new URL(marked).hash), {
+    rest: "",
+    kind: "connect",
+    value: encodeURIComponent(LMS),
+  });
+});

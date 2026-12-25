@@ -244,6 +244,7 @@ progress:
   live-insecure: This page cannot connect to the learning system safely, because its address does not start
     with https. What you do now is kept only here.
   live-connect: Connect to the learning system
+  live-ask: 'Send your marks and answers in this course to {origin}?'
   live-others-name: Answers left in this browser
   live-others: 'Answers of another account in this course are still in this browser (not sent: {count}). They
     are not mixed with yours. Keep them separately, or delete them?'
