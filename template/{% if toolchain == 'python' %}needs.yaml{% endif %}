@@ -15,7 +15,7 @@ needs:
     level: required
     why: runs the course tools and the gate
     check: command
-    fix: "macOS/Linux: curl -LsSf https://astral.sh/uv/install.sh | sh; Windows: winget install --id astral-sh.uv"
+    fix: "macOS/Linux: sh setup/setup.sh --apply (runs a pinned uv installer after a checksum check); Windows: winget install --id astral-sh.uv"
 
   - kind: tool
     name: just
