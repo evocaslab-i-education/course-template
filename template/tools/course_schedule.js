@@ -5,6 +5,9 @@
 (() => {
   const LADDER = [1, 3, 7, 21, 60];
   const LEARNED_DAYS = 3;
+  // A block is called weak only after this many of its questions were answered; this many blocks are named.
+  const ENOUGH_ANSWERED = 3;
+  const WEAKEST = 3;
   const DAY = 24 * 60 * 60 * 1000;
 
   const before = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -40,6 +43,7 @@
       step,
       due: named(due),
       wrong: last === "wrong",
+      missed: last !== "right",
       learned: right.size >= LEARNED_DAYS && last === "right",
       days: answers.map((answer) => answer.day),
     };
@@ -130,7 +134,29 @@
     return [...courses].sort(before);
   };
 
-  const schedule = { track, plan, warm, standing, others };
+  // The weakest blocks of a learner. A block is {names, questions: [[id, rev]]}. A question is missed when its last
+  // counted answer (the first one of the last day) is not right. A block stands here with ENOUGH_ANSWERED answered
+  // questions or more and at least one missed: the largest share of missed first, then the most missed.
+  const weakest = (blocks, events) => {
+    const names = byName(events);
+    const found = [];
+    for (const block of blocks) {
+      let answered = 0;
+      let missed = 0;
+      for (const [id, rev] of block.questions) {
+        const own = block.names.flatMap((name) => names.get(`${name}#${id}`) ?? []).filter((event) => event.rev === rev);
+        const state = track(own);
+        if (!state) continue;
+        answered += 1;
+        if (state.missed) missed += 1;
+      }
+      if (answered >= ENOUGH_ANSWERED && missed) found.push({ block, missed, answered });
+    }
+    found.sort((a, b) => b.missed / b.answered - a.missed / a.answered || b.missed - a.missed);
+    return found.slice(0, WEAKEST);
+  };
+
+  const schedule = { track, plan, warm, standing, others, weakest };
   if (typeof module !== "undefined") module.exports = schedule;
   if (typeof window !== "undefined") window.courseSchedule = schedule;
 })();

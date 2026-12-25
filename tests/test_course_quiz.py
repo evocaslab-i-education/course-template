@@ -211,6 +211,74 @@ def test_a_course_with_a_quiz_has_a_page_of_what_is_due(tmp_path: Path) -> None:
     assert "course_schedule.js" in block_page
 
 
+def test_a_block_with_a_quiz_offers_to_take_it_first(tmp_path: Path) -> None:
+    root = make(tmp_path)
+    page = page_of(root, tmp_path, "en")
+    assert '<div id="know" hidden>' in page
+    assert "I know this</button>" in page
+    assert "A wrong answer marks nothing." in page
+    assert page.index("</h1>") < page.index('id="know"') < page.index('<section id="quiz"')
+    assert page.count('<section id="quiz"') == 1
+    assert 'data-proved="' in page
+    assert "Я це знаю" in page_of(root, tmp_path, "uk")
+    (root / "blocks" / "one" / "quiz.yaml").unlink()
+    assert 'id="know"' not in page_of(root, tmp_path, "en")
+
+
+def test_every_page_has_the_list_of_quizzes_for_the_weakest_blocks(tmp_path: Path) -> None:
+    out = tmp_path / "site"
+    _ = course_site.build_site(make(tmp_path), out)
+    script = (out / "quizzed.en.js").read_text(encoding="utf-8")
+    assert json.loads(script.removeprefix("window.courseQuizzed = ").removesuffix(";\n")) == [
+        {
+            "names": ["demo/one"],
+            "title": "one EN",
+            "url": "blocks/one/en.html",
+            "questions": [["string-move", 1]],
+        }
+    ]
+    page = (out / "blocks" / "one" / "en.html").read_text(encoding="utf-8")
+    assert '<div class="weak"></div>' in page
+    assert 'data-up="../../"' in page
+    assert page.index("quizzed.en.js") < page.index("course_schedule.js") < page.index("course_progress.js")
+    assert page.count('src="../../course_schedule.js"') == 1
+
+
+NO_READING = "one/quiz.yaml: the block has code, but no question of type `output` or `line`"
+LINE_QUESTION = """  - id: which-line
+    type: line
+    prompt: {en: "Which line?", uk: "Який рядок?"}
+    code: |
+      a = 1
+      b = 2
+      c = 3
+    choices:
+      - line: 1
+        correct: true
+        why: {en: "One.", uk: "Один."}
+      - line: 2
+        why: {en: "Two.", uk: "Два."}
+      - line: 3
+        why: {en: "Three.", uk: "Три."}
+"""
+
+
+@pytest.mark.parametrize("code", ["text", "file", "none"])
+def test_a_block_with_code_and_only_choices_is_a_warning(tmp_path: Path, code: str) -> None:
+    root = make(tmp_path)
+    folder = root / "blocks" / "one"
+    if code == "text":
+        text = (folder / "en.md").read_text(encoding="utf-8")
+        _ = (folder / "en.md").write_text(text + "\n```python\nprint(1)\n```\n", "utf-8")
+    if code == "file":
+        _ = (folder / "ex_hello.py").write_text("print(1)\n", "utf-8")
+    errors, warnings = course_check.check(root)
+    assert (NO_READING in warnings) == (code != "none")
+    assert NO_READING not in errors
+    _ = (folder / "quiz.yaml").write_text(QUIZ + LINE_QUESTION, "utf-8")
+    assert NO_READING not in course_check.check(root)[1]
+
+
 def test_a_course_without_a_quiz_has_no_due_page(tmp_path: Path) -> None:
     root = make(tmp_path)
     (root / "blocks" / "one" / "quiz.yaml").unlink()

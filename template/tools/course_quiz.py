@@ -12,11 +12,12 @@ import html
 import json
 import re
 import unicodedata
+from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, NamedTuple, cast
 
 import yaml
 from course_map import SLUG, words
-from course_markdown import QUIZ_FILE, fenced, headings, study_items
+from course_markdown import FENCE, QUIZ_FILE, fenced, headings, study_items
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -48,6 +49,8 @@ WARM_QUESTIONS = 3
 # A right choice this much longer than every wrong one gives itself away.
 CLEARLY_LONGER = 1.3
 LANGUAGE = re.compile(r"[a-z]{2}")
+# The files of a block that are code.
+CODE_FILES = {".py", ".rs", ".sh", ".ps1", ".sql"}
 
 
 class Choice(NamedTuple):
@@ -484,6 +487,17 @@ def longest_is_right(question: Question, lang: str) -> bool:
     return bool(right and wrong) and max(right) > CLEARLY_LONGER * max(wrong)
 
 
+def holds_code(files: dict[str, bytes], languages: list[str]) -> bool:
+    """Say whether a block has a code file, or a fenced code block in its text."""
+    if any(PurePosixPath(name).suffix in CODE_FILES for name in files):
+        return True
+    return any(
+        FENCE.match(line)
+        for lang in languages
+        for line in files.get(f"{lang}.md", b"").decode("utf-8", errors="replace").split("\n")
+    )
+
+
 def quiz_warnings(name: str, files: dict[str, bytes], languages: list[str]) -> list[str]:
     """Return the hints that the quiz of a block gives away; a broken file has only its problems."""
     if QUIZ_FILE not in files:
@@ -491,6 +505,10 @@ def quiz_warnings(name: str, files: dict[str, bytes], languages: list[str]) -> l
     quiz, _ = parse_quiz(files[QUIZ_FILE], languages)
     asked = [] if quiz is None else [one for one in quiz.questions if one.type == "choice"]
     warnings: list[str] = []
+    read = quiz is not None and any(one.type in {"output", "line"} for one in quiz.questions)
+    if quiz is not None and not read and holds_code(files, languages):
+        hint = "the block has code, but no question of type `output` or `line`"
+        warnings.append(f"{name}/{QUIZ_FILE}: {hint}")
     for lang in languages:
         count = sum(longest_is_right(question, lang) for question in asked)
         if count * 2 > len(asked):
@@ -646,15 +664,27 @@ def question_item(
 
 def said(say: dict[str, str]) -> str:
     """Return the words that the script shows, as attributes."""
+    # These stand in the page itself.
+    written = {"quiz", "answer", "know", "know-about"}
     return " ".join(
-        f'data-{name}="{html.escape(say[name])}"' for name in say if name not in {"quiz", "answer"}
+        f'data-{name}="{html.escape(say[name])}"' for name in say if name not in written
+    )
+
+
+def know_box(lang: str) -> str:
+    """Return the offer to take the quiz of the block first; hidden without the script."""
+    say = words("quiz", lang)
+    return (
+        f'<div id="know" hidden>\n<p>{say["know-about"]}</p>\n'
+        f'<p><button type="button" class="ui-chip">{say["know"]}</button></p>\n</div>\n'
     )
 
 
 def scripts(up: str, questions: list[Question]) -> str:
     """Return the scripts of a page with these questions."""
     rarer = any(question.type in RARER for question in questions)
-    names = ["course_schedule.js", *(["course_kinds.js"] if rarer else []), "course_quiz.js"]
+    # course_schedule.js stands in the head of every page.
+    names = [*(["course_kinds.js"] if rarer else []), "course_quiz.js"]
     style = f'<link rel="stylesheet" href="{up}course_kinds.css">\n' if rarer else ""
     return style + "".join(f'<script src="{up}{name}" defer></script>\n' for name in names)
 
@@ -673,6 +703,20 @@ class Placed(NamedTuple):
 def old_names(placed: Placed) -> str:
     """Return the names of a block from before a rename, as an attribute for the script."""
     return f' data-was="{html.escape(" ".join(placed.was))}"' if placed.was else ""
+
+
+def quizzed_script(placed: list[Placed]) -> str:
+    """Return the quizzes of the site as a script, for the weakest blocks in the progress box."""
+    blocks = [
+        {
+            "names": [one.key, *one.was],
+            "title": one.title,
+            "url": one.url,
+            "questions": [[question.id, question.rev] for question in one.quiz.questions],
+        }
+        for one in placed
+    ]
+    return f"window.courseQuizzed = {json.dumps(blocks, ensure_ascii=False)};\n"
 
 
 def warm_questions(quiz: Quiz) -> list[Question]:

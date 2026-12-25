@@ -36,8 +36,10 @@ from course_quiz import (
     Question,
     Renderers,
     due_section,
+    know_box,
     parse_quiz,
     quiz_section,
+    quizzed_script,
     scripts,
     warm_questions,
     warm_section,
@@ -81,6 +83,8 @@ PAGE = """<!doctype html>
 <link rel="stylesheet" href="{up}ui/parts.css">
 <link rel="stylesheet" href="{up}course.css">
 <script src="{up}ui/ui.js" defer></script>
+<script src="{up}quizzed.{lang}.js" defer></script>
+<script src="{up}course_schedule.js" defer></script>
 <script src="{up}course_progress.js" defer></script>
 <script src="{up}course.js" defer></script>
 </head>
@@ -304,17 +308,18 @@ def theme_switch(lang: str) -> str:
     )
 
 
-def progress_box(lang: str) -> str:
-    """Return the export, import and warnings of the answer log; hidden without the script."""
+def progress_box(lang: str, up: str) -> str:
+    """Return the export, import, weak blocks and warnings of the log; hidden without the script."""
     say = words("progress", lang)
     shown = {"progress", "about", "safari", "import"}
     data = " ".join(
         f'data-{key}="{html.escape(text)}"' for key, text in say.items() if key not in shown
     )
     return (
-        f'<section id="progress" {data} hidden>\n'
+        f'<section id="progress" {data} data-up="{up}" hidden>\n'
         f'<p role="alert"></p>\n<p class="safari" hidden>{say["safari"]}</p>\n'
         f"<details><summary>{say['progress']}</summary>\n<p>{say['about']}</p>\n"
+        '<div class="weak"></div>\n'
         f'<p><button type="button" class="ui-chip export">{say["export"]}</button></p>\n'
         f'<p><label>{say["import"]} <input type="file" accept=".json,application/json">'
         "</label></p>\n</details>\n"
@@ -333,7 +338,7 @@ def page(course: Course, sheet: Sheet, body: str, *, start: bool = False) -> str
         picker=picker(sheet),
         themes=theme_switch(sheet.lang),
         body=body,
-        progress=progress_box(sheet.lang),
+        progress=progress_box(sheet.lang, sheet.up),
         up=sheet.up,
     )
 
@@ -481,10 +486,11 @@ def write_block_page(
     heading = block["title"].get(lang, block["id"])
     entry = found_page(heading, f"{folder}/{lang}.html", body)
     site.found.setdefault(lang, []).append(entry)
-    body = title + end + again_note(site, node, lang, up) + warm + rest
+    placed = placed_quiz(site, node, lang, files, folder)
+    body = title + end + (know_box(lang) if placed else "")
+    body += again_note(site, node, lang, up) + warm + rest
     body += explainer_part(site, node, lang, files, up)
     body += enough_section(site, node, lang, up)
-    placed = placed_quiz(site, node, lang, files, folder)
     if placed:
         site.quizzes.setdefault(lang, []).append(placed)
         body += quiz_section(placed, lang, RENDER)
@@ -786,6 +792,8 @@ def build(root: Path, out: Path, *, strict: bool = False) -> tuple[SiteBuild, in
     pages += write_due(site)
     write_tree(site)
     for lang in course["languages"]:
+        quizzed = quizzed_script(site.quizzes.get(lang, []))
+        _ = inside(out, out / f"quizzed.{lang}.js").write_text(quizzed, encoding="utf-8")
         script = search_script(site.found.get(lang, []))
         _ = inside(out, out / f"search.{lang}.js").write_text(script, encoding="utf-8")
     write_indexes(site)
