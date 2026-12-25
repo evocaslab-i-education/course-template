@@ -366,20 +366,22 @@ def work(root: Path, action: str, ref: str, lang: str, *, saved: bool) -> int:
     """Run `check`, `next` or `hint` and print the answer; return the exit status."""
     learner = Work(root, lang)
     status = 0
-    if action == "next":
-        lines = learner.next_lines()
-    else:
+    targets: list[Target] = []
+    if action != "next":
         if ref:
             targets = learner.chosen(ref)
         elif saved:
             targets = learner.saved()
         else:
             first = learner.following(learner.targets())
-            targets = learner.some([first] if first else [], ref)
-        if action == "check":
-            status, lines = learner.check(targets)
-        else:
-            lines = learner.hint_lines(targets)
+            targets = [first] if first else []
+    if not targets:
+        # `next`, or nothing is left to check or hint: say where to go on.
+        lines = learner.next_lines()
+    elif action == "check":
+        status, lines = learner.check(targets)
+    else:
+        lines = learner.hint_lines(targets)
     if learner.unsaved:
         lines.append(learner.say["unsaved"].format(why=learner.unsaved))
     print("\n".join(lines))

@@ -150,6 +150,17 @@ def test_hints_come_one_at_a_time(root: Path, capsys: pytest.CaptureFixture[str]
     assert "One more hint" not in run(root, capsys, "check", "one/1")[1]
 
 
+def test_a_hint_with_all_passed_and_no_exercise_named_says_so(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    solved = SOLVED_FIRST.replace("raise NotImplementedError", "return sum(v)")
+    _ = (root / "blocks/one/ex_numbers.py").write_text(solved, "utf-8")
+    assert run(root, capsys, "check", "one")[0] == 0
+    status, out = run(root, capsys, "hint")
+    assert status == 0
+    assert "All exercises are passed." in out
+
+
 def test_a_hint_with_a_solution_is_not_shown(root: Path, capsys: pytest.CaptureFixture[str]) -> None:
     leak = HINTS.replace("Read the name of the function.", f"```python\ndef double(v):\n    {SECRET}\n```")
     _ = (root / "blocks/one/hints.en.md").write_text(leak, "utf-8")
