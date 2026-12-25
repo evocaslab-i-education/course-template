@@ -453,7 +453,8 @@ def tree_body(tree: Tree, lang: str, picture: str, about: dict[str, About] | Non
         for key in ("done", "available", "locked", "count", "sure")
     )
     head = (
-        f"<h1>{say['tree']}</h1>\n<p>{say['intro']} {say['private']}</p>\n"
+        f"<h1>{say['tree']}</h1>\n"
+        f"<p>{say['intro']} <span data-private>{say['private']}</span></p>\n"
         f"<noscript><p>{say['no_script']}</p></noscript>\n"
         f"{key_lines(tree, lang)}"
         f'<p class="hint" hidden>{say["choose"]}</p>\n<div class="map">\n'

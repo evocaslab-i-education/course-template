@@ -437,7 +437,7 @@ def answer_log(browser: Browser, base: str, work: Path, errors: list[str]) -> No
     page = watched(second.new_page(), errors)
     page.on("dialog", lambda dialog: dialog.accept())
     _ = page.goto(f"{base}/blocks/one/en.html")
-    status = page.locator("#progress [role=status]")
+    status = page.locator("#progress [role=status]:not(.live)")
     page.locator("#progress summary").click()
     expect(page.locator("#mark-done input")).not_to_be_checked()
     choose(page, saved)
@@ -461,7 +461,7 @@ def answer_log(browser: Browser, base: str, work: Path, errors: list[str]) -> No
     expect(page.locator("li[data-state=done]")).to_have_count(1)
     page.locator("#reset").click()
     expect(page.locator("li[data-state=done]")).to_have_count(0)
-    expect(page.locator("#progress [role=status]")).to_contain_text("Cleared")
+    expect(page.locator("#progress [role=status]:not(.live)")).to_contain_text("Cleared")
     assert page.evaluate(STORED) is None
     second.close()
 
@@ -659,6 +659,60 @@ def way(browser: Browser, work: Path, errors: list[str]) -> None:
     page.locator("#mark-done input").check()
     expect(page.locator("#opens h2")).to_have_text("You can now start")
     assert overflow(page) <= 0, f"opens: sideways {overflow(page)}px"
+    context.close()
+
+
+def live_links(browser: Browser, work: Path, errors: list[str]) -> None:
+    """With live progress, drawn (SVG) links and links of the panel open connected pages."""
+    base = build_tree(work, "live", 1)
+    context = browser.new_context(viewport={"width": 1280, "height": 900})
+    lms = "https://lms.example.org"
+    token = {"token": "t" * 64, "expires_in": 3600, "log": "ann", "session": "first"}
+
+    def answer(route: Route) -> None:
+        address, method = route.request.url, route.request.method
+        headers = {
+            "access-control-allow-origin": "*",
+            "access-control-allow-headers": "*, authorization",
+        }
+        if address.startswith(f"{lms}/connect"):
+            back = "decodeURIComponent(location.hash.split('&page=')[1]) + '#lms-code=good'"
+            route.fulfill(
+                content_type="text/html", body=f"<script>location.replace({back})</script>"
+            )
+        elif address.endswith("/-/live.json"):
+            route.fulfill(
+                json={"format": "course-live/1", "url": f"{lms}/live", "connect": f"{lms}/connect"}
+            )
+        elif address.endswith("/token"):
+            route.fulfill(json=token, headers=headers)
+        elif method == "GET":
+            route.fulfill(json={"format": "course-progress/2", "events": []}, headers=headers)
+        else:
+            route.fulfill(json={"added": 0}, headers=headers)
+
+    context.route(re.compile(r"/-/live\.json$|^https://lms\.example\.org/"), answer)
+
+    def connected(page: Page) -> None:
+        page.wait_for_function("history.state?.courseLive")
+        assert "lms-" not in page.url, page.url
+
+    page = watched(context.new_page(), errors)
+    _ = page.goto(f"{base}/tree.en.html#lms-connect")
+    connected(page)
+    drawn = page.locator('.box[data-block="demo/four"]')
+    drawn.click()
+    listed = page.locator("#panel .way-list a").first
+    expect(listed).to_be_visible()
+    for link in (drawn, listed):
+        with context.expect_page() as opened:
+            link.click(modifiers=["Control"])
+        connected(opened.value)
+        opened.value.close()
+    listed.click()
+    page.wait_for_url("**/blocks/one/en.html")
+    connected(page)
+    assert page.evaluate("sessionStorage.length") == 0, "the access stayed in the tab's storage"
     context.close()
 
 
@@ -1066,6 +1120,8 @@ def main() -> None:
         print("first page, paths, search, copy: ok")
         way(browser, work, errors)
         print("the way to a block, what it opens: ok")
+        live_links(browser, work, errors)
+        print("live progress, links of the tree: ok")
         updated(browser, work, errors)
         print("updated since it was finished: ok")
         looks(browser, base, work, errors)

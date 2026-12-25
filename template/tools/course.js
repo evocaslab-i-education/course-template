@@ -1,5 +1,5 @@
-// Block marks, the chosen path, the list of contents and the copy button of the course site. Nothing is sent: see
-// course_progress.js. Every page works without this file; the controls it needs are hidden until it runs.
+// Block marks, the chosen path, the list of contents and the copy button of the course site. Nothing is sent
+// from here: see course_progress.js. Every page works without this file; the controls it needs are hidden until it runs.
 "use strict";
 
 (() => {
@@ -14,7 +14,11 @@
     }
     const codes = wanted.map((lang) => lang.toLowerCase().split("-")[0]);
     const found = codes.map((code) => links.find((link) => link.dataset.lang === code)).find(Boolean);
-    if (found && found.dataset.lang !== document.documentElement.lang) location.replace(found.href);
+    if (found && found.dataset.lang !== document.documentElement.lang) {
+      // A learning system opened the start page: the page in this language connects to it.
+      const there = window.courseProgress.carry(found.href);
+      if (there) location.replace(there);
+    }
   }
 
   // The answer log of course_progress.js: one for every course of this address, so a shared block done in one

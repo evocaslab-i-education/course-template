@@ -71,6 +71,7 @@ bypass-selection = true
 "template/tools/course_kinds.js" = "course_kinds.js"
 "template/tools/course_schedule.js" = "course_schedule.js"
 "template/tools/course_search.js" = "course_search.js"
+"template/tools/course_live.js" = "course_live.js"
 "template/tools/course_progress.js" = "course_progress.js"
 "template/tools/course_ui" = "course_ui"
 "template/tools/course_updates.js" = "course_updates.js"
