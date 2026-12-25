@@ -39,7 +39,7 @@ stages:                            # in the order of study
 | --- | --- | --- |
 | `version`, `changes` | roadmap | as of a block: above 1, `changes` has an entry per version (`version`, `date`, `kind`: `fix`, `added` or `changed`, `text` per language) |
 | `needs` | stage, choice | what the stage takes, often a part of a course |
-| `optional` | stage | useful, not needed; no later needed block may require it |
+| `optional` | stage | useful, not needed; no block may require it, not even another optional one |
 | `choice` | stage | two ways or more; after the stage a learner has what every way has, and comes after `needs` of the stage |
 | `project` | stage | one small result that shows the stage is done |
 
@@ -50,7 +50,8 @@ A file beside it, `<name>.lock.json`, holds the maps of the courses at their pin
 
 It reads only the file and its lock. `course roadmap lock <file> --check` compares the lock with the courses.
 
-- another `format`, an unknown key, a missing text in a language, one block listed twice;
+- another `format`, an unknown key, a missing text in a language, one block listed twice (also a needed block that
+  an earlier stage had as optional);
 - an unknown course alias or block;
 - a loop of `requires`, also across courses;
 - a wrong order: every block that a block requires stands before it, in `needs` of an earlier place. A block of a
@@ -64,6 +65,10 @@ It reads only the file and its lock. `course roadmap lock <file> --check` compar
 names, built from the course at its pin. So the three levels have one look: the roadmap, the technology tree of a
 course and the block. It needs read access to the courses. Of a course only `course.yaml`, its lock and `blocks/`
 are used; a file in a block that a browser could run (a page, a script, an SVG) is left out with a warning.
+
+Before anything is written, each course is checked as it stands at its pin: `site` is a plain `https://` address,
+`language` is one of `languages`, and its `course.lock.json` shows blocks only of repositories that `uses` of the
+roadmap names (at any commit). Else nothing is built: name the repository in `uses` after you have read it.
 
 The quizzes of a stage are its check for a learner who knows the topic already: the page links to each. Without an
 account every course keeps its own progress in the browser; the roadmap page shows none.

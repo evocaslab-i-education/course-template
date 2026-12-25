@@ -17,7 +17,7 @@ from pathlib import Path, PurePosixPath
 from typing import NamedTuple, cast
 
 from course_changes import change_problems, change_text, changes_of, kind_badge, whole
-from course_check import requires_cycle, shared_problems, uses_problems
+from course_check import SITE, requires_cycle, shared_problems, uses_problems
 from course_look import icon
 from course_map import (
     FORMAT,
@@ -30,9 +30,11 @@ from course_map import (
     course_title,
     find_block,
     identities,
+    load_all,
     parse_course,
     read_lock,
     resolve,
+    source_problem,
     text_url,
     word_problems,
     words,
@@ -366,8 +368,12 @@ class Walk:
             return "which is only optional"
         return "which no stage has"
 
-    def take(self, at: int, ref: str, have: set[str]) -> str | None:
-        """Check one block of stage `at` against what a learner has; return its name."""
+    def take(self, at: int, ref: str, have: set[str], listed: set[str]) -> str | None:
+        """Check one block of stage `at`; return its name.
+
+        `have` is what meets a `requires`, `listed` what the way named before: more, after an
+        optional block.
+        """
         stage = self.roadmap.stages[at].id
         node = resolve(self.roadmap.courses, "", ref)
         if node is None:
@@ -380,28 +386,33 @@ class Walk:
             if target and (needed := self.names[target]) not in have:
                 why = self.later(at, needed)
                 self.problems.append(f"stage {stage}: {name} needs {needed}, {why}")
-        if name in have:
+        if name in listed:
             self.problems.append(f"stage {stage}: {name} is listed twice")
         return name
 
     def take_all(self, at: int, refs: list[str], have: set[str]) -> set[str]:
-        """Check blocks in their order; return what a learner has after them."""
+        """Check needed blocks in their order; return what a learner has after them."""
         have = set(have)
         for ref in refs:
-            name = self.take(at, ref, have)
+            name = self.take(at, ref, have, have | self.extra)
             if name:
                 have.add(name)
         return have
 
     def run(self) -> list[str]:
-        """Check every stage; a choice gives to later stages what all its ways have."""
+        """Check every stage; a choice gives to later stages what all its ways have.
+
+        An optional block may be skipped, so it meets no `requires`, not of another optional one.
+        """
         for at, stage in enumerate(self.roadmap.stages):
             self.had = self.take_all(at, stage.needs, self.had)
             ways = [self.take_all(at, option.needs, self.had) for option in stage.choice]
             if ways:
                 self.had = set[str].intersection(*ways)
-            after = self.take_all(at, stage.optional, self.had | self.extra)
-            self.extra = after - self.had
+            for ref in stage.optional:
+                name = self.take(at, ref, self.had, self.had | self.extra)
+                if name:
+                    self.extra.add(name)
         return self.problems
 
 
@@ -487,6 +498,35 @@ def export(key: str, target: Path) -> None:
         repo = key.partition("@")[0]
         print(f"warning: {repo}: file type not copied: {', '.join(refused)}", file=sys.stderr)
     (target / "blocks").mkdir(parents=True, exist_ok=True)
+
+
+def pinned_problems(key: str, root: Path, named: set[str]) -> list[str]:
+    """Return why an exported course is not built: its values reach pages, its lock fetches.
+
+    The lock beside the roadmap does not vouch for what stands in the repository at the pin.
+    """
+    course = load_course(root)
+    if not isinstance(cast("object", course), dict):
+        return [f"{key}: course.yaml is not the map of a course"]
+    problem = source_problem(key, course, linked=True)
+    if problem:
+        return [problem]
+    languages = cast("object", course.get("languages"))
+    if not isinstance(languages, list) or course.get("language") not in languages:
+        return [f"{key}: `language` is not one of its `languages`"]
+    problems = [f"{key}: {found}" for lang in course["languages"] for found in word_problems(lang)]
+    site = cast("object", course.get("site"))
+    if site is not None and not (isinstance(site, str) and SITE.fullmatch(site)):
+        problems.append(f"{key}: site is not https://<host>/<path>/: {site!r}")
+    # A course may show blocks only of repositories that the roadmap itself names.
+    repo = key.partition("@")[0]
+    used = dict.fromkeys(source.partition("@")[0] for source in load_all(root) if source)
+    problems += [
+        f"{repo}: its course.lock.json uses {other}, which the roadmap does not name in `uses`"
+        for other in used
+        if other not in named
+    ]
+    return problems
 
 
 class Pages(NamedTuple):
@@ -615,12 +655,19 @@ def build(file: Path, out: Path, *, strict: bool = False) -> int:
         raise SystemExit("\n".join(problems))
     refs = [ref for stage in roadmap.stages for ref in stage.refs()]
     keys = dict.fromkeys(cast("Node", resolve(roadmap.courses, "", ref))[0] for ref in refs)
-    prepare(out)
+    uses = cast("dict[str, dict[str, str]]", roadmap.data["uses"])
+    named = {source["repo"] for source in uses.values()}
     titled: dict[str, Course] = {}
-    for key in keys:
-        with tempfile.TemporaryDirectory(prefix="course-roadmap-") as folder:
-            root = Path(folder)
+    with tempfile.TemporaryDirectory(prefix="course-roadmap-") as folder:
+        roots = {key: Path(folder) / str(number) for number, key in enumerate(keys)}
+        # Every course is checked before anything is written.
+        for key, root in roots.items():
             export(key, root)
+        problems = [p for key, root in roots.items() for p in pinned_problems(key, root, named)]
+        if problems:
+            raise SystemExit("\n".join(problems))
+        prepare(out)
+        for key, root in roots.items():
             target = out / COURSES / roadmap.courses[key]["course"]
             _ = build_site(root, target, strict=strict)
             titled[key] = load_course(root)

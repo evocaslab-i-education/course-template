@@ -9,7 +9,10 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent / "template" / "tools"))
 
 import course
+import course_map
 import course_roadmap
+import course_site
+import course_sources
 from test_course_links import SHARED_HEAD, block, commit, manifest, write_course
 
 QUIZ = """format: quiz/1
@@ -52,7 +55,9 @@ stages:
     project: {uk: Зроби три., en: Make three.}
 """
 BASE_BLOCKS = block("shell") + block("editor", "shell") + block("extra", "shell")
+BASE_BLOCKS += block("more", "extra") + block("orphan") + block("lost", "orphan")
 WEB_BLOCKS = block("one") + block("two") + block("shared") + block("serve", "shared")
+WEB_BLOCKS += block("tail", "serve")
 
 
 def publish(remotes: Path, name: str, blocks: str, head: str = SHARED_HEAD) -> str:
@@ -130,6 +135,43 @@ def test_a_roadmap_passes_offline_and_its_lock_holds_no_text(
             "needs: [web:serve]",
             "needs: [web:serve, base:shell]",
             "stage serve: base-course:shell is listed twice",
+        ),
+        # An optional block is not there for later ones, and is listed once.
+        (
+            "needs: [web:serve]",
+            "needs: [web:serve, base:extra]",
+            "stage serve: base-course:extra is listed twice",
+        ),
+        (
+            "needs: [web:serve]\n",
+            "needs: [web:serve]\n    optional: [base:extra]\n",
+            "stage serve: base-course:extra is listed twice",
+        ),
+        (
+            "optional: [base:extra]",
+            "optional: [base:extra, base:more]",
+            "stage start: base-course:more needs base-course:extra, which is only optional",
+        ),
+        # A way of a choice and an optional block are held to the same order.
+        (
+            "needs: [web:one, web:shared]",
+            "needs: [web:shared, web:tail]",
+            "stage language: web-course:tail needs web-course:serve, which comes later, in stage serve",
+        ),
+        (
+            "needs: [web:two, web:shared]",
+            "needs: [web:shared, base:lost]",
+            "stage language: base-course:lost needs base-course:orphan, which no stage has",
+        ),
+        (
+            "optional: [base:extra]",
+            "optional: [web:tail]",
+            "stage start: web-course:tail needs web-course:serve, which comes later, in stage serve",
+        ),
+        (
+            "optional: [base:extra]",
+            "optional: [base:lost]",
+            "stage start: base-course:lost needs base-course:orphan, which no stage has",
         ),
         ("version: 1", "version: 2", "version 2 has no entry in `changes`"),
         ("format: roadmap/1", "format: roadmap/2", "expected `format: roadmap/1`"),
@@ -226,3 +268,77 @@ def test_a_lock_that_differs_from_the_pins_is_found(
     assert any("edited by hand" in error for error in course_roadmap.check(file))
     assert course.main(["roadmap", "lock", str(file), "--check"]) == 1
     assert "differs" in capsys.readouterr().err
+
+
+HOSTILE = '"><script>alert(1)</script>'
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "expected"),
+    [
+        ("language: uk\n", f"language: uk\nsite: 'https://example.org/{HOSTILE}'\n", "site is not"),
+        ("language: uk\n", f"language: '{HOSTILE}'\n", "`language` is not one of its `languages`"),
+    ],
+)
+def test_a_hostile_course_is_not_built(
+    tmp_path: Path, remotes: Path, old: str, new: str, expected: str
+) -> None:
+    root = remotes / "acme/web-course.git"
+    write_course(root, manifest("web-course", WEB_BLOCKS).replace(old, new))
+    base = publish(remotes, "base-course", BASE_BLOCKS)
+    file = tmp_path / "road.yaml"
+    _ = file.write_text(ROADMAP.replace("BASE", base).replace("WEB", commit(root)), encoding="utf-8")
+    course_roadmap.write_lock(file)
+
+    with pytest.raises(SystemExit, match=expected):
+        _ = course_roadmap.build(file, tmp_path / "out")
+    assert not (tmp_path / "out").exists()
+
+
+def test_the_site_of_a_course_escapes_its_address(tmp_path: Path) -> None:
+    root = tmp_path / "hostile"
+    write_course(root, manifest("hostile", block("one"), head=f"site: '{HOSTILE}'\n"))
+    _ = course_site.build_site(root, tmp_path / "out")
+    for page in (tmp_path / "out").rglob("*.html"):
+        assert "<script>alert" not in page.read_text(encoding="utf-8"), page
+
+
+def using(remotes: Path, name: str, blocks: str, repo: str, pin: str, path: str) -> str:
+    """Publish a course that shows a block of another one, with its lock; return its commit."""
+    root = remotes / f"acme/{name}.git"
+    head = f"{SHARED_HEAD}uses:\n  other: {{repo: {repo}, commit: {pin}}}\n"
+    paths = f"\n  - {{id: all, title: {{uk: A, en: A}}, blocks: [other:{path}]}}"
+    write_course(root, manifest(name, blocks, paths, head))
+    lock = course_sources.lock_text(course_map.load(root))
+    _ = (root / "course.lock.json").write_text(lock, encoding="utf-8")
+    return commit(root)
+
+
+def test_the_lock_of_a_course_cannot_publish_a_repository_that_the_roadmap_does_not_name(
+    tmp_path: Path, remotes: Path
+) -> None:
+    other = publish(remotes, "other-course", block("private"))
+    web = using(remotes, "web-course", WEB_BLOCKS, "acme/other-course", other, "private")
+    base = publish(remotes, "base-course", BASE_BLOCKS)
+    file = tmp_path / "road.yaml"
+    _ = file.write_text(ROADMAP.replace("BASE", base).replace("WEB", web), encoding="utf-8")
+    course_roadmap.write_lock(file)
+
+    with pytest.raises(SystemExit, match="acme/other-course, which the roadmap does not name"):
+        _ = course_roadmap.build(file, tmp_path / "out")
+    assert not (tmp_path / "out").exists()
+
+
+def test_a_course_may_show_an_older_commit_of_a_course_that_the_roadmap_names(
+    tmp_path: Path, remotes: Path
+) -> None:
+    older = publish(remotes, "base-course", BASE_BLOCKS)
+    web = using(remotes, "web-course", WEB_BLOCKS, "acme/base-course", older, "shell")
+    base = publish(remotes, "base-course", BASE_BLOCKS + block("newer"))
+    file = tmp_path / "road.yaml"
+    _ = file.write_text(ROADMAP.replace("BASE", base).replace("WEB", web), encoding="utf-8")
+    course_roadmap.write_lock(file)
+
+    _ = course_roadmap.build(file, tmp_path / "out")
+    shared = tmp_path / "out" / "courses" / "web-course" / "shared"
+    assert (shared / f"base-course-{older[:12]}" / "shell" / "en.html").is_file()
