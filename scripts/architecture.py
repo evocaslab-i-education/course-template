@@ -10,43 +10,24 @@ Usage: scripts/architecture.py [--check]
 GitHub shows a committed SVG, not a model. `--check` writes nothing and fails when the file is old.
 """
 
-import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "template" / "tools"))
 
-from course_atlas import SECONDS, atlas  # noqa: E402 - the tool is not installed
-from course_pictures import parse_pictures, write_model  # noqa: E402
-
-FOLDER = ROOT / "docs" / "architecture"
+from course_architecture import architecture  # noqa: E402 - the tool is not installed
 
 
 def main() -> int:
     """Draw the picture, or compare it."""
-    pictures, problems = parse_pictures((FOLDER / "pictures.yaml").read_bytes(), ["en"])
+    errors, warnings = architecture(ROOT, compare="--check" in sys.argv[1:])
+    # The gate of the template does not pass without comparing.
+    problems = errors + warnings
     if problems:
-        print("\n".join(problems), file=sys.stderr)
-        return 1
-    program = atlas(strict=True)
-    if program is None:
-        print("architecture: no Atlas for this machine", file=sys.stderr)
-        return 1
-    file = FOLDER / "parts.svg"
-    with tempfile.TemporaryDirectory() as folder:
-        write_model(pictures["parts"], Path(folder), "en")
-        command = [program, "render", "picture", folder, "--format", "svg", "--theme", "auto"]
-        svg = subprocess.run(  # noqa: S603 - the pinned program, no shell
-            command, capture_output=True, check=True, encoding="utf-8", timeout=SECONDS
-        ).stdout
-    if "--check" not in sys.argv[1:]:
-        _ = file.write_text(svg, encoding="utf-8")
-    elif not file.is_file() or file.read_text(encoding="utf-8") != svg:
-        print("docs/architecture/parts.svg is old: run `just architecture`", file=sys.stderr)
-        return 1
-    return 0
+        text = "\n".join(problems).replace("course architecture", "just architecture")
+        print(text, file=sys.stderr)
+    return int(bool(problems))
 
 
 if __name__ == "__main__":

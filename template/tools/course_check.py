@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, cast
 
+from course_architecture import architecture
 from course_atlas import atlas
 from course_changes import change_problems
 from course_exercises import marking_problems, solution_problems
@@ -466,8 +467,9 @@ def check(root: Path) -> tuple[list[str], list[str]]:
     unnamed, nameless = skill_problems(courses[""])
     refused, avoided = term_problems(root, courses[""])
     failed, undrawable = undrawn(root, courses[""])
+    stale, uncompared = architecture(root, compare=True)
     order = order_problems(courses)[1] + gap_warnings(courses)
     return (
-        catalogue_problems(courses) + unnamed + errors + refused + failed,
-        order + nameless + warnings + avoided + undrawable,
+        catalogue_problems(courses) + unnamed + errors + refused + failed + stale,
+        order + nameless + warnings + avoided + undrawable + uncompared,
     )

@@ -9,6 +9,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "template" / "tools"))
 
+import course_architecture
 import course_check
 import course_pictures
 import course_site
@@ -82,6 +83,29 @@ def with_atlas(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch, 
     program = REAL if request.param == "real" else stand_in(tmp_path, PICTURE)
     monkeypatch.setenv("COURSE_ATLAS", program)
     return program
+
+
+def test_architecture_draws_the_pictures_and_check_refuses_an_old_one(
+    tmp_path: Path, with_atlas: str
+) -> None:
+    root = make(tmp_path)
+    folder = root / "docs" / "architecture"
+    folder.mkdir(parents=True)
+    _ = (folder / "pictures.yaml").write_text(SMALL, encoding="utf-8")
+    old = "docs/architecture/push.svg: old or missing: run `course architecture`"
+    assert old in course_check.check(root)[0]
+    assert course_architecture.architecture(root, compare=False) == ([], [])
+    assert (folder / "push.svg").read_text(encoding="utf-8").endswith("</svg>\n")
+    assert course_architecture.architecture(root, compare=True) == ([], [])
+    _ = (folder / "push.svg").write_text("<svg/>\n", encoding="utf-8")
+    assert old in course_check.check(root)[0]
+
+
+def test_architecture_without_a_model_needs_no_atlas(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("COURSE_ATLAS", str(tmp_path / "absent"))
+    assert course_architecture.architecture(tmp_path, compare=True) == ([], [])
 
 
 def test_a_good_picture_passes(tmp_path: Path, with_atlas: str) -> None:

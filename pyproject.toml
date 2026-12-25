@@ -30,6 +30,7 @@ bypass-selection = true
 [tool.hatch.build.targets.wheel.force-include]
 "template/tools/course.py" = "course.py"
 "template/tools/course_agent.py" = "course_agent.py"
+"template/tools/course_architecture.py" = "course_architecture.py"
 "template/tools/course_around.css" = "course_around.css"
 "template/tools/course_around.js" = "course_around.js"
 "template/tools/course_around.py" = "course_around.py"
