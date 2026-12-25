@@ -7,6 +7,8 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- A course's workflows pin the `just` version and call `check.yml` with the self-repository form `$/`, and
+  `needs.yaml` no longer tells anyone to pipe a download into a shell.
 - `tree.json` (`course-tree/1`) also holds the paths, a `version` per block, the course's `commit` and the version of
   the tool, and is a documented contract (`docs/tree-format.md` of the template). Older readers keep working.
 - The course tool parses on Python 3.12 again, as it declares (three files needed 3.14). A Python course formats
