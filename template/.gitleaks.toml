@@ -1,0 +1,13 @@
+# The default rules, and one known false positive: tools/course_ui/kit.json holds the SHA-256 of each file of the
+# public UI kit (the site build compares it). The key "tokens.css" reads as "token = <value>". Only a 64-digit hex value
+# on that key in that file is allowed.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "SHA-256 of tokens.css in the UI kit manifest"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^tools/course_ui/kit\.json$''']
+regexTarget = "line"
+regexes = ['''^\s*"tokens\.css": "[0-9a-f]{64}",?\s*$''']
