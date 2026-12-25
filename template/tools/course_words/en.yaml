@@ -83,6 +83,10 @@ site:
   again: 'You used this topic in {block}. New here: {adds}'
   tree: Technology tree
   packs: Study packs for an AI tutor
+  search: Search the blocks
+  found: 'Blocks found: {count}'
+  none: Nothing found.
+  offline: Download the course to read without a network (zip, unpack it and open index.html)
   languages: Language
   theme: Theme
   light: Light

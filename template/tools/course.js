@@ -130,7 +130,8 @@
   }
 
   const copy = document.getElementById("copy-pack");
-  if (copy) {
+  // A page opened from disk may not read the pack file: the download link stays.
+  if (copy && location.protocol !== "file:") {
     const status = document.getElementById("copy-status");
     copy.hidden = false;
     copy.addEventListener("click", async () => {

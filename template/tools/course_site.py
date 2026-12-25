@@ -29,6 +29,7 @@ from course_map import (
     words,
 )
 from course_markdown import QUIZ_FILE, study_items
+from course_offline import ARCHIVE, Found, found_page, search_script, zip_site
 from course_optional import deeper
 from course_quiz import (
     Placed,
@@ -100,6 +101,7 @@ ASSETS = (
     "course_kinds.css",
     "course_kinds.js",
     "course_quiz.js",
+    "course_search.js",
 )
 # The static files of evocaslab/ui at the tag that kit.json names; `just ui-update` replaces them.
 KIT = Path(__file__).with_name("course_ui")
@@ -380,6 +382,8 @@ class SiteBuild(NamedTuple):
     # The names in the learner's log of every block that has a page, also their old ones.
     blocks: set[str]
     commit: str | None
+    # The block pages by language, for the search.
+    found: dict[str, list[Found]]
 
 
 def site_pack(site: SiteBuild, node: Node, lang: str) -> str | None:
@@ -458,6 +462,9 @@ def write_block_page(
     body = render(text, {address: up + target for address, target in site.pages.items()})
     title, end, rest = body.partition("</h1>\n")
     warm, asked = warm_up(site, node, lang, up)
+    heading = block["title"].get(lang, block["id"])
+    entry = found_page(heading, f"{folder}/{lang}.html", body)
+    site.found.setdefault(lang, []).append(entry)
     body = title + end + again_note(site, node, lang, up) + warm + rest
     body += enough_section(site, node, lang, up)
     placed = placed_quiz(site, node, lang, files, folder)
@@ -627,11 +634,27 @@ def path_items(courses: Courses, path: CoursePath, lang: str, pages: dict[str, s
     return "".join(items)
 
 
-def index_page(site: SiteBuild, lang: str, *, start: bool = False) -> str:
-    """Return the first page: the paths, the tree and the packs."""
+def search_section(lang: str) -> str:
+    """Return the search box of the first page; hidden without its script."""
+    say = words("site", lang)
+    found, none = html.escape(say["found"]), html.escape(say["none"])
+    return (
+        f'<section id="search" data-found="{found}" data-none="{none}" hidden>\n'
+        f'<p><label>{say["search"]} <input type="search" autocomplete="off"></label></p>\n'
+        '<p role="status"></p>\n<ul></ul>\n</section>\n'
+        f'<script src="search.{lang}.js" defer></script>\n'
+        '<script src="course_search.js" defer></script>'
+    )
+
+
+def index_page(site: SiteBuild, lang: str, *, start: bool = False, offline: bool = False) -> str:
+    """Return the first page: the search, the paths, the tree and the packs.
+
+    `offline` adds the link to the zip; the pages inside the zip do not have it.
+    """
     course = site.courses[""]
     name, say = course["course"], words("site", lang)
-    sections = [f'<p><a href="tree.{lang}.html">{say["tree"]}</a></p>']
+    sections = [search_section(lang), f'<p><a href="tree.{lang}.html">{say["tree"]}</a></p>']
     if lang in site.quizzes:
         sections.append(f'<p><a href="due.{lang}.html">{words("due", lang)["due"]}</a></p>')
     for path in course["paths"]:
@@ -639,9 +662,21 @@ def index_page(site: SiteBuild, lang: str, *, start: bool = False) -> str:
         heading = html.escape(path["title"].get(lang, path["id"]))
         sections.append(f"<h2>{heading}</h2>\n<ol>{items}</ol>")
     sections.append(pack_list(site, lang))
+    if offline:
+        sections.append(f'<p><a href="{ARCHIVE}" download>{say["offline"]}</a></p>')
     body = f"<h1>{html.escape(name)}</h1>\n" + "\n".join(sections)
     sheet = Sheet(lang, name, "index.{lang}.html", course["languages"], [html.escape(name)])
     return page(course, sheet, body, start=start)
+
+
+def write_indexes(site: SiteBuild, *, offline: bool = False) -> None:
+    """Write the first page of each language and the start page."""
+    course = site.courses[""]
+    for lang in course["languages"]:
+        text = index_page(site, lang, offline=offline)
+        _ = inside(site.out, site.out / f"index.{lang}.html").write_text(text, encoding="utf-8")
+    first = index_page(site, course["language"], start=True, offline=offline)
+    _ = (site.out / "index.html").write_text(first, encoding="utf-8")
 
 
 def write_blocks(site: SiteBuild, texts: dict[tuple[Node, str], str]) -> int:
@@ -728,15 +763,16 @@ def build(root: Path, out: Path, *, strict: bool = False) -> tuple[SiteBuild, in
     shared = {
         text_url(*node, lang): f"{shared_folder(courses, node)}/{lang}.html" for node, lang in texts
     }
-    site = SiteBuild(root, out, courses, shared, strict, {}, set(), commit)
+    site = SiteBuild(root, out, courses, shared, strict, {}, set(), commit, {})
     pages = len(texts) + write_blocks(site, texts)
     pages += write_due(site)
     write_tree(site)
     for lang in course["languages"]:
-        _ = inside(out, out / f"index.{lang}.html").write_text(
-            index_page(site, lang), encoding="utf-8"
-        )
-    first = index_page(site, course["language"], start=True)
-    _ = (out / "index.html").write_text(first, encoding="utf-8")
+        script = search_script(site.found.get(lang, []))
+        _ = inside(out, out / f"search.{lang}.js").write_text(script, encoding="utf-8")
+    write_indexes(site)
+    zip_site(out, course["course"])
+    # Again, now with the link to the zip.
+    write_indexes(site, offline=True)
     # The index and the tree, per language.
     return site, pages + 2 * len(course["languages"])
