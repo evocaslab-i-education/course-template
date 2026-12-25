@@ -34,6 +34,7 @@ from course_markdown import QUIZ_FILE
 from course_optional import mark_problems, order_problems
 from course_quiz import quiz_problems, quiz_warnings
 from course_rounds import gap_warnings, later, round_problems
+from course_steps import steps_problems
 from course_study import local_files, missing_for_ready, study_problems
 
 if TYPE_CHECKING:
@@ -376,6 +377,7 @@ def file_problems(root: Path, courses: Courses) -> tuple[list[str], list[str]]:
         errors += study_problems(block, files, course["languages"])
         errors += quiz_problems(block["id"], files, course["languages"])
         warnings += quiz_warnings(block["id"], files, course["languages"])
+        errors += steps_problems(block["id"], files, course["languages"])
         if QUIZ_FILE not in files:
             lack = f"it has no {QUIZ_FILE}: nothing recalls it in between"
             warnings += [

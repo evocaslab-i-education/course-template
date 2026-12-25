@@ -1,0 +1,91 @@
+# Who owns the value: the same last line is right or wrong depending on the line before it.
+# For a course block `ownership`: copy to blocks/ownership/explainer.yaml.
+format: explainer/1
+picture: boxes
+title: {en: "Who owns the value?", uk: "Хто володіє значенням?"}
+choose: {en: "How does `b` get the value?", uk: "Як `b` отримує значення?"}
+cases:
+  - id: move
+    name: {en: "Move: let b = a;", uk: "Переміщення: let b = a;"}
+    code: &move |
+      fn main() {
+          let a = String::from("hi");
+          let b = a;
+          println!("{a} {b}");
+      }
+    steps:
+      - line: 2
+        say: {en: "`a` owns a text on the heap.", uk: "`a` володіє текстом у купі."}
+        stack: [{name: a, to: h1}]
+        heap: &one [{id: h1, value: '"hi"'}]
+      - line: 3
+        ask: &ask
+          - text: {en: "Only `b` may be used", uk: "Користуватися можна лише `b`"}
+            correct: true
+          - text: {en: "Both `a` and `b` may be used", uk: "Користуватися можна і `a`, і `b`"}
+          - text: {en: "The text is copied for `b`", uk: "Для `b` текст копіюється"}
+        say: {en: "The value moves to `b`. The text stays where it is.", uk: "Значення переходить до `b`. Текст лишається на місці."}
+        stack: &moved [{name: a, state: moved}, {name: b, to: h1}]
+        heap: *one
+      - line: 4
+        say: {en: "The line uses `a`, which was moved: the program does not compile.", uk: "Рядок використовує переміщену `a`: програма не компілюється."}
+        stack: *moved
+        heap: *one
+        error: |
+          error[E0382]: borrow of moved value: `a`
+          3 |     let b = a;
+            |             - value moved here
+          4 |     println!("{a} {b}");
+            |                ^ value borrowed here after move
+  - id: borrow
+    name: {en: "Borrow: let b = &a;", uk: "Позичання: let b = &a;"}
+    code: |
+      fn main() {
+          let a = String::from("hi");
+          let b = &a;
+          println!("{a} {b}");
+      }
+    steps:
+      - line: 2
+        say: {en: "`a` owns a text on the heap.", uk: "`a` володіє текстом у купі."}
+        stack: [{name: a, to: h1}]
+        heap: *one
+      - line: 3
+        ask:
+          - text: {en: "`b` refers to `a`, and both may be read", uk: "`b` посилається на `a`, читати можна обидві"}
+            correct: true
+          - text: {en: "The value moves to `b`", uk: "Значення переходить до `b`"}
+          - text: {en: "The text is copied for `b`", uk: "Для `b` текст копіюється"}
+        say: {en: "`b` only borrows: `a` stays the owner.", uk: "`b` лише позичає: власником лишається `a`."}
+        stack: &lent [{name: a, to: h1, state: lent}, {name: b, to: a, state: borrows}]
+        heap: *one
+      - line: 4
+        say: {en: "The same line now works and prints `hi hi`.", uk: "Той самий рядок тепер працює й друкує `hi hi`."}
+        stack: *lent
+        heap: *one
+  - id: clone
+    name: {en: "Clone: let b = a.clone();", uk: "Копія: let b = a.clone();"}
+    code: |
+      fn main() {
+          let a = String::from("hi");
+          let b = a.clone();
+          println!("{a} {b}");
+      }
+    steps:
+      - line: 2
+        say: {en: "`a` owns a text on the heap.", uk: "`a` володіє текстом у купі."}
+        stack: [{name: a, to: h1}]
+        heap: *one
+      - line: 3
+        ask:
+          - text: {en: "The heap holds two texts, each with its owner", uk: "У купі два тексти, кожен зі своїм власником"}
+            correct: true
+          - text: {en: "`a` and `b` own the same text", uk: "`a` і `b` володіють тим самим текстом"}
+          - text: {en: "The value moves to `b`", uk: "Значення переходить до `b`"}
+        say: {en: "`clone` makes a second text. It costs memory and time.", uk: "`clone` створює другий текст. Це коштує пам'яті й часу."}
+        stack: &two [{name: a, to: h1}, {name: b, to: h2}]
+        heap: &both [{id: h1, value: '"hi"'}, {id: h2, value: '"hi"'}]
+      - line: 4
+        say: {en: "The same line works and prints `hi hi`.", uk: "Той самий рядок працює й друкує `hi hi`."}
+        stack: *two
+        heap: *both
