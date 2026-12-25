@@ -39,6 +39,10 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 - Live progress: a learning system that hosts the site can link to it with `#lms-connect`; the page then asks it for an
   access and sends the learner's marks and answers there by itself, also those made offline. Without that nothing is
   sent, as before. The contract (`course-live/1`) is in `docs/tree-format.md` of the template.
+- Pictures in a lesson: `blocks/<id>/pictures.yaml` (format `pictures/1`) keeps small models, and Atlas draws them where
+  the text says `[caption](pictures.yaml#id)`, with the names in the language of the page, in light and dark, and with
+  the same thing in words below. Without Atlas the page shows the words. `check` refuses a broken model, a missing
+  language, a picture that no text shows and one that is too wide for a phone.
 - Optional keys in `course.yaml` for the first page: `title` and `description` of the course (a line per language) and
   `minutes` of a block. An existing course adds them by hand; without a title the page shows the course's name.
   A new course starts with its English title only, and `check` reminds of a missing language.

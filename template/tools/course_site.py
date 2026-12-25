@@ -47,6 +47,7 @@ from course_map import (
 from course_markdown import QUIZ_FILE, study_items
 from course_offline import Found, found_page, search_script, zip_site
 from course_optional import deeper
+from course_pictures import PICTURES_FILE, parse_pictures, with_pictures
 from course_quiz import (
     Placed,
     Question,
@@ -146,6 +147,7 @@ ASSETS = (
     "course_around.js",
     "course_home.css",
     "course_home.js",
+    "course_pictures.css",
     "course_steps.css",
     "course_tree.css",
     "course_tree.js",
@@ -477,6 +479,8 @@ class SiteBuild(NamedTuple):
     due: set[str]
     # The nodes of the technology tree, filled before the first page is written.
     nodes: list[TreeNode]
+    # Atlas, which draws the tree and the pictures; None: the tool does without it.
+    program: Path | None
 
 
 class Outline:
@@ -565,6 +569,23 @@ def explainer_part(site: SiteBuild, node: Node, lang: str, files: dict[str, byte
     return steps_section(explainer, lang, render_line) + steps_script(up)
 
 
+def pictured(site: SiteBuild, node: Node, lang: str, files: dict[str, bytes], body: str) -> str:
+    """Return a lesson with its pictures; without `strict` a broken one only costs the drawing."""
+    if PICTURES_FILE not in files:
+        return body
+
+    def report(problem: str) -> None:
+        message = f"{label(site.courses, node)}/{PICTURES_FILE}: {problem}"
+        if site.strict:
+            raise SystemExit(message)
+        print(f"warning: {message}", file=sys.stderr)
+
+    pictures, problems = parse_pictures(files[PICTURES_FILE], site.courses[""]["languages"])
+    if problems:
+        report("; ".join(problems))
+    return with_pictures(body, pictures, lang, site.program, report)
+
+
 def warm_up(site: SiteBuild, node: Node, lang: str, up: str) -> tuple[str, list[Question]]:
     """Return the warm-up of a block that deepens another, and its questions.
 
@@ -628,6 +649,7 @@ def write_block_page(
     body = (know_box(lang) if placed else "") + again_note(site, node, lang, up) + warm
     # The warm-up is a box too.
     lesson = few_boxes(marked_notes(framed_code(rest, lang), lang), 1 if warm else 2)
+    lesson = pictured(site, node, lang, files, lesson)
     body += outline.add(lesson) + outline.keep(explained)
     body += outline.add(enough_section(site, node, lang, up))
     if placed:
@@ -656,7 +678,11 @@ def write_block_page(
         heading,
         folder + "/{lang}.html",
         [other for other in course["languages"] if f"{other}.md" in files],
-        ("course_around.css", *(["course_steps.css"] if explained else [])),
+        (
+            "course_around.css",
+            *(["course_pictures.css"] if PICTURES_FILE in files else []),
+            *(["course_steps.css"] if explained else []),
+        ),
     )
     crumbs = (
         f'<nav class="crumbs" aria-label="{html.escape(say["crumbs"])}"><ol>'
@@ -791,7 +817,6 @@ def write_tree(site: SiteBuild) -> None:
     tree = tree_data(site.courses, lambda node, lang: block_url(site, node, lang), site.commit)
     text = json.dumps(tree, ensure_ascii=False, indent=2) + "\n"
     _ = (site.out / "tree.json").write_text(text, encoding="utf-8")
-    program = atlas(strict=site.strict)
     blocks = {
         progress_key(site.courses[node[0]], cast("Block", find_block(site.courses, node))): node
         for node in reversed(closure(site.courses, all_refs(course)))
@@ -800,6 +825,7 @@ def write_tree(site: SiteBuild) -> None:
         title = words("site", lang)["tree"]
         styles = ("course_tree.css",)
         sheet = Sheet(lang, title, "tree.{lang}.html", course["languages"], styles)
+        program = site.program
         picture = atlas_drawing(program, tree, lang) if program else drawing(tree, lang)
         script = '\n<script src="course_tree.js" defer></script>'
         about = {name: about_block(site, node, lang) for name, node in blocks.items()}
@@ -1018,7 +1044,10 @@ def build(root: Path, out: Path, *, strict: bool = False) -> tuple[SiteBuild, in
     shared = {
         text_url(*node, lang): f"{shared_folder(courses, node)}/{lang}.html" for node, lang in texts
     }
-    site = SiteBuild(root, out, courses, shared, strict, {}, set(), commit, {}, {}, set(), [])
+    program = atlas(strict=strict)
+    site = SiteBuild(
+        root, out, courses, shared, strict, {}, set(), commit, {}, {}, set(), [], program
+    )
     # In the order of the steps, as in tree.json.
     site.nodes.extend(
         tree_data(courses, lambda node, lang: block_url(site, node, lang), commit)["nodes"]

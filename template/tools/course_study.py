@@ -37,6 +37,7 @@ from course_map import (
 )
 from course_markdown import QUIZ_FILE, fenced, study_items
 from course_optional import deeper
+from course_pictures import PICTURES_FILE, in_words
 from course_quiz import pack_quiz
 from course_rounds import earlier, later
 from course_sources import archive_files, fetch
@@ -295,7 +296,8 @@ def code_groups(files: dict[str, bytes]) -> tuple[dict[str, list[str]], list[str
     marked = {item.file for item in exercises(files)[0]}
     for name, content in files.items():
         suffix = PurePosixPath(name).suffix
-        if suffix == ".md" or name == QUIZ_FILE:
+        # The text of the pack says the pictures in words.
+        if suffix == ".md" or name in {QUIZ_FILE, PICTURES_FILE}:
             continue
         odd = not SHELL_PATH.fullmatch(name)
         # An explainer holds the answers of its questions and means nothing without its pictures.
@@ -335,7 +337,7 @@ def pack_text(root: Path, courses: Courses, node: Node, lang: str) -> str | None
         f"## {say['about']}\n",
         material("course.yaml", "\n".join(about_lines(root, courses, node, lang, text))),
         f"## {say['text']}\n",
-        material(f"{lang}.md", text),
+        material(f"{lang}.md", in_words(text, files, courses[node[0]]["languages"], lang)),
     ]
     for group in ("examples", "exercises"):
         if groups[group]:

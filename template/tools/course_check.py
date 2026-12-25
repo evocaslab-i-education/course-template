@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, cast
 
+from course_atlas import atlas
 from course_changes import change_problems
 from course_exercises import marking_problems, solution_problems
 from course_map import (
@@ -33,6 +34,7 @@ from course_map import (
 )
 from course_markdown import QUIZ_FILE
 from course_optional import mark_problems, order_problems
+from course_pictures import PICTURES_FILE, drawing_problems, picture_problems
 from course_quiz import quiz_problems, quiz_warnings
 from course_rounds import gap_warnings, later, round_problems
 from course_steps import steps_problems
@@ -418,6 +420,7 @@ def file_problems(root: Path, courses: Courses) -> tuple[list[str], list[str]]:
         errors += quiz_problems(block["id"], files, course["languages"])
         warnings += quiz_warnings(block["id"], files, course["languages"])
         errors += steps_problems(block["id"], files, course["languages"])
+        errors += picture_problems(block["id"], files, course["languages"])
         if QUIZ_FILE not in files:
             lack = f"it has no {QUIZ_FILE}: nothing recalls it in between"
             warnings += [
@@ -436,12 +439,32 @@ def file_problems(root: Path, courses: Courses) -> tuple[list[str], list[str]]:
     return errors, warnings
 
 
+def undrawn(root: Path, course: Course) -> tuple[list[str], list[str]]:
+    """Return (errors, warnings) of drawing the pictures; without any it needs no Atlas."""
+    found = [
+        (block["id"], local_files(root, block["id"]))
+        for block in course["blocks"]
+        if (root / "blocks" / block["id"] / PICTURES_FILE).is_file()
+    ]
+    if not found:
+        return [], []
+    program = atlas()
+    if program is None:
+        return [], [
+            f"{name}/{PICTURES_FILE}: not drawn, there is no Atlas here" for name, _ in found
+        ]
+    languages = course["languages"]
+    drawn = [drawing_problems(name, files, languages, program) for name, files in found]
+    return [problem for problems in drawn for problem in problems], []
+
+
 def check(root: Path) -> tuple[list[str], list[str]]:
     """Return (errors, warnings) of the whole course."""
     courses = load_all(root)
     errors, warnings = file_problems(root, courses)
     unnamed, nameless = skill_problems(courses[""])
+    refused, without = undrawn(root, courses[""])
     return (
-        catalogue_problems(courses) + unnamed + errors,
-        order_problems(courses)[1] + gap_warnings(courses) + nameless + warnings,
+        catalogue_problems(courses) + unnamed + errors + refused,
+        order_problems(courses)[1] + gap_warnings(courses) + nameless + warnings + without,
     )

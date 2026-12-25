@@ -332,6 +332,8 @@ mcp:
     answers included. Your tries are kept in build/course-progress.json of this course; import that file on the
     course site. Your client''s model sends the answers: it can send one that you did not give, and it then counts
     like your own. These tries are marked "via: mcp" in the file.'
+pictures:
+  words: The picture in words
 steps:
   back: Back
   next: Next

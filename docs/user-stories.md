@@ -127,6 +127,20 @@ accept:
   - gwt: Given a block page without scripts, when it is read, then it names what the block needs and what it opens.
 ```
 
+## US-10: see how the parts fit together
+
+```yaml
+schema: 1
+id: US-10
+actor: learner
+goal: see in a picture how the parts of a topic fit together
+why: so that places and ways are clear faster than from sentences
+status: planned
+accept:
+  - gwt: Given a lesson with a picture, when it opens on a phone, light or dark, in any language of the course, then its names can be read without scrolling sideways.
+  - gwt: Given a screen reader or a build without Atlas, when the lesson is read, then the same thing is said in words.
+```
+
 ## US-9: hear what changed in a finished block
 
 ```yaml
