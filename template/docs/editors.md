@@ -12,8 +12,10 @@ An exercise is `<block>`, `<block>/<number>` or a file of a block. `check` runs 
 it stopped and shows the first hint; `hint` shows one hint more each time, never the solution. `--saved` takes the
 exercise file that you saved last.
 
-Results and shown hints are written to `build/course-progress.json`, the file that the course site imports. The site
-keeps the results of exercises but does not show them yet.
+Results and shown hints are written to `build/course-progress.json`. The page of a block lists its exercises, their
+files and their last results. Under `uv run --script tools/course.py serve` the page reads that file by itself when you
+come back to it, and has links that open a file in VS Code or Zed. A published site cannot read your disk: import the
+file there.
 
 | Editor | Check | Hint and next |
 | --- | --- | --- |

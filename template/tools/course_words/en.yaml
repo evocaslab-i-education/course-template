@@ -106,6 +106,14 @@ home:
   tree: How the topics build on each other, and what you can start now.
   offline: Without a network
 site:
+  exercises: Exercises
+  exercise_open: not checked yet
+  exercise_passed: passed
+  exercise_failed: the last check failed
+  exercise_how: 'Check one from your editor, or run: uv run --script {command}. With `course.py serve` the result
+    shows here by itself; elsewhere, import build/course-progress.json.'
+  open_vscode: Open in VS Code
+  open_zed: Open in Zed
   menu: Menu
   skip: To the text
   crumbs: You are here

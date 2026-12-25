@@ -15,6 +15,7 @@ from typing import NamedTuple, cast
 from course_around import around_parts, blocks_script, news_body, node_of
 from course_atlas import atlas, atlas_drawing
 from course_check import catalogue_problems
+from course_exercises import exercises
 from course_home import Card, Home, Route, duration, home_body
 from course_look import (
     Entry,
@@ -157,6 +158,7 @@ ASSETS = (
     "course_kinds.css",
     "course_kinds.js",
     "course_quiz.js",
+    "course_results.js",
     "course_search.js",
     "course_steps.js",
     "course_updates.js",
@@ -616,6 +618,45 @@ def warm_up(site: SiteBuild, node: Node, lang: str, up: str) -> tuple[str, list[
     return warm_section(placed, lang, link, RENDER), warm_questions(quiz)
 
 
+def exercise_box(site: SiteBuild, node: Node, lang: str, files: dict[str, bytes], up: str) -> str:
+    """Return the list of a block's exercises; the script says which of them passed."""
+    # `course.py check` knows the exercises of this course's own blocks.
+    if node[0]:
+        return ""
+    course, block = site.courses[""], cast("Block", find_block(site.courses, node))
+    found = sorted(exercises(files)[0], key=lambda item: item.number)
+    if not found:
+        return ""
+    say = words("site", lang)
+    rows: list[str] = []
+    for item in found:
+        file = f"blocks/{block['id']}/{item.file}"
+        text = files[item.file].decode("utf-8", errors="replace")
+        at = re.search(rf"\b(?:def|fn)\s+{item.name}\b", text)
+        line = text.count("\n", 0, at.start()) + 1 if at else 1
+        shown = html.escape(file)
+        name, state = html.escape(item.name), say["exercise_open"]
+        start = f'<li data-n="{item.number}" data-file="{shown}" data-line="{line}">'
+        what = f'<code>{name}</code>: <span class="state">{state}</span>'
+        rows.append(f"{start}{what}<br><code>{shown}:{line}</code></li>")
+    data = {
+        "passed": say["exercise_passed"],
+        "failed": say["exercise_failed"],
+        "open": say["exercise_open"],
+        "vscode": say["open_vscode"],
+        "zed": say["open_zed"],
+    }
+    told = " ".join(f'data-{key}="{html.escape(value)}"' for key, value in data.items())
+    how = say["exercise_how"].replace("{command}", f"tools/course.py check {block['id']}/1")
+    return (
+        f"<h2>{say['exercises']}</h2>\n"
+        f'<div id="exercises" data-block="{html.escape(progress_key(course, block))}"'
+        f"{was_data(old_keys(course, block))} {told}>\n"
+        f"<p>{html.escape(how)}</p>\n<ol>{''.join(rows)}</ol>\n</div>\n"
+        f'<script src="{up}course_results.js" defer></script>\n'
+    )
+
+
 def done_box(course: Course, block: Block, lang: str) -> str:
     """Return the box that marks a block done; the script shows it."""
     key, was = html.escape(progress_key(course, block)), was_data(old_keys(course, block))
@@ -663,7 +704,10 @@ def write_block_page(
         body += scripts(up, asked)
     source = site.courses[node[0]]
     site.blocks.update([progress_key(source, block), *old_keys(source, block)])
-    body += outline.add(framed_code(study_section(files, lang), lang, "study"))
+    body += outline.add(
+        exercise_box(site, node, lang, files, up)
+        + framed_code(study_section(files, lang), lang, "study")
+    )
     pack = site_pack(site, node, lang)
     target = inside(site.out, site.out / folder)
     target.mkdir(parents=True, exist_ok=True)
