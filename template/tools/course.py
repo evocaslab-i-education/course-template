@@ -7,7 +7,7 @@
 
 Usage:
     course.py check [--root DIR] [--json] the structure of course.yaml, the blocks and the paths
-    course.py check EXERCISE | --saved    run the tests of an exercise: `<block>`, `<block>/<n>` or a file
+    course.py check EXERCISE | --saved    run an exercise's tests: <block>, <block>/<n> or a file
     course.py next                        the first exercise that is not passed
     course.py hint [EXERCISE | --saved]   one more hint of an exercise, never its solution
     course.py agent-help                  commands, exit codes and the JSON shape, for an AI agent
@@ -200,6 +200,8 @@ def run_mcp(args: Arguments) -> int:
 
 def run_tool(args: Arguments) -> int:
     """Run a command that helps a learner or an author."""
+    if args.command in {"check", "next", "hint"}:
+        return work(args.root, args.command, args.exercise, args.lang, saved=args.saved)
     if args.command == "pack":
         return run_pack(args)
     if args.command == "quiz":
@@ -271,12 +273,8 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(changelog(args.root, args.tag, args.since), end="")
         return 0
-    exercise = args.command in {"next", "hint"} or (
-        args.command == "check" and bool(args.exercise or args.saved)
-    )
-    if exercise:
-        return work(args.root, args.command, args.exercise, args.lang, saved=args.saved)
-    if args.command in {"pack", "quiz", "serve", "mcp"}:
+    exercise = args.command == "check" and bool(args.exercise or args.saved)
+    if exercise or args.command in {"pack", "quiz", "serve", "mcp", "next", "hint"}:
         return run_tool(args)
     if args.command == "lock":
         return run_lock(args.root, compare=args.compare, skip_unreadable=args.skip_unreadable)

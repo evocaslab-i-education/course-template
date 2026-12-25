@@ -4,8 +4,8 @@
 
 ### Where to look
 
-The program of this block already builds a greeting. Read how it puts the name into the text.
+The program of this block already has a function that returns a text. Read how it is written.
 
 ### Almost there
 
-Build the same kind of text with another word at the start{% if toolchain == 'python' %}, and return it{% else %}; the last expression of a function is what it returns{% endif %}.
+{% if toolchain == 'python' %}Return the text of the task, between quotes.{% else %}Make a `String` from a quoted text; the last expression of a function is what it returns.{% endif %}

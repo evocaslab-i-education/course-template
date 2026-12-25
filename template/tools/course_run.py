@@ -1,9 +1,10 @@
-"""`check <exercise>`, `next` and `hint`: the work on an exercise, for a terminal and an editor's button.
+"""`check <exercise>`, `next` and `hint`: work on an exercise, from a terminal or an editor.
 
-An exercise is `<block>`, `<block>/<number>` or a file of a block. A result is an event of the progress
-file (`course-progress/2`, see course_mcp_tools.py): type `exercise`, `q` `<course>/<slot>#exercise-<n>`
-and `result`; a shown hint is an event of type `hint` with its number. A site keeps both and counts
-neither. A hint comes from `hints.<lang>.md`, one at a time, never one that holds a solution.
+An exercise is `<block>`, `<block>/<number>` or a file of a block. A result is an event of the
+progress file (`course-progress/2`, see course_mcp_tools.py): type `exercise`, `q`
+`<course>/<slot>#exercise-<n>` and `result`; a shown hint is an event of type `hint` with its
+number. A site keeps both and counts neither. A hint comes from `hints.<lang>.md`, one at a time,
+never one that holds a solution.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ import secrets
 import time
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, NamedTuple, cast
+from typing import TYPE_CHECKING, NamedTuple, cast, final
 
 from course_exercises import Exercise, exercises
 from course_fixes import FAILED, command, run
@@ -80,7 +81,7 @@ class Target(NamedTuple):
 
 
 def outcomes(suffix: str, output: str) -> tuple[set[int], dict[int, Failure]]:
-    """Return the exercises whose tests passed, and where the first test of each other one stopped."""
+    """Return the exercises that passed, and where the first test of each other one stopped."""
     failed: dict[int, Failure] = {}
     starts = list(SECTION[suffix].finditer(output))
     for index, start in enumerate(starts):
@@ -122,6 +123,7 @@ def broken(root: Path, suffix: str, output: str) -> Failure:
     return Failure("", 0, "the tests did not run: " + (lines[-1] if lines else "no output"))
 
 
+@final
 class Work:
     """The exercises of this course and what the progress file says about them."""
 
@@ -158,7 +160,9 @@ class Work:
             if not number:
                 return [target for target in every if target.block["id"] == block]
             if number.isdecimal():
-                found = [t for t in every if t.block["id"] == block and t.item.number == int(number)]
+                found = [
+                    t for t in every if t.block["id"] == block and t.item.number == int(number)
+                ]
                 return self.some(found, ref)
         path = (self.root / ref).resolve()
         if path.is_file() and path.is_relative_to(self.root / "blocks"):
@@ -217,9 +221,7 @@ class Work:
         """Return how many hints of an exercise were shown."""
         names = self.names(target)
         counts = [
-            e.get("n")
-            for e in self.events()
-            if e.get("type") == "hint" and e.get("q") in names
+            e.get("n") for e in self.events() if e.get("type") == "hint" and e.get("q") in names
         ]
         return max((n for n in counts if isinstance(n, int)), default=0)
 
@@ -233,7 +235,9 @@ class Work:
             with locked(self.course.inside(LOCK)):
                 log = self.course.events()
                 events = cast("list[dict[str, object]]", log["events"])
-                same = [e for e in events if e.get("type") == kind and e.get("q") in self.names(target)]
+                same = [
+                    e for e in events if e.get("type") == kind and e.get("q") in self.names(target)
+                ]
                 last = same[-1] if same else {}
                 if last.get("day") == day and all(last.get(k) == v for k, v in fields.items()):
                     return
@@ -266,7 +270,7 @@ class Work:
             text = self.course.checked(target.files, name, f"{item.title}\n\n{body}")
         except RefusedError as error:
             return str(error)
-        _ = self.record(target, "hint", n=number)
+        self.record(target, "hint", n=number)
         head = self.say["hint"].format(number=number, total=len(item.parts), title=title)
         return f"{head}\n{text.partition(chr(10) + chr(10))[2]}"
 
@@ -306,7 +310,7 @@ class Work:
         lines: list[str] = []
         first: Target | None = None
         for target, ok, failure in self.outputs(targets):
-            _ = self.record(target, "exercise", result="right" if ok else "wrong")
+            self.record(target, "exercise", result="right" if ok else "wrong")
             lines.append(f"{self.title(target)}: {self.say['passed' if ok else 'failed']}")
             if failure is None:
                 continue
@@ -345,9 +349,10 @@ class Work:
         target = next((t for t in targets if not self.passed(t, events)), targets[0])
         shown = self.shown(target)
         lines = [self.title(target), self.hint(target, shown + 1)]
+        at = target.item.number
         name = f"{HINTS}.{self.lang}.md"
         items = study_items(target.files.get(name, b"").decode("utf-8", errors="replace"))
-        if 1 <= target.item.number <= len(items) and shown >= len(items[target.item.number - 1].parts) > 0:
+        if 1 <= at <= len(items) and shown >= len(items[at - 1].parts) > 0:
             lines.append(self.say["no_more"])
         return lines
 

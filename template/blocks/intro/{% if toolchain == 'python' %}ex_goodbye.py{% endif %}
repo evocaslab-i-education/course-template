@@ -1,6 +1,0 @@
-"""The first exercise of the course."""
-
-
-def goodbye(name: str) -> str:
-    """Exercise 1. Return `Goodbye, <name>!`."""
-    raise NotImplementedError
