@@ -332,6 +332,17 @@ mcp:
     answers included. Your tries are kept in build/course-progress.json of this course; import that file on the
     course site. Your client''s model sends the answers: it can send one that you did not give, and it then counts
     like your own. These tries are marked "via: mcp" in the file.'
+roadmap:
+  goal: 'The goal:'
+  stage: 'Stage {number}: {title}'
+  start: Do you know a part already? Take the quizzes of a stage. When they are easy, go to the next one.
+  progress: Each course keeps its own progress in this browser.
+  choose: Choose one way.
+  optional: Optional
+  project: 'The stage is done when:'
+  tree: in the course tree
+  quiz: check yourself
+  history: Versions of this roadmap
 pictures:
   words: The picture in words
 run:

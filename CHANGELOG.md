@@ -12,6 +12,8 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
   results are kept in `build/course-progress.json`. Every course gets run buttons for VS Code, Zed and JetBrains IDEs
   (`docs/editors.md`; a Rust course had none), and a new course has a first exercise in `intro`.
   **To do in an existing course:** nothing; `copier update` adds the files.
+- `roadmap check|lock|site <file>`: one goal over several courses in one file (`roadmap/1`), built as a page that
+  links to the blocks, the technology tree and the quizzes of each course.
 - `check` warns about a word that texts for learners avoid, with the better one (`tools/course_terms.yaml`). A course
   adds words of its own or allows one with a reason under `terms` in `course.yaml`.
 - The site has a new design. The first page shows the course, one button (start, or go on at the next block), what is

@@ -320,8 +320,10 @@ def alternates(course: Course, sheet: Sheet) -> str:
     links = [(lang, sheet.address.format(lang=lang)) for lang in sheet.languages]
     first = course["language"] if course["language"] in sheet.languages else sheet.languages[0]
     links.append(("x-default", sheet.address.format(lang=first)))
+    # A pinned course of a roadmap writes `site`: it is text, never markup.
+    base = html.escape(site or sheet.up)
     return "".join(
-        f'<link rel="alternate" hreflang="{lang}" href="{site or sheet.up}{address}">\n'
+        f'<link rel="alternate" hreflang="{html.escape(lang)}" href="{base}{address}">\n'
         for lang, address in links
     )
 
@@ -336,9 +338,10 @@ def picker(sheet: Sheet) -> str:
         # The name of a link holds its visible text (WCAG 2.5.3): "UA, Українська".
         label = html.escape(f"{name['label']}, {name['name']}")
         now = ' aria-current="true"' if lang == sheet.lang else ""
+        code = html.escape(lang)
         link = (
-            f'<a href="{sheet.up}{sheet.address.format(lang=lang)}" lang="{lang}"'
-            f' data-lang="{lang}" aria-label="{label}"{now}>{html.escape(name["label"])}</a>'
+            f'<a href="{sheet.up}{sheet.address.format(lang=code)}" lang="{code}"'
+            f' data-lang="{code}" aria-label="{label}"{now}>{html.escape(name["label"])}</a>'
         )
         links.append(link)
     group = html.escape(words("site", sheet.lang)["languages"])
@@ -402,7 +405,7 @@ def page(site: SiteBuild, sheet: Sheet, body: str, *, start: bool = False) -> st
     course = site.courses[""]
     say = words("site", sheet.lang)
     return PAGE.format(
-        lang=sheet.lang,
+        lang=html.escape(sheet.lang),
         start=" data-start" if start else "",
         title=html.escape(sheet.title),
         alternates=alternates(course, sheet),
