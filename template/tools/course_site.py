@@ -44,6 +44,7 @@ from course_quiz import (
 )
 from course_rounds import earlier, later
 from course_sources import archive_files, fetch, git_bytes
+from course_steps import STEPS_FILE, parse_explainer, steps_script, steps_section
 from course_study import (
     STUDY_FILES,
     block_files,
@@ -102,6 +103,7 @@ ASSETS = (
     "course_kinds.js",
     "course_quiz.js",
     "course_search.js",
+    "course_steps.js",
 )
 # The static files of evocaslab/ui at the tag that kit.json names; `just ui-update` replaces them.
 KIT = Path(__file__).with_name("course_ui")
@@ -420,6 +422,20 @@ def placed_quiz(
     )
 
 
+def explainer_part(site: SiteBuild, node: Node, lang: str, files: dict[str, bytes], up: str) -> str:
+    """Return the explainer of a block; without `strict` a broken one only costs the explainer."""
+    if STEPS_FILE not in files:
+        return ""
+    explainer, problems = parse_explainer(files[STEPS_FILE], site.courses[""]["languages"])
+    if explainer is None:
+        message = f"{label(site.courses, node)}/{STEPS_FILE}: {'; '.join(problems)}"
+        if site.strict:
+            raise SystemExit(message)
+        print(f"warning: {message}", file=sys.stderr)
+        return ""
+    return steps_section(explainer, lang, render_line) + steps_script(up)
+
+
 def warm_up(site: SiteBuild, node: Node, lang: str, up: str) -> tuple[str, list[Question]]:
     """Return the warm-up of a block that deepens another, and its questions.
 
@@ -466,6 +482,7 @@ def write_block_page(
     entry = found_page(heading, f"{folder}/{lang}.html", body)
     site.found.setdefault(lang, []).append(entry)
     body = title + end + again_note(site, node, lang, up) + warm + rest
+    body += explainer_part(site, node, lang, files, up)
     body += enough_section(site, node, lang, up)
     placed = placed_quiz(site, node, lang, files, folder)
     if placed:

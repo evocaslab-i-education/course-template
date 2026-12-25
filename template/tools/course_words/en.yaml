@@ -211,3 +211,24 @@ mcp:
     answers included. Your tries are kept in build/course-progress.json of this course; import that file on the
     course site. Your client''s model sends the answers: it can send one that you did not give, and it then counts
     like your own. These tries are marked "via: mcp" in the file.'
+steps:
+  back: Back
+  next: Next
+  step: Step
+  position: 'Step {number} of {all}'
+  line: 'Line {number}'
+  stack: Stack
+  heap: Heap
+  empty: empty
+  owns: has its own value
+  borrows: borrows it
+  lent: 'lent: may be read, not changed'
+  locked: 'lent for changes: may not be used'
+  moved: 'moved: may not be used'
+  dropped: 'dropped: may not be used'
+  error: 'The compiler says:'
+  ask: What happens now?
+  show: Show what happens
+  right: That is what happens.
+  wrong: 'Something else happens:'
+  none: Choose an answer first.

@@ -40,6 +40,7 @@ from course_optional import deeper
 from course_quiz import pack_quiz
 from course_rounds import earlier, later
 from course_sources import archive_files, fetch
+from course_steps import STEPS_FILE
 
 SELF_CHECK, HINTS = "self-check", "hints"
 # The fewest `###` parts of one `##` item: an answer, or at least two hints.
@@ -297,7 +298,8 @@ def code_groups(files: dict[str, bytes]) -> tuple[dict[str, list[str]], list[str
         if suffix == ".md" or name == QUIZ_FILE:
             continue
         odd = not SHELL_PATH.fullmatch(name)
-        if odd or suffix not in PACK_SUFFIXES or len(content) > LONGEST_FILE:
+        # An explainer holds the answers of its questions and means nothing without its pictures.
+        if odd or name == STEPS_FILE or suffix not in PACK_SUFFIXES or len(content) > LONGEST_FILE:
             omitted.append(name)
             continue
         code = content.decode("utf-8", errors="replace")

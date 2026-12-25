@@ -11,6 +11,7 @@ One entry per goal a person reaches with the template.
 | US-1 | start a course that checks itself | course author | planned |
 | US-2 | take later template fixes as a reviewed diff | course author | planned |
 | US-3 | study a block with an AI tutor without being handed the answers | learner | planned |
+| US-4 | step through a program to see what each line changes | learner | planned |
 
 ## US-1: start a course that checks itself
 
@@ -49,4 +50,18 @@ why: so that the exercise is still the learner's own work
 status: planned
 accept:
   - gwt: Given a block with an unsolved exercise, when `just pack` writes the study file, then no solution is in it.
+```
+
+## US-4: step through a program to see what each line changes
+
+```yaml
+schema: 1
+id: US-4
+actor: learner
+goal: step through a program to see what each line changes
+why: so that the same line can be seen to be right or wrong because of the lines before it
+status: planned
+accept:
+  - gwt: Given a block with an explainer, when its page is read without scripts, then every step is there with its sentence.
+  - gwt: Given the same page with scripts, when only the keyboard is used, then every step and case can be reached.
 ```

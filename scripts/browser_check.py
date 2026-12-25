@@ -139,6 +139,87 @@ def warm_up(browser: Browser, work: Path, errors: list[str]) -> None:
     context.close()
 
 
+def build_explainer(work: Path) -> Path:
+    """Write a course with the ownership explainer, and its site."""
+    course = work / "explained"
+    shutil.rmtree(course, ignore_errors=True)
+    write_course(course, manifest("demo", block("ownership")))
+    example = ROOT / "tests" / "examples" / "ownership" / "explainer.yaml"
+    _ = shutil.copyfile(example, course / "blocks" / "ownership" / "explainer.yaml")
+    out = work / "site-explained"
+    _ = course_site.build_site(course, out)
+    return out
+
+
+def tab_to(page: Page, selector: str, key: str = "Enter") -> None:
+    """Reach a control with the Tab key alone and press it."""
+    for _ in range(60):
+        if page.evaluate("s => document.activeElement.matches(s)", selector):
+            page.keyboard.press(key)
+            return
+        page.keyboard.press("Tab")
+    message = f"the Tab key does not reach {selector}"
+    raise AssertionError(message)
+
+
+def explainer(browser: Browser, work: Path, errors: list[str]) -> None:
+    """The explainer by keyboard only, at 320 px in dark, and without scripts."""
+    base = serve(build_explainer(work))
+    context = browser.new_context(viewport={"width": 320, "height": 800}, color_scheme="dark")
+    page = watched(context.new_page(), errors)
+    _ = page.goto(f"{base}/blocks/ownership/en.html")
+    shown = page.locator("#steps figure:visible")
+    status = page.locator("#steps > [role=status]")
+    expect(shown).to_have_count(1)
+    expect(shown.locator("figcaption")).to_contain_text("Step 1 of 3")
+    expect(status).to_have_text("")
+    tab_to(page, "#steps .next")
+    # The question comes before the state.
+    expect(page.locator("#steps legend").last).to_have_text("What happens now?")
+    expect(shown.locator(".boxes")).to_be_hidden()
+    expect(shown.locator("pre.code")).to_be_visible()
+    expect(page.locator("#steps .next")).to_be_focused()
+    expect(status).to_have_text("Step 2 of 3. What happens now?")
+    tab_to(page, "#steps form button")
+    expect(page.locator("#steps form [role=status]")).to_have_text("Choose an answer first.")
+    page.keyboard.press("Shift+Tab")
+    page.keyboard.press("Space")
+    tab_to(page, "#steps form button")
+    expect(page.locator("#steps .verdict")).to_be_focused()
+    expect(shown.locator(".boxes")).to_be_visible()
+    expect(status).to_contain_text("a moved: may not be used")
+    _ = page.screenshot(path=work / "explainer-320-dark.png", full_page=True)
+    tab_to(page, "#steps .next")
+    expect(shown.locator(".error")).to_be_visible()
+    expect(status).to_contain_text("error[E0382]")
+    expect(page.locator("#steps .next")).to_have_attribute("aria-disabled", "true")
+    expect(page.locator("#steps .next")).to_be_focused()
+    # The slider by its arrow keys; an answered question is not asked again.
+    page.locator("#steps input[type=range]").focus()
+    page.keyboard.press("ArrowLeft")
+    expect(shown.locator("figcaption")).to_contain_text("Step 2 of 3")
+    expect(page.locator("#steps form")).to_have_count(0)
+    page.keyboard.press("Home")
+    expect(shown.locator("figcaption")).to_contain_text("Step 1 of 3")
+    # Another case starts at its first step.
+    page.locator("#steps .cases input").first.focus()
+    page.keyboard.press("ArrowDown")
+    expect(shown.locator("pre.code")).to_contain_text("let b = &a;")
+    expect(shown.locator("figcaption")).to_contain_text("Step 1 of 3")
+    assert overflow(page) <= 0, f"explainer: sideways {overflow(page)}px"
+    context.close()
+
+    context = browser.new_context(java_script_enabled=False, viewport={"width": 320, "height": 800})
+    page = watched(context.new_page(), errors)
+    _ = page.goto(f"{base}/blocks/ownership/uk.html")
+    expect(page.locator("#steps figure:visible")).to_have_count(9)
+    expect(page.locator("#steps .predict:visible")).to_have_count(0)
+    expect(page.locator("#steps h3:visible")).to_have_count(3)
+    assert overflow(page) <= 0, f"explainer without scripts: sideways {overflow(page)}px"
+    _ = page.screenshot(path=work / "explainer-320-no-script.png", full_page=True)
+    context.close()
+
+
 def serve(folder: Path) -> str:
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=str(folder)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -703,6 +784,8 @@ def main() -> None:
         print("keyboard only: ok")
         warm_up(browser, work, errors)
         print("warm-up: ok")
+        explainer(browser, work, errors)
+        print("explainer: ok")
         without_scripts(browser, base, errors)
         print("scripts off: ok")
         looks(browser, base, work, errors)
