@@ -1,5 +1,6 @@
 """A topic that comes back (`deepens`): the check, the two pages and the packs."""
 
+import re
 import sys
 from pathlib import Path
 
@@ -113,6 +114,68 @@ def test_both_pages_say_what_was_left_out(root: Path) -> None:
     other = (out / "blocks/other/en.html").read_text(encoding="utf-8")
     assert "Enough for now" not in other
     assert "You used this topic" not in other
+
+
+def asked(name: str, kind: str = "") -> str:
+    """Return a question of a quiz; `open` with the keys of its type."""
+    head = f"  - id: {name}\n    prompt: {{uk: '{name}?', en: '{name}?'}}\n"
+    if kind == "open":
+        points = "{uk: a, en: a}, {uk: b, en: b}"
+        return f"{head}    type: open\n    answer: {{uk: x, en: x}}\n    points: [{points}]\n"
+    choices = "".join(
+        f"      - {{id: {one}, correct: {right}, text: {{uk: {one}, en: {one}}}, why: {{uk: w, en: w}}}}\n"
+        for one, right in (("this", "true"), ("that", "false"))
+    )
+    return f"{head}    choices:\n{choices}"
+
+
+def quiz_of(root: Path, block_id: str, *questions: str) -> None:
+    text = "format: quiz/1\nquestions:\n" + "".join(questions)
+    _ = (root / "blocks" / block_id / "quiz.yaml").write_text(text, encoding="utf-8")
+
+
+def warm_up_of(page: str) -> str:
+    start = page.index('<section id="warm-up"')
+    return page[start : page.index("</section>", start)]
+
+
+@pytest.mark.parametrize("lang", ["en", "uk"])
+def test_the_later_page_starts_with_questions_of_the_earlier_block(root: Path, lang: str) -> None:
+    quiz_of(root, "use", asked("long", "open"), asked("a"), asked("b"), asked("c"), asked("d"))
+    page = (site_of(root) / f"blocks/more/{lang}.html").read_text(encoding="utf-8")
+    warm = warm_up_of(page)
+    assert 'data-quiz="demo/use"' in warm
+    assert 'data-pick="3"' in warm
+    assert f'<a href="../../blocks/use/{lang}.html">use {lang.upper()}</a>' in warm
+    # Without the script the first three that can be checked are in sight; the script may choose others.
+    assert re.findall(r'<li data-id="(\w+)" data-rev="1"( hidden)?>', warm) == [
+        ("a", ""),
+        ("b", ""),
+        ("c", ""),
+        ("d", " hidden"),
+    ]
+    assert page.index("</h1>") < page.index('id="warm-up"') < page.index("Body of more.")
+    for name in ("course_schedule.js", "course_quiz.js"):
+        assert page.count(f'src="../../{name}"') == 1
+
+
+def test_the_scripts_stand_once_on_a_page_with_both(root: Path) -> None:
+    quiz_of(root, "use", asked("a"))
+    quiz_of(root, "more", asked("own"))
+    page = (site_of(root) / "blocks/more/en.html").read_text(encoding="utf-8")
+    assert page.index('id="warm-up"') < page.index('id="quiz"')
+    assert page.count('src="../../course_quiz.js"') == 1
+    # The warm-up adds no second copy to the questions of the day.
+    assert (root / "build/site/due.en.html").read_text(encoding="utf-8").count('data-id="a"') == 1
+
+
+@pytest.mark.parametrize("questions", [(), (asked("long", "open"),)])
+def test_no_warm_up_without_a_question_to_check(root: Path, questions: tuple[str, ...]) -> None:
+    if questions:
+        quiz_of(root, "use", *questions)
+    page = (site_of(root) / "blocks/more/en.html").read_text(encoding="utf-8")
+    assert "warm-up" not in page
+    assert "course_quiz.js" not in page
 
 
 def test_the_packs_tell_the_tutor(root: Path) -> None:

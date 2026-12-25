@@ -25,6 +25,8 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 - A second form of exercise, `Exercise <n> (complete).`: a part of the body is given and the learner fills the gaps. The
   check, the tests and the study pack treat it like the first form; it is solved when no gap is left.
+- Warm-up: a block that `deepens` another starts with up to three quiz questions of the earlier block: those the
+  repetition schedule names, else the first ones. Answers count for those questions; `open` questions are left out.
 - A topic that comes back: `deepens` in a later block names the earlier one and what it `adds`. The earlier page says
   "Enough for now" and what was left out, the later page says where the topic was used. `check` refuses a later round
   that does not require the first, and warns when nothing stands between them or the first has no quiz.

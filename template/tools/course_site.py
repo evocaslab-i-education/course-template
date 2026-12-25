@@ -30,7 +30,17 @@ from course_map import (
 )
 from course_markdown import QUIZ_FILE, study_items
 from course_optional import deeper
-from course_quiz import Placed, Renderers, due_section, parse_quiz, quiz_section
+from course_quiz import (
+    Placed,
+    Question,
+    Renderers,
+    due_section,
+    parse_quiz,
+    quiz_section,
+    scripts,
+    warm_questions,
+    warm_section,
+)
 from course_rounds import earlier, later
 from course_sources import archive_files, fetch, git_bytes
 from course_study import (
@@ -383,27 +393,50 @@ def site_pack(site: SiteBuild, node: Node, lang: str) -> str | None:
         return None
 
 
-def block_quiz(site: SiteBuild, node: Node, lang: str, files: dict[str, bytes], folder: str) -> str:
-    """Return the quiz of a block; without `strict` a broken one only costs the quiz."""
+def placed_quiz(
+    site: SiteBuild, node: Node, lang: str, files: dict[str, bytes], folder: str
+) -> Placed | None:
+    """Return the quiz of a block at its page; without `strict` a broken one only costs the quiz."""
     if QUIZ_FILE not in files:
-        return ""
+        return None
     quiz, problems = parse_quiz(files[QUIZ_FILE], site.courses[""]["languages"])
     if quiz is None:
         message = f"{label(site.courses, node)}/{QUIZ_FILE}: {'; '.join(problems)}"
         if site.strict:
             raise SystemExit(message)
         print(f"warning: {message}", file=sys.stderr)
-        return ""
+        return None
     course, block = site.courses[node[0]], cast("Block", find_block(site.courses, node))
-    placed = Placed(
+    return Placed(
         quiz,
         progress_key(course, block),
         old_keys(course, block),
         block["title"].get(lang, block["id"]),
         f"{folder}/{lang}.html",
     )
-    site.quizzes.setdefault(lang, []).append(placed)
-    return quiz_section(placed, lang, "../" * (folder.count("/") + 1), RENDER)
+
+
+def warm_up(site: SiteBuild, node: Node, lang: str, up: str) -> tuple[str, list[Question]]:
+    """Return the warm-up of a block that deepens another, and its questions.
+
+    A broken quiz of the earlier block is reported at that block's page.
+    """
+    found = earlier(site.courses, node, lang)
+    if found is None:
+        return "", []
+    files = block_files(site.root, found[0]) or {}
+    if QUIZ_FILE not in files:
+        return "", []
+    quiz, _ = parse_quiz(files[QUIZ_FILE], site.courses[""]["languages"])
+    if quiz is None:
+        return "", []
+    target = found[0]
+    course, block = site.courses[target[0]], cast("Block", find_block(site.courses, target))
+    placed = Placed(
+        quiz, progress_key(course, block), old_keys(course, block), "", block_url(site, target, lang)
+    )
+    link = block_link(site, target, lang, up)
+    return warm_section(placed, lang, link, RENDER), warm_questions(quiz)
 
 
 def write_block_page(
@@ -420,9 +453,16 @@ def write_block_page(
     text = files[f"{lang}.md"].decode("utf-8")
     body = render(text, {address: up + target for address, target in site.pages.items()})
     title, end, rest = body.partition("</h1>\n")
-    body = title + end + again_note(site, node, lang, up) + rest
+    warm, asked = warm_up(site, node, lang, up)
+    body = title + end + again_note(site, node, lang, up) + warm + rest
     body += enough_section(site, node, lang, up)
-    body += block_quiz(site, node, lang, files, folder)
+    placed = placed_quiz(site, node, lang, files, folder)
+    if placed:
+        site.quizzes.setdefault(lang, []).append(placed)
+        body += quiz_section(placed, lang, RENDER)
+        asked = [*asked, *placed.quiz.questions]
+    if asked:
+        body += scripts(up, asked)
     source = site.courses[node[0]]
     site.blocks.update([progress_key(source, block), *old_keys(source, block)])
     body += study_section(files, lang)

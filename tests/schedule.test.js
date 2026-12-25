@@ -163,3 +163,22 @@ test("the day is cut by what is most urgent, then mixed", () => {
   const plan = schedule.plan(questions, events, "2026-02-01", 2);
   assert.deepStrictEqual(plan.turns.map((one) => one.q), ["c/a#1", "c/a#2"]);
 });
+
+test("a warm-up without answers is the first questions", () => {
+  const questions = ["1", "2", "3", "4"].map((id) => question("c/a", id));
+  assert.deepStrictEqual(schedule.warm(questions, [], "2026-01-01", 3).map((one) => one.q), ["c/a#1", "c/a#2", "c/a#3"]);
+});
+
+test("a warm-up takes what is due, then what is new, then what is due soonest", () => {
+  const questions = ["later", "soon", "due", "new", "wrong"].map((id) => question("c/a", id));
+  const events = [
+    event("c/a#later", "2026-01-08", "right"),
+    event("c/a#later", "2026-01-09", "right"),
+    event("c/a#soon", "2026-01-09", "right"),
+    event("c/a#due", "2026-01-01", "right"),
+    event("c/a#wrong", "2026-01-08", "wrong"),
+  ];
+  const asked = (count) => schedule.warm(questions, events, "2026-01-09", count).map((one) => one.q.split("#")[1]);
+  assert.deepStrictEqual(asked(3), ["wrong", "due", "new"]);
+  assert.deepStrictEqual(asked(5), ["wrong", "due", "new", "soon", "later"]);
+});

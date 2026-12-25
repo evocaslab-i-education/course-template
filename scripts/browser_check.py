@@ -85,6 +85,60 @@ class Quiet(SimpleHTTPRequestHandler):
         pass
 
 
+def build_rounds(work: Path) -> Path:
+    """Write a course whose second block deepens the first, and its site."""
+    course = work / "rounds"
+    shutil.rmtree(course, ignore_errors=True)
+    later = ", deepens: {block: one, adds: {uk: 'Більше.', en: 'More.'}}"
+    write_course(course, manifest("demo", block("one") + block("two", "one", later)))
+    for lang in ("uk", "en"):
+        file = course / "blocks" / "one" / f"{lang}.md"
+        _ = file.write_text(file.read_text("utf-8") + "\n## Part\n\nText.\n", "utf-8")
+    _ = (course / "blocks" / "one" / "quiz.yaml").write_text(QUIZ + SECOND, "utf-8")
+    _ = (course / "blocks" / "two" / "quiz.yaml").write_text(QUIZ, "utf-8")
+    out = work / "site-rounds"
+    _ = course_site.build_site(course, out)
+    return out
+
+
+def warm_up(browser: Browser, work: Path, errors: list[str]) -> None:
+    """The warm-up of a later block: by keyboard, beside its own quiz; 320 px; without scripts."""
+    base = serve(build_rounds(work))
+    context = browser.new_context(viewport={"width": 320, "height": 800})
+    page = watched(context.new_page(), errors)
+    _ = page.goto(f"{base}/blocks/two/en.html")
+    warm = page.locator("#warm-up")
+    expect(warm.locator(".questions")).to_be_hidden()
+    expect(page.locator(".run")).to_have_count(2)
+    expect(warm.locator(".run legend")).to_have_text("Question 1 of 2")
+    warm.locator(".run legend").focus()
+    # A wrong answer comes again, so the run may be longer than the two.
+    while warm.locator(".run legend").count():
+        answer_by_keyboard(page, "#warm-up .run")
+        expect(warm.locator(".run .result")).to_be_focused()
+        warm.locator(".run > button:not([hidden]):not([type=submit])").focus()
+        page.keyboard.press("Enter")
+    expect(warm.locator(".run p").first).to_contain_text("of 2")
+    expect(page.locator("#quiz .run legend")).to_have_text("Question 1 of 1")
+    events = json.loads(page.evaluate(STORED))["events"]
+    asked = {event["q"] for event in events if event["type"] == "answer"}
+    assert asked == {"demo/one#string-move", "demo/one#two-right"}, asked
+    assert overflow(page) <= 0, f"warm-up: sideways {overflow(page)}px"
+    _ = page.screenshot(path=work / "warm-up-320.png", full_page=True)
+    # The same questions on their own page know the answers.
+    ids = page.evaluate("[...document.querySelectorAll('[id]')].map((node) => node.id)")
+    assert len(ids) == len(set(ids)), f"an id stands twice: {ids}"
+    context.close()
+
+    context = browser.new_context(java_script_enabled=False)
+    page = watched(context.new_page(), errors)
+    _ = page.goto(f"{base}/blocks/two/uk.html")
+    expect(page.locator("#warm-up .questions > li:visible")).to_have_count(2)
+    expect(page.locator("#warm-up h2")).to_have_text("Розминка")
+    expect(page.locator(".run")).to_have_count(0)
+    context.close()
+
+
 def serve(folder: Path) -> str:
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=str(folder)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -110,13 +164,13 @@ def overflow(page: Page) -> int:
     )
 
 
-def answer_by_keyboard(page: Page) -> None:
+def answer_by_keyboard(page: Page, run: str = ".run") -> None:
     """Answer the question on screen with the keyboard only; focus starts in the quiz."""
     page.keyboard.press("Tab")
-    while not page.evaluate("document.activeElement.matches('.run input')"):
+    while not page.evaluate("run => document.activeElement.matches(`${run} input`)", run):
         page.keyboard.press("Tab")
     page.keyboard.press("Space")
-    button = page.locator(".run button[type=submit]")
+    button = page.locator(f"{run} button[type=submit]")
     while not button.evaluate("node => node === document.activeElement"):
         page.keyboard.press("Tab")
     page.keyboard.press("Enter")
@@ -647,6 +701,8 @@ def main() -> None:
         browser = playwright.chromium.launch(executable_path=args.browser)
         keyboard_run(browser, base, work, errors)
         print("keyboard only: ok")
+        warm_up(browser, work, errors)
+        print("warm-up: ok")
         without_scripts(browser, base, errors)
         print("scripts off: ok")
         looks(browser, base, work, errors)
