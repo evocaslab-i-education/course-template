@@ -261,10 +261,13 @@
         changed();
         return undefined;
       }
-      // One person at a time: the log of another enrolment in this course goes.
-      for (const key of keysOf(storage, `course-live-owner/${course}/`)) {
-        const log = key.slice(`course-live-owner/${course}/`.length);
-        if (log !== made.log) forget(log);
+      // One person at a time: the log of another enrolment in this course goes, also one without an owner, which a
+      // tab that was still open wrote after its owner had left.
+      for (const prefix of [ownerKey(""), `course-progress/2/${nameOf("")}`]) {
+        for (const key of keysOf(storage, prefix)) {
+          const log = key.slice(prefix.length);
+          if (log !== made.log) forget(log);
+        }
       }
       grant = made;
       keep(grant);

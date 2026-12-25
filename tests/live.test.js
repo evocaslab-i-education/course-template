@@ -208,7 +208,18 @@ test("another learner on the same computer inherits nothing", async () => {
   assert.ok(!home.keys().some((key) => key.includes("ann")));
 });
 
-test("a sign-out clears the learner's log and ends the session", async () => {
+test("what an old tab wrote after its learner had left goes too", async () => {
+  const host = server();
+  Object.assign(host.codes, { next: "bob", last: "cat" });
+  const { home, page } = await opened(host);
+  await opened(host, home, "next");
+  page.store.mark("demo/late", [], true);
+  assert.ok(home.all().includes("demo/late"));
+  await opened(host, home, "last");
+  assert.ok(!home.all().includes("demo/late"));
+});
+
+test("a sign-out clears the learner's log and ends the session",async () => {
   const host = server();
   const { home, page } = await opened(host);
   page.store.mark("demo/one", [], true);
