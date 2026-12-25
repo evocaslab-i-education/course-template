@@ -65,6 +65,13 @@ def test_the_commit_is_named_only_when_it_holds_the_content(root: Path) -> None:
     assert json.loads(tree_of(root))["commit"] is None
 
 
+def test_an_untracked_file_counts_although_git_is_set_to_hide_it(root: Path) -> None:
+    _ = commit(root)
+    _ = subprocess.run(["git", "-C", str(root), "config", "status.showUntrackedFiles", "no"], check=True)
+    _ = (root / "blocks" / "one" / "new.txt").write_text("not committed\n", encoding="utf-8")
+    assert json.loads(tree_of(root))["commit"] is None
+
+
 def test_a_folder_inside_another_repository_has_no_commit(root: Path, tmp_path: Path) -> None:
     _ = commit(tmp_path)
     assert json.loads(tree_of(root))["commit"] is None

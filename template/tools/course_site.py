@@ -563,7 +563,8 @@ def head_commit(root: Path) -> str | None:
     if top is None or Path(top.decode("utf-8").strip()).resolve() != root.resolve():
         return None
     head = git_bytes(root, "rev-parse", "--verify", "HEAD")
-    if head is None or git_bytes(root, "status", "--porcelain") != b"":
+    # A user's `status.showUntrackedFiles=no` would hide a file that the commit does not hold.
+    if head is None or git_bytes(root, "status", "--porcelain", "--untracked-files=all") != b"":
         return None
     return head.decode("ascii").strip()
 
