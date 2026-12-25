@@ -1,0 +1,38 @@
+/* The technology tree: a drawing that scrolls in its own box, then the list. */
+.legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin-block: 0.5rem; padding: 0; list-style: none; }
+.drawing { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--ui-card-radius);
+  background: var(--ui-surface); }
+.drawing svg { display: block; margin: 0 auto; font: 14px/1.2 system-ui, sans-serif; }
+.drawing .lines { fill: none; stroke: var(--ui-border-strong); stroke-width: 1.5; }
+.drawing .useful { stroke-dasharray: 3 4; }
+/* The parts of a picture by Atlas: its own colours give way to the tokens. */
+.drawing .f-bg { fill: none; }
+.drawing .f-arrow { stroke: var(--ui-border-strong); }
+.drawing .f-head { fill: var(--ui-border-strong); }
+.box.linked:not(.optional) rect { rx: 0; }
+.box .mark { font-size: 12px; }
+.box { text-decoration: none; }
+.box rect { fill: var(--ui-surface-sunken); stroke: var(--ui-border-strong); stroke-width: 1.5; }
+.box text { fill: var(--ui-ink); }
+.box:hover rect { stroke-width: 3; }
+.box.optional rect { stroke-dasharray: 6 4; }
+.box .note { font-size: 11px; }
+.box[data-state="done"] rect {
+  fill: color-mix(in srgb, var(--ui-primary) 22%, var(--ui-surface));
+  stroke: var(--ui-primary);
+}
+.box[data-state="available"] rect { fill: var(--ui-surface); stroke: var(--ui-ink); stroke-width: 2.5; }
+#start a { font-weight: 600; }
+.blocks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 0.75rem;
+  list-style: none; padding: 0; }
+.blocks li { position: relative; align-content: start; border-inline-start: 6px solid var(--ui-border-strong); }
+.blocks li[data-state="done"] { border-inline-start-color: var(--ui-primary); }
+.blocks li[data-state="available"] { border-inline-start-color: var(--ui-ink); }
+.blocks p { margin: 0; color: var(--ui-muted); font-size: 0.95rem; }
+.blocks .title { font-weight: 600; font-size: 1.1rem; }
+@media (forced-colors: active) {
+  .box rect { stroke: CanvasText; }
+}
+@media print {
+  .drawing { display: none; }
+}

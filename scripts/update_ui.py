@@ -16,7 +16,7 @@ import urllib.request
 from pathlib import Path
 
 REPO = "evocaslab/ui"
-FILES = ("tokens.css", "ui.css", "parts.css", "ui.js", "theme-init.js")
+FILES = ("tokens.css", "ui.css", "parts.css", "code.css", "ui.js", "theme-init.js")
 FOLDER = Path(__file__).resolve().parent.parent / "template" / "tools" / "course_ui"
 
 

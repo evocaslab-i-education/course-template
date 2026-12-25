@@ -60,3 +60,12 @@ a clean checkout and refuses `null`.
 
 The answer log that a learner exports (`course-progress/2`) names a question `<progress>#<question id>` and a finished
 block by `progress`. So a host joins a log with this file through `progress` and `was`.
+
+## Serving the pages
+
+- Every script and style is a file of the site: no page has an inline script, an event attribute or a `style`
+  attribute, so a policy such as `default-src 'self'` breaks nothing. Every page reads whole without a script.
+- Link to a page; do not frame it. There is no switch that hides the header of the site.
+- Several courses may share one origin. What the browser keeps for one course (the chosen path, the questions a day)
+  is stored under `<course>/…`. The answer log is one key for all of them, `course-progress/2`, and names the course
+  in each entry, so a shared block counts in every course. The language and the theme are also common to them.

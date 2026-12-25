@@ -120,7 +120,8 @@ def page_of(root: Path, tmp_path: Path, lang: str) -> str:
 
 def test_the_page_lists_the_questions_with_closed_answers(tmp_path: Path) -> None:
     page = page_of(make(tmp_path), tmp_path, "en")
-    quiz = page[page.index('<section id="quiz"') : page.index("</section>")]
+    start = page.index('<section id="quiz"')
+    quiz = page[start : page.index("</section>", start)]
     assert 'data-quiz="demo/one"' in quiz
     assert "<details><summary>Answer and explanations</summary>" in quiz
     assert "<details open" not in quiz
@@ -215,12 +216,13 @@ def test_a_block_with_a_quiz_offers_to_take_it_first(tmp_path: Path) -> None:
     root = make(tmp_path)
     page = page_of(root, tmp_path, "en")
     assert '<div id="know" hidden>' in page
-    assert "I know this</button>" in page
-    assert "A wrong answer marks nothing." in page
+    assert "Go to the quiz</button>" in page
+    # The run itself says what a right answer to everything does.
+    assert "Every answer right at the first try marks this block done." in page
     assert page.index("</h1>") < page.index('id="know"') < page.index('<section id="quiz"')
     assert page.count('<section id="quiz"') == 1
     assert 'data-proved="' in page
-    assert "Я це знаю" in page_of(root, tmp_path, "uk")
+    assert "Одразу до тесту" in page_of(root, tmp_path, "uk")
     (root / "blocks" / "one" / "quiz.yaml").unlink()
     assert 'id="know"' not in page_of(root, tmp_path, "en")
 

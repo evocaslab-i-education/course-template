@@ -14,7 +14,7 @@ license = "MIT OR Apache-2.0"
 # Installed from git, never published to a package registry.
 classifiers = ["Private :: Do Not Upload"]
 license-files = ["LICENSE-MIT", "LICENSE-APACHE"]
-dependencies = ["markdown-it-py>=3.0.0", "pyyaml>=6.0.2"]
+dependencies = ["markdown-it-py>=3.0.0", "pygments>=2.19.0", "pyyaml>=6.0.2"]
 
 [project.scripts]
 course = "course:main"
@@ -36,6 +36,8 @@ bypass-selection = true
 "template/tools/course_definitions.py" = "course_definitions.py"
 "template/tools/course_exercises.py" = "course_exercises.py"
 "template/tools/course_fixes.py" = "course_fixes.py"
+"template/tools/course_home.py" = "course_home.py"
+"template/tools/course_look.py" = "course_look.py"
 "template/tools/course_map.py" = "course_map.py"
 "template/tools/course_markdown.py" = "course_markdown.py"
 "template/tools/course_mcp.py" = "course_mcp.py"
@@ -55,6 +57,11 @@ bypass-selection = true
 "template/tools/course_tutor.js" = "course_tutor.js"
 "template/tools/course.css" = "course.css"
 "template/tools/course.js" = "course.js"
+"template/tools/course_home.css" = "course_home.css"
+"template/tools/course_home.js" = "course_home.js"
+"template/tools/course_steps.css" = "course_steps.css"
+"template/tools/course_tree.css" = "course_tree.css"
+"template/tools/course_tree.js" = "course_tree.js"
 "template/tools/course_quiz.js" = "course_quiz.js"
 "template/tools/course_kinds.css" = "course_kinds.css"
 "template/tools/course_kinds.js" = "course_kinds.js"

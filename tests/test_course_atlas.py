@@ -41,7 +41,9 @@ def picture(root: Path, lang: str = "en") -> str:
     out = root / "build" / "site"
     _ = course_site.build_site(root, out)
     page = (out / f"tree.{lang}.html").read_text(encoding="utf-8")
-    return page[page.index("<svg ") : page.index("</svg>")]
+    # The icons of the header stand before the drawing.
+    drawing = page[page.index('<div class="drawing"') :]
+    return drawing[drawing.index("<svg ") : drawing.index("</svg>")]
 
 
 @pytest.mark.parametrize(
@@ -223,5 +225,5 @@ def test_only_the_optional_block_has_the_word_and_the_other_shape(root: Path, dr
     if drawn_by != "own":
         assert corners["demo/extra"] != corners["demo/one"] == corners["demo/two"]
     # The dashed edge of the style, for both drawings.
-    style = (root / "build" / "site" / "course.css").read_text(encoding="utf-8")
+    style = (root / "build" / "site" / "course_tree.css").read_text(encoding="utf-8")
     assert re.search(r"\.box\.optional rect \{[^}]*stroke-dasharray", style)

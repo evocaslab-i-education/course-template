@@ -14,6 +14,7 @@ One entry per goal a person reaches with the template.
 | US-4 | step through a program to see what each line changes | learner | planned |
 | US-5 | pass over a block that is already known | learner | planned |
 | US-6 | see which blocks to study again | learner | planned |
+| US-7 | go on where the last visit ended | learner | planned |
 
 ## US-1: start a course that checks itself
 
@@ -78,7 +79,7 @@ goal: pass over a block that is already known
 why: so that time goes to what is new
 status: planned
 accept:
-  - gwt: Given a block with a quiz, when the learner chooses "I know this" and every first answer is right, then the block is marked done.
+  - gwt: Given a block with a quiz, when the learner takes the quiz first and every first answer is right, then the block is marked done.
   - gwt: Given the same page, when one first answer is wrong, then nothing is marked.
 ```
 
@@ -94,4 +95,18 @@ status: planned
 accept:
   - gwt: Given answers to 3 or more questions of a block with one not right, when "My progress" opens, then the block is named.
   - gwt: Given fewer answers, when "My progress" opens, then no list of weak blocks is shown.
+```
+
+## US-7: go on where the last visit ended
+
+```yaml
+schema: 1
+id: US-7
+actor: learner
+goal: go on where the last visit ended
+why: so that no time goes to finding the place again
+status: planned
+accept:
+  - gwt: Given a path with its first block done, when the first page opens, then its button leads to the next block of that path.
+  - gwt: Given a browser without scripts, when the first page opens, then every path and block can be read and opened.
 ```

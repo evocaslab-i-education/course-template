@@ -1,0 +1,68 @@
+/* The first page: the head, then the paths beside what is due, the search and the rest. */
+.start-page { display: grid; gap: 1.5rem; }
+.hero { padding-block: 1rem 0.5rem; }
+.hero h1 { margin-block: 0 0.5rem; font-size: clamp(2rem, 1.4rem + 2.6vw, 3.25rem); line-height: 1.1; }
+.lead { max-width: 38rem; margin-block: 0 1.25rem; font-size: 1.2rem; color: var(--ui-muted); }
+#standing { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin-block-start: 1rem; }
+progress { flex: 0 1 18rem; height: 0.75rem; accent-color: var(--ui-primary); }
+.side { display: grid; gap: 1rem; align-content: start; min-width: 0; }
+.side > * { margin: 0; }
+.side h2 { font-size: 1.1rem; }
+.side li { overflow-wrap: anywhere; }
+
+#search label { font-weight: 600; }
+.field { position: relative; margin: 0.35rem 0; }
+.field svg { position: absolute; inset: 0 auto 0 0.75rem; height: 100%; color: var(--ui-muted); }
+.field input { box-sizing: border-box; width: 100%; min-height: 2.75rem; padding: 0 0.75rem 0 2.5rem; font: inherit;
+  color: inherit; background: var(--ui-surface); border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-control-radius); }
+#search [role="status"] { margin: 0; color: var(--ui-muted); font-size: 0.95rem; }
+#search ul { max-height: 20rem; margin: 0; padding: 3px; overflow-y: auto; list-style: none; }
+#search ul a { display: block; padding: 0.6rem 0.75rem; border-block-end: 1px solid var(--line); }
+#search ul a:is(:hover, :focus-visible) { background: var(--ui-surface-sunken); }
+#today .count { font-size: 1.1rem; }
+
+/* One path at a time: the radio button before a section shows it. */
+.paths { display: flex; flex-wrap: wrap; gap: 0.5rem; align-content: start; min-width: 0; }
+.paths > section { order: 1; flex: 1 0 100%; min-width: 0; }
+.paths > input { position: absolute; opacity: 0; }
+.paths > label { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; cursor: pointer;
+  border: 1px solid var(--ui-border-strong); border-radius: var(--ui-chip-radius); }
+.paths > label:hover { background: var(--ui-surface-sunken); }
+.paths > input:checked + label { font-weight: 600; color: var(--ui-on-primary); background: var(--ui-primary);
+  border-color: var(--ui-primary); }
+.paths > input:focus-visible + label { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.paths > input:not(:checked) + label + section { display: none; }
+.paths h2 { margin-block: 0.5rem 0; }
+.paths ol { display: grid; gap: 0.75rem; padding: 0; list-style: none; }
+.paths li { position: relative; grid-template-columns: 2.25rem minmax(0, 1fr) auto; column-gap: 0.75rem;
+  align-items: start; }
+.paths li > :is(p, h3) { grid-column: 2; margin: 0; }
+.paths li > p { grid-column: 2 / -1; }
+.paths li > p:not([class]) { max-width: 60ch; }
+.paths li h3 { font-size: 1.15rem; line-height: 1.5; }
+.paths li h3 a { text-decoration: none; color: inherit; }
+/* The whole card is the link. */
+.paths li h3 a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.paths li:hover { border-color: var(--ui-primary); }
+.paths li:hover h3 a { text-decoration: underline; }
+.paths li:has(a:focus-visible) { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.paths li a:focus-visible { outline: none; }
+.number { display: grid; place-items: center; height: 1.8rem; border-radius: var(--ui-chip-radius); font-weight: 600;
+  font-variant-numeric: tabular-nums; background: var(--ui-surface-sunken); }
+.state { grid-row: 1; grid-column: 3; }
+/* The states differ by their words and by the edge, not by colour alone. */
+li[data-state="new"] .state { border-style: dashed; background: none; font-weight: 400; }
+li[data-state="done"] .number { font-size: 0; color: var(--ui-on-primary); background: var(--ui-primary); }
+li[data-state="done"] .number::before { content: "✓"; font-size: 1rem; }
+li[data-state="going"] { border-color: var(--ui-primary); }
+li[data-state="weak"] .state { border-width: 2px; border-color: var(--ui-danger); }
+
+@media (max-width: 30rem) {
+  .paths li { grid-template-columns: 2rem minmax(0, 1fr); }
+  .state { grid-row: auto; grid-column: 2; justify-self: start; }
+}
+@media (min-width: 62rem) {
+  .start-page { grid-template-columns: minmax(0, 1fr) 20rem; column-gap: 3rem; }
+  .hero { grid-column: 1 / -1; }
+}

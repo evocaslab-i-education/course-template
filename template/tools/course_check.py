@@ -225,8 +225,16 @@ def shared_problems(courses: Courses) -> list[str]:
             for ref in block["requires"]
             if (problem := ref_problem(courses, ref, node[0]))
         ]
-        problems += see_problems(courses[""], block, name)
+        problems += see_problems(courses[""], block, name) + minutes_problems(block, name)
     return problems
+
+
+def minutes_problems(block: Block, name: str) -> list[str]:
+    """Return what is wrong in the time of a block."""
+    minutes = cast("object", block.get("minutes", 1))
+    if isinstance(minutes, int) and not isinstance(minutes, bool) and minutes > 0:
+        return []
+    return [f"{name}: minutes is not a whole number above 0: {minutes!r}"]
 
 
 def block_problems(courses: Courses) -> list[str]:
@@ -263,6 +271,36 @@ def block_problems(courses: Courses) -> list[str]:
     return problems
 
 
+def shown_problems(course: Course) -> list[str]:
+    """Return what is wrong in the optional keys that only the site shows."""
+    problems: list[str] = []
+    for key in ("title", "description"):
+        if key not in course:
+            continue
+        texts = cast("object", course.get(key))
+        if not isinstance(texts, dict):
+            problems.append(f"course.yaml: {key} is not a text per language")
+            continue
+        found = cast("dict[str, object]", texts)
+        for lang in course["languages"]:
+            text = found.get(lang, "-")
+            if not isinstance(text, str) or not text.strip() or "\n" in text.strip():
+                problems.append(f"course.yaml: {key} has no line of text in {lang}")
+    for block in course["blocks"]:
+        problems += minutes_problems(block, block["id"])
+    return problems
+
+
+def untranslated(course: Course) -> list[str]:
+    """Return the texts of the first page that a language of the course does not have yet."""
+    return [
+        f"course.yaml: {key} has no {lang}: the first page does without it"
+        for key in ("title", "description")
+        for lang in course["languages"]
+        if isinstance(texts := cast("object", course.get(key)), dict) and lang not in texts
+    ]
+
+
 def catalogue_problems(courses: Courses) -> list[str]:
     """Return what is wrong in course.yaml and its lock, without the block folders."""
     course = courses[""]
@@ -279,7 +317,7 @@ def catalogue_problems(courses: Courses) -> list[str]:
         problems.append(f"course.yaml: site is not https://<host>/<path>/: {course['site']!r}")
     problems += [problem for lang in course["languages"] for problem in word_problems(lang)]
     problems += block_problems(courses) + shared_problems(courses) + licence_problems(courses)
-    problems += mark_problems(courses) + round_problems(courses)
+    problems += mark_problems(courses) + round_problems(courses) + shown_problems(course)
     cycle = requires_cycle(courses)
     if cycle:
         problems.append(f"cyclic requires: {' -> '.join(cycle)}")
@@ -348,7 +386,7 @@ def file_problems(root: Path, courses: Courses) -> tuple[list[str], list[str]]:
     """Return (errors, warnings) about the block folders."""
     course = courses[""]
     errors: list[str] = []
-    warnings: list[str] = []
+    warnings = untranslated(course)
     listed = {block["id"] for block in course["blocks"]}
     on_disk = {path.name for path in (root / "blocks").iterdir() if path.is_dir()}
     errors += [f"{name}: folder is not in course.yaml" for name in sorted(on_disk - listed)]

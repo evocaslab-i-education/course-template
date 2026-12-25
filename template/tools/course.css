@@ -1,122 +1,187 @@
-/* The course site on the tokens and parts of the UI kit (ui/, evocaslab/ui): this file holds layout and the tree,
-   and no colour of its own. Light and dark come from ui/tokens.css. */
+/* The course site on the tokens and parts of the UI kit (ui/, evocaslab/ui): this file holds the layout of every page
+   and the block page, and no colour of its own. Light and dark come from ui/tokens.css. The first page, the tree and
+   the explainer add their own files. */
 :root {
   --ui-accent: var(--ui-primary);
   --ui-lang-border: var(--ui-border-strong);
   --ui-lang-on-accent: var(--ui-on-primary);
+  --line: color-mix(in srgb, var(--ui-border-strong) 55%, transparent);
+  --bar: 3.75rem;
+  scroll-padding-block-start: calc(var(--bar) + 1rem);
 }
 body {
-  max-width: 46rem;
-  margin: 1rem auto 2rem;
-  padding: 0 1rem;
-  font: 1.05rem/1.6 system-ui, sans-serif;
+  margin: 0;
+  font: 1.0625rem/1.65 system-ui, sans-serif;
   color: var(--ui-ink);
   background: var(--ui-paper);
   overflow-wrap: break-word;
 }
-header { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; font-size: 0.95rem; }
-nav { flex: 1 1 14rem; }
-nav a { display: inline-block; padding-block: 0.3rem; }
+/* One width for the bar, the text and the foot. */
+header, main, footer { padding-inline: max(1rem, 50% - 34rem); }
+header { position: sticky; inset-block-start: 0; z-index: 5; display: flex; gap: 0.5rem; align-items: center;
+  min-height: var(--bar); font-size: 0.95rem; background: var(--ui-paper); border-block-end: 1px solid var(--line); }
+.home { flex: 0 1 auto; min-width: 0; margin-inline-end: auto; padding-block: 0.6rem; overflow: hidden;
+  font-weight: 700; color: inherit; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+header nav { display: flex; gap: 0.25rem; }
+header nav a { padding: 0.6rem 0.75rem; color: inherit; text-decoration: none; border-radius: var(--ui-control-radius); }
+a:hover { text-decoration: underline; }
+header nav a[aria-current] { font-weight: 600; text-decoration: underline; text-underline-offset: 0.3rem;
+  text-decoration-thickness: 2px; text-decoration-color: var(--ui-primary); }
+header .ui-lang a { padding: 0 0.6rem; }
+.menu { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; padding: 0; color: inherit;
+  background: none; border: 1px solid var(--ui-border-strong); border-radius: var(--ui-control-radius); cursor: pointer; }
 /* The kit shows radio buttons that do nothing without its script. */
 ui-theme-switch:not(:defined) { display: none; }
-.ui-lang { flex-wrap: wrap; }
-a { color: var(--ui-primary-text); }
+.menu > span { place-items: center; }
+#menu { position: fixed; inset: calc(var(--bar) + 0.25rem) max(1rem, 50% - 34rem) auto auto; padding: 0.75rem;
+  color: inherit; background: var(--ui-surface); border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-card-radius); box-shadow: var(--ui-shadow-raised); }
+.skip { position: absolute; z-index: 6; padding: 0.75rem 1rem; background: var(--ui-surface); }
+.skip:not(:focus) { inset-block-start: -10rem; }
+main { padding-block: 1.5rem 2rem; }
+footer { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; padding-block: 1rem 2rem;
+  border-block-start: 1px solid var(--line); }
+footer a { padding-block: 0.6rem; }
+
+h1, h2, h3 { line-height: 1.25; text-wrap: balance; }
+h1 { margin-block: 0.5rem; font-size: clamp(1.75rem, 1.4rem + 1.6vw, 2.5rem); }
+h2 { font-size: 1.45rem; }
+h3 { font-size: 1.15rem; }
+main :is(p, li, h1) { max-width: 70ch; }
+a { color: var(--ui-primary-text); text-underline-offset: 0.15em; }
 :focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
-pre, td, th { border: 1px solid var(--ui-border-strong); }
-pre { overflow: auto; padding: 0.8rem; border-radius: var(--ui-control-radius); background: var(--ui-surface); }
+.icon { flex: none; width: 1.35rem; height: 1.35rem; fill: currentColor; }
+code { font-size: 0.92em; }
+:not(pre) > code { padding: 0.1em 0.3em; border-radius: var(--ui-inner-radius-min); background: var(--ui-surface-sunken); }
+td, th { padding: 0.45rem 0.75rem; border: 1px solid var(--line); text-align: start; }
+th { background: var(--ui-surface-sunken); }
+pre { overflow: auto; padding: 0.8rem; border: 1px solid var(--line); border-radius: var(--ui-control-radius);
+  background: var(--ui-surface); font-size: 0.9rem; line-height: 1.55; }
+/* The frame of the kit in the greys of the page. */
+:root:root .code { --code-bg: var(--ui-surface); --code-bar-bg: var(--ui-surface-sunken); --code-ink: var(--ui-ink);
+  --code-line: var(--line); --code-label: var(--ui-muted); --code-comment: var(--ui-muted); }
+.code-bar { min-height: 2.75rem; padding-block: 0; }
+.code-bar button { border: 0; font-weight: 600; }
+.code-bar ui-copy { text-align: end; }
+.code pre { font-size: 0.9rem; }
 table { display: block; overflow-x: auto; border-collapse: collapse; }
-td, th { padding: 0.2rem 0.6rem; }
 summary { min-height: 1.8rem; cursor: pointer; }
 input[type="checkbox"] { width: 1.5rem; height: 1.5rem; vertical-align: middle; accent-color: var(--ui-primary); }
 [hidden] { display: none !important; }
 .only-read { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .ui-card > :is(h2, p) { margin: 0; }
+.button, .run > button { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.25rem 1.25rem;
+  font: inherit; font-weight: 600; color: var(--ui-on-primary); background: var(--ui-primary);
+  border: 1px solid var(--ui-primary); border-radius: var(--ui-control-radius); text-decoration: none; }
+.button:hover, .run > button:hover { background: color-mix(in srgb, var(--ui-primary) 88%, var(--ui-ink)); }
 
-/* The technology tree: a drawing that scrolls in its own box, then the list. */
-.legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin-block: 0.5rem; padding: 0; list-style: none; }
-.drawing { overflow-x: auto; border: 1px solid var(--ui-border-strong); border-radius: var(--ui-card-radius); }
-.drawing svg { display: block; margin: 0 auto; font: 14px/1.2 system-ui, sans-serif; }
-.drawing .lines { fill: none; stroke: var(--ui-border-strong); stroke-width: 1.5; }
-.drawing .useful { stroke-dasharray: 3 4; }
-/* The parts of a picture by Atlas: its own colours give way to the tokens. */
-.drawing .f-bg { fill: none; }
-.drawing .f-arrow { stroke: var(--ui-border-strong); }
-.drawing .f-head { fill: var(--ui-border-strong); }
-.box.linked:not(.optional) rect { rx: 0; }
-.box .mark { font-size: 12px; }
-.box { text-decoration: none; }
-.box rect { fill: var(--ui-surface-sunken); stroke: var(--ui-border-strong); stroke-width: 1.5; }
-.box text { fill: var(--ui-ink); }
-.box:hover rect { stroke-width: 3; }
-.box.optional rect { stroke-dasharray: 6 4; }
-.box .note { font-size: 11px; }
-.box[data-state="done"] rect {
-  fill: color-mix(in srgb, var(--ui-primary) 22%, var(--ui-surface));
-  stroke: var(--ui-primary);
-}
-.box[data-state="available"] rect { fill: var(--ui-surface); stroke: var(--ui-ink); stroke-width: 2.5; }
-.blocks { list-style: none; padding: 0; }
-.blocks li { position: relative; margin: 0.6rem 0; border-inline-start: 6px solid var(--ui-border-strong); }
-.blocks li[data-state="done"] { border-inline-start-color: var(--ui-primary); }
-.blocks li[data-state="available"] { border-inline-start-color: var(--ui-ink); }
-.blocks p { color: var(--ui-muted); }
-.blocks .title { font-weight: 600; }
-@media (forced-colors: active) {
-  .box rect { stroke: CanvasText; }
-}
-@media print {
-  .drawing, button, label, .ui-lang { display: none; }
-}
+/* A block page: about 70 characters a line, the contents beside it on a wide screen. */
+.lesson { max-width: 44rem; margin-inline: auto; }
+.crumbs ol { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; font-size: 0.95rem;
+  color: var(--ui-muted); }
+.crumbs li + li::before { content: "/" / ""; margin-inline: 0.5rem; }
+.facts { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin-block: 0 1rem; color: var(--ui-muted); }
+.contents { margin-block: 1rem; border: 1px solid var(--line); border-radius: var(--ui-card-radius); }
+.contents summary { padding: 0.6rem 1rem; font-weight: 600; }
+.contents ol { margin: 0; padding: 0 1rem 0.75rem; list-style: none; }
+.contents a { display: block; padding: 0.5rem 0.75rem; color: inherit; text-decoration: none; line-height: 1.35;
+  border-inline-start: 3px solid var(--line); }
+.contents .rest { margin-block-start: 0.5rem; color: var(--ui-muted); }
+.contents a:hover { text-decoration: underline; }
+.contents a[data-now] { font-weight: 600; border-color: var(--ui-primary); }
+.part { position: relative; margin-block-start: 2.25rem; }
+.part > h2 { margin-block: 0 0.75rem; }
+.lesson > .ui-card { margin-block-start: 2rem; }
+/* A step to do or a check: its icon stands in a tile before the heading. */
+.kind { padding-block-start: 1.5rem; border-block-start: 1px solid var(--line); }
+.kind > h2 { display: flex; align-items: center; min-height: 2.5rem; padding-inline-start: 3.25rem; }
+.kind > .icon { position: absolute; padding: 0.5rem; border: 1px solid var(--ui-primary); color: var(--ui-primary-text);
+  border-radius: var(--ui-control-radius); background: var(--ui-surface); }
+:is(.predict, .exercise).kind { padding: 1.25rem; border: 1px solid var(--line); border-inline-start: 4px solid
+  var(--ui-primary); border-radius: var(--ui-card-radius); }
+:is(.run, .build, .exercise).kind > .icon { color: var(--ui-on-primary); background: var(--ui-primary); }
+blockquote, .note { margin: 1.25rem 0; padding: 0.75rem 1rem; border: 1px solid var(--line);
+  border-radius: var(--ui-card-radius); background: var(--ui-surface); }
+.note { position: relative; padding-inline-start: 3.25rem; }
+.note > .icon { position: absolute; inset: 0.95rem auto auto 1rem; color: var(--ui-primary-text); }
+blockquote > :first-child, blockquote > .icon + p { margin-block-start: 0; }
+blockquote > :last-child { margin-block-end: 0; }
+/* The third box before the first step is one too many: it reads as text. */
+.lesson .aside { padding: 0; border: 0; background: none; }
+#know { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: center; color: var(--ui-muted); }
+.new { border-color: var(--ui-primary); }
+.warning { border: 2px solid var(--ui-danger); }
+.warning > .icon { color: var(--ui-danger); }
+#mark-done { margin-block: 2rem 1rem; }
+#mark-done label { display: flex; gap: 0.75rem; align-items: center; min-height: 3.25rem; padding-inline: 1rem;
+  font-weight: 600; border: 1px solid var(--ui-border-strong); border-radius: var(--ui-card-radius); cursor: pointer; }
+#mark-done:has(:checked) label { border-color: var(--ui-primary);
+  background: color-mix(in srgb, var(--ui-primary) 14%, var(--ui-surface)); }
+.pager { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-block: 1rem 2rem; }
+.pager div { position: relative; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: var(--ui-card-radius);
+  background: var(--ui-surface); }
+.pager div:hover { border-color: var(--ui-primary); }
+.pager .next { grid-column: 2; text-align: end; }
+.pager small { display: block; color: var(--ui-muted); }
+.pager a { font-weight: 600; }
+.pager a::after { content: ""; position: absolute; inset: 0; }
 
 /* The quiz: a list with closed answers, or one question at a time. A choice is as large as a touch target. */
 .questions > li { margin-block: 1rem; }
-.run { margin-block: 1rem; }
 /* The card is a grid: without these a long word in an answer widens the page. */
-.run { overflow-wrap: anywhere; }
+.run { margin-block: 1rem; padding: 1.25rem; overflow-wrap: anywhere; }
+.kind.run { margin-block: 2.25rem 0; padding: 1.5rem 0 0; }
 .run > * { min-width: 0; }
 .run fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-.run legend { padding: 0; font-weight: 600; }
-.run .choice { display: flex; gap: 0.75rem; align-items: center; min-height: 2.75rem; cursor: pointer; }
+.run legend { padding: 0; color: var(--ui-muted); font-size: 0.95rem; font-weight: 600; }
+.run .choice { display: flex; gap: 0.75rem; align-items: center; min-height: 2.75rem; margin-block: 0.5rem;
+  padding: 0.35rem 0.85rem; border: 1px solid var(--line); border-radius: var(--ui-control-radius); cursor: pointer; }
+.run .choice:hover { border-color: var(--ui-border-strong); }
+.run .choice:has(:checked) { border-color: var(--ui-primary); box-shadow: inset 0 0 0 1px var(--ui-primary); }
 .run input { flex: none; width: 1.5rem; height: 1.5rem; margin: 0; accent-color: var(--ui-primary); }
 .run .choice > span { min-width: 0; }
 .run button { justify-self: start; }
 .run .result:not(:empty) { font-weight: 600; }
+/* Right and wrong: a sign and words, then the edge. */
+.run[data-result] .result { padding: 0.6rem 1rem; border: 2px solid var(--ui-primary);
+  border-radius: var(--ui-control-radius); }
+.run[data-result="wrong"] .result { border: 2px dashed var(--ui-danger); }
+[data-result="right"] .result::before, .run .right strong::before { content: "✓ " / ""; }
+[data-result="wrong"] .result::before, .run .wrong strong::before { content: "✕ " / ""; }
+.run .answers { padding: 0; list-style: none; }
+.run .answers li { margin-block: 0.75rem; padding-inline-start: 1rem; border-inline-start: 4px solid var(--line); }
+.run .answers .right { border-color: var(--ui-primary); }
+.yours { color: var(--ui-muted); font-size: 0.9rem; }
 .standing p, p.from { margin-block: 0.5rem; }
-.limit select { min-height: 2.75rem; margin-inline-start: 0.5rem; }
+.limit select { min-height: 2.75rem; margin-inline-start: 0.5rem; font: inherit; }
 .answers > li { margin-block: 0.5rem; }
 .answers p { margin: 0; }
 
-/* The explainer: every step under another, or one at a time (course_steps.js). */
-.steps { list-style: none; padding: 0; }
-.steps figure { margin: 1.5rem 0; min-width: 0; }
-.steps mark { display: inline-block; min-width: 100%; color: inherit; font-weight: 600;
-  background: color-mix(in srgb, var(--ui-primary) 22%, var(--ui-surface)); }
-.boxes { display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; align-items: start; }
-.boxes > div { flex: 1 1 14rem; min-width: 0; }
-.boxes p { margin: 0; font-weight: 600; }
-.boxes p.none { font-weight: 400; color: var(--ui-muted); }
-.boxes ul { margin: 0; padding: 0; list-style: none; }
-.boxes li { margin-block: 0.4rem; padding: 0.4rem 0.6rem; border: 2px solid var(--ui-ink);
-  border-radius: var(--ui-control-radius); background: var(--ui-surface); overflow-wrap: anywhere; }
-.boxes li:is([data-state="borrows"], [data-state="lent"], [data-state="locked"]) { border-style: double;
-  border-width: 4px; }
-.boxes li:is([data-state="moved"], [data-state="dropped"]) { border-style: dashed;
-  border-color: var(--ui-border-strong); color: var(--ui-muted); }
-.boxes .state { display: block; font-size: 0.9rem; }
-.steps .error pre { border: 2px solid var(--ui-danger); }
-.steps figcaption { margin-block-start: 0.5rem; }
-.controls { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; }
-.controls button { min-height: 2.75rem; }
-.controls button[aria-disabled="true"] { opacity: 0.5; }
-.controls input { flex: 1 1 8rem; min-width: 0; min-height: 2.75rem; accent-color: var(--ui-primary); }
-.controls .position { margin: 0; }
-.cases { margin: 0 0 0.75rem; padding: 0; border: 0; }
-.cases legend { padding: 0; font-weight: 600; }
-.cases .choice { display: flex; gap: 0.75rem; align-items: center; min-height: 2.75rem; cursor: pointer; }
-.cases input { flex: none; width: 1.5rem; height: 1.5rem; margin: 0; accent-color: var(--ui-primary); }
-.verdict { font-weight: 600; }
-
 /* The answer log: export, import and warnings, at the end of every page. */
-#progress { margin-block-start: 2rem; border-block-start: 1px solid var(--ui-border-strong); }
+#progress { margin-block-start: 2rem; border-block-start: 1px solid var(--line); padding-block-start: 1rem; }
 #progress [role="alert"]:not(:empty) { padding: 0.5rem 0.75rem; border: 2px solid var(--ui-ink); font-weight: 600; }
 #progress input { max-width: 100%; font: inherit; color: inherit; }
+
+/* On a phone the links of the header stand in its menu; on a wide screen the menu holds only the theme. */
+@media (max-width: 47.99rem) {
+  header > nav, .wide { display: none; }
+  #menu nav { display: grid; margin-block-end: 0.75rem; }
+  #menu nav a { font-size: 1.05rem; }
+}
+@media (min-width: 48rem) {
+  .narrow, header:has(#menu :not(:defined)) .menu { display: none; }
+}
+@media (min-width: 72rem) {
+  /* It stands in the margin of the text, so the text does not move. */
+  .contents { position: sticky; inset-block-start: calc(var(--bar) + 1rem); float: inline-start;
+    width: 16rem; margin: 0 0 0 -19rem; max-height: calc(100vh - var(--bar) - 2rem); overflow-y: auto; border: 0;
+    font-size: 0.93rem; }
+  .contents :is(summary, ol) { padding-inline: 0; }
+  .lesson { margin-inline: 19rem auto; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+@media print {
+  header, footer, button, label, .contents, .pager { display: none; }
+}

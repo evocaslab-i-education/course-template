@@ -65,7 +65,57 @@ pack:
     - No code for the exercise's own function, also when asked for the answer: give the next hint.
     - Say "I am not sure" when you are not, and name the check.
     - Answer in the language the learner writes in.
+# The first words of a section heading (without its number) that give the section its icon, divided by `|`.
+kinds:
+  run: How to run | Run
+  predict: Predict
+  build: Build
+  break: Break it
+  exercise: Exercises | Exercise | Your turn | Practice
+  check: Check yourself | Check it yourself | Check | Self-check
+  hint: Hints
+  enough: Enough for now | Later
+  deeper: Go deeper
+# The first bold words of a paragraph or a quote that make it a note of a kind.
+notes:
+  need: You need first
+  new: New here
+  short: In short | In brief
+  check: Check
+  hint: Hint | Tip
+  warning: Warning | Careful | Important | Danger | Error
+home:
+  start: Start
+  continue: 'Continue: {block}'
+  finished: 'Every block of this path is done.'
+  done_of: '{done} of {all} done'
+  blocks: 'Blocks: {count}'
+  minutes: '{count} min'
+  hours: '{count} h'
+  total: 'about {time}'
+  paths: Choose a path
+  today: Today
+  due: 'Questions to review today: {count}'
+  review: Start the review
+  weak: 'Worth another look:'
+  needs: You need first
+  new: Not started
+  going: In progress
+  done: Done
+  weak_state: Study again
+  tree: How the topics build on each other, and what you can start now.
+  offline: Without a network
 site:
+  menu: Menu
+  skip: To the text
+  crumbs: You are here
+  contents: On this page
+  place: 'Block {number} of {all}: {path}'
+  previous: Previous
+  next: Next
+  output: Output
+  copy_code: Copy
+  not_copied: 'Not copied: select the text'
   ai: Study with an AI tutor
   pack: The study pack is one file with this block and rules for the tutor; its exercises are
     left unsolved as far as the tool can check. Give it to any model, also a local one.
@@ -134,9 +184,8 @@ quiz:
   partly: Partly
   bad: Not yet
   first: Write your answer first.
-  know-about: 'Know this already? Take the quiz of this block now. If every answer is right at the first try, the
-    block is marked done, as with the box at the end of the page. A wrong answer marks nothing.'
-  know: I know this
+  know-about: Know this already?
+  know: Go to the quiz
   proving: 'Every answer right at the first try marks this block done.'
   proved: Every answer was right at the first try. This block is now marked done.
   unproved: Not every answer was right at the first try. Nothing was marked.

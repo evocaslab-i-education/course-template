@@ -81,7 +81,7 @@ def add_language(root: Path, words: Path) -> None:
 
 def visible(page: str) -> str:
     """Return what a person sees or hears of a page: its text and the attributes that hold words."""
-    spoken = re.findall(r'(?:aria-label|title|data-(?!block|was|needs|pack|lang)[a-z-]+)="([^"]*)"', page)
+    spoken = re.findall(r'(?:aria-label|title|data-(?!block|was|needs|pack|path|lang)[a-z-]+)="([^"]*)"', page)
     shown = html.unescape(" ".join([re.sub(r"<[^>]*>", " ", page), *spoken]))
     return re.sub(r"\{[a-z]+\}", "", shown)
 

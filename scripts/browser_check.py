@@ -1,7 +1,9 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["markdown-it-py>=3.0.0", "playwright>=1.55", "pytest>=8", "pyyaml>=6.0.2"]
+# dependencies = [
+#     "markdown-it-py>=3.0.0", "playwright>=1.55", "pygments>=2.19.0", "pytest>=8", "pyyaml>=6.0.2",
+# ]
 # ///
 """Drive the quiz and the answer log in a real browser: keyboard only, scripts off, light and dark,
 320 px, export and import, a storage that fails.
@@ -184,7 +186,7 @@ def known(browser: Browser, work: Path, errors: list[str]) -> None:
     context = browser.new_context(viewport={"width": 320, "height": 800})
     page = watched(context.new_page(), errors)
     _ = page.goto(f"{base}/blocks/one/en.html")
-    button = page.get_by_role("button", name="I know this")
+    button = page.get_by_role("button", name="Go to the quiz")
     weak = page.locator("#progress .weak")
     expect(button).to_be_visible()
     expect(weak).to_be_empty()
@@ -511,6 +513,84 @@ def without_scripts(browser: Browser, base: str, errors: list[str]) -> None:
     summary.focus()
     page.keyboard.press("Enter")
     expect(why).to_be_visible()
+    context.close()
+
+
+def build_paths(work: Path) -> Path:
+    """Write a course with two paths and a title, and its site."""
+    course = work / "paths"
+    shutil.rmtree(course, ignore_errors=True)
+    paths = (
+        "\n  - id: quick\n    title: {uk: Швидко, en: Quick}\n    blocks: [one]"
+        "\n  - id: full\n    title: {uk: Повністю, en: In full}\n    blocks: [one, two]"
+    )
+    head = "title: {uk: Проба, en: A trial}\ndescription: {uk: Два блоки., en: Two blocks.}\n"
+    write_course(course, manifest("demo", block("one") + block("two", "one"), paths, head))
+    file = course / "blocks" / "one" / "en.md"
+    more = "\n## Run it\n\n```bash\necho 1\n```\n\n## Check yourself\n\nText.\n"
+    _ = file.write_text(file.read_text("utf-8") + more, "utf-8")
+    _ = (course / "blocks" / "one" / "quiz.yaml").write_text(QUIZ, "utf-8")
+    out = work / "paths-site"
+    _ = course_site.build_site(course, out)
+    return out
+
+
+def first_page(browser: Browser, work: Path, errors: list[str]) -> None:
+    """The paths, the next block, the search by keyboard, the copy button; without scripts too."""
+    base = serve(build_paths(work))
+    context = browser.new_context(
+        viewport={"width": 320, "height": 800}, permissions=["clipboard-read", "clipboard-write"]
+    )
+    page = watched(context.new_page(), errors)
+    _ = page.goto(f"{base}/index.en.html")
+    go = page.locator("#go")
+    expect(go).to_have_text("Start")
+    expect(page.locator('[data-path="full"]')).to_be_hidden()
+    # Nothing is due and nothing is weak: no card about it. The links of the header are in the menu.
+    expect(page.locator("#search")).to_be_visible()
+    expect(page.locator("#today")).to_be_hidden()
+    press(page, page.get_by_role("button", name="Menu"))
+    expect(page.locator("#menu").get_by_role("link", name="Technology tree")).to_be_visible()
+    expect(page.locator("#menu").get_by_role("link", name="Due today")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator("#menu")).to_be_hidden()
+    page.locator("#path-quick").focus()
+    page.keyboard.press("ArrowRight")
+    expect(page.locator('[data-path="full"]')).to_be_visible()
+    expect(page.locator('[data-path="quick"]')).to_be_hidden()
+    assert overflow(page) <= 0, f"first page: sideways {overflow(page)}px"
+
+    go.click()
+    page.locator("#mark-done input").check()
+    page.locator(".code ui-copy button").click()
+    expect(page.locator('.code [data-when="copied"]')).to_be_visible()
+    assert page.evaluate("navigator.clipboard.readText()").strip() == "echo 1"
+    # The chosen path decides what comes next, and is still chosen on the first page.
+    expect(page.locator(".pager .next a:visible")).to_have_count(1)
+    _ = page.goto(f"{base}/index.en.html")
+    expect(page.locator("#path-full")).to_be_checked()
+    expect(go).to_have_text("Continue: two EN")
+    expect(page.locator("#done-of")).to_have_text("1 of 2 done")
+    expect(page.locator('[data-path="full"] [data-block="demo/one"] .state')).to_have_text("Done")
+
+    page.locator("#query").fill("two")
+    page.keyboard.press("ArrowDown")
+    expect(page.locator("#search li a").first).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(page.locator("#query")).to_be_focused()
+    context.close()
+
+    context = browser.new_context(java_script_enabled=False)
+    page = watched(context.new_page(), errors)
+    _ = page.goto(f"{base}/index.en.html")
+    page.locator('label[for="path-full"]').click()
+    page.set_viewport_size({"width": 320, "height": 800})
+    page.get_by_role("button", name="Menu").click()
+    expect(page.locator("#menu").get_by_role("link", name="Technology tree")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator('[data-path="full"]')).to_be_visible()
+    expect(page.locator("#search")).to_be_hidden()
+    expect(page.locator("#today")).to_be_hidden()
     context.close()
 
 
@@ -881,6 +961,8 @@ def main() -> None:
         print("explainer: ok")
         without_scripts(browser, base, errors)
         print("scripts off: ok")
+        first_page(browser, work, errors)
+        print("first page, paths, search, copy: ok")
         looks(browser, base, work, errors)
         print("320 px, light and dark, en and uk: ok")
         answer_log(browser, base, work, errors)

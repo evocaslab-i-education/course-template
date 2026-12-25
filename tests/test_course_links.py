@@ -142,6 +142,15 @@ def test_an_unknown_shared_block_fails(demo: Path) -> None:
     assert "path standard: unknown block git:ghost" in errors
 
 
+def test_a_broken_time_of_a_shared_block_fails(tmp_path: Path, remotes: Path) -> None:
+    root = remotes / f"{GIT}.git"
+    timed = block("first-commit", more=", minutes: '5'")
+    write_course(root, manifest("git-course", timed, head=SHARED_HEAD))
+    demo = consumer(tmp_path / "demo", commit(root))
+    course_sources.write_lock(demo)
+    assert "git-course:first-commit: minutes is not a whole number above 0: '5'" in errors_of(demo)
+
+
 def test_an_unknown_alias_fails(demo: Path) -> None:
     change(demo, "requires: [git:first-commit]", "requires: [other:first-commit]")
     assert "own: requires: unknown block other:first-commit" in errors_of(demo)
