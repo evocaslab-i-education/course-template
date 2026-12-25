@@ -12,7 +12,6 @@ import urllib.request
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, cast
 
-import yaml
 from course_map import (
     COMMIT,
     LOCK_NAME,
@@ -27,6 +26,7 @@ from course_map import (
     load_all,
     lock_digest,
     need_box,
+    parse_course,
     source_key,
     source_problem,
     words,
@@ -112,7 +112,7 @@ def read_source(key: str) -> Course:
     if text is None:
         message = f"{key}: has no course.yaml"
         raise SystemExit(message)
-    course = cast("Course", yaml.safe_load(text))
+    course = parse_course(text.decode("utf-8"))
     problem = source_problem(key, course)
     if problem:
         raise SystemExit(problem)
@@ -215,7 +215,7 @@ def pin(root: Path, alias: str, commit: str) -> None:
     _ = read_source(f"{repo}@{commit}")
     manifest = root / "course.yaml"
     text = manifest.read_text(encoding="utf-8").replace(old, commit)
-    lock = lock_text(cast("Course", yaml.safe_load(text)))
+    lock = lock_text(parse_course(text))
     _ = manifest.write_text(text, encoding="utf-8")
     _ = (root / LOCK_NAME).write_text(lock, encoding="utf-8")
     for file in sorted((root / "blocks").glob("*/*.md")):

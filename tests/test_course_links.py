@@ -267,7 +267,7 @@ def test_the_site_renders_the_shared_text_with_its_source(demo: Path, pinned: st
     assert "Acme &lt;authors&gt;" in page
     assert "https://creativecommons.org/licenses/by-sa/4.0/" in page
     assert f"https://github.com/{GIT}/blob/{pinned}/blocks/first-commit/en.md" in page
-    assert 'href="../what-is-git/en.html"' in page
+    assert f'href="../../../{shared}/what-is-git/en.html"' in page
     assert 'href="../../../index.en.html"' in page
     assert (out / shared / "first-commit" / "demo.txt").is_file()
     assert f'href="{shared}/first-commit/en.html"' in (out / "index.en.html").read_text(encoding="utf-8")

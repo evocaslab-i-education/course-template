@@ -1,0 +1,41 @@
+/* What stands around a block, its versions, and the page of what is new. */
+.around { display: grid; grid-template-columns: 1fr auto 1fr; gap: 0.5rem 2rem; margin-block: 1rem; padding: 0.75rem 1rem;
+  border: 1px solid var(--line); border-radius: var(--ui-card-radius); background: var(--ui-surface);
+  font-size: 0.95rem; line-height: 1.4; }
+.around > div { position: relative; min-width: 0; }
+.around :is(p, ul) { margin: 0; padding: 0; list-style: none; }
+.around .label { color: var(--ui-muted); font-size: 0.875rem; }
+.around .here { max-width: 14rem; padding: 0.5rem 0.75rem; border: 2px solid var(--ui-primary);
+  border-radius: var(--ui-control-radius); }
+/* The arrow from one part of the map to the next. */
+.around > div + div::before { content: "→" / ""; position: absolute; inset-block-start: 40%; inset-inline-start: -1.55rem;
+  color: var(--ui-muted); }
+.around .here + div::before { inset-inline-start: -1.5rem; }
+.around a { display: inline-block; padding-block: 0.3rem; }
+.around li, #opens li { display: flex; flex-wrap: wrap; gap: 0 0.5rem; align-items: baseline; overflow-wrap: anywhere; }
+.around .state, #opens .state, #opens .also { color: var(--ui-muted); font-size: 0.875rem; }
+#opens { margin-block-start: 1.5rem; }
+#opens ul { display: grid; gap: 0.5rem; padding: 0; list-style: none; }
+#opens li { padding: 0.6rem 1rem; border: 1px dashed var(--ui-border-strong); border-radius: var(--ui-card-radius); }
+#opens li[data-state="available"] { border: 2px solid var(--ui-ink); }
+#opens li[data-state="done"] { border: 1px solid var(--ui-primary); }
+#opens li > a { padding-block: 0.3rem; font-weight: 600; }
+
+#updated { margin-block: 1rem; border: 2px solid var(--ui-primary); }
+.changes { display: grid; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+.history { margin-block: 1.5rem; }
+.history .changes { margin-block-start: 0.75rem; }
+.news { display: grid; gap: 0.75rem; max-width: 44rem; padding: 0; list-style: none; }
+.news :is(h3, p) { margin: 0; }
+.news li { max-width: none; }
+
+@media (max-width: 40rem) {
+  .around { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  .around .here { max-width: none; }
+  .around > div + div::before, .around .here + div::before { content: "↓" / ""; inset: -1.35rem auto auto 0.75rem; }
+  /* A finger needs the height. */
+  .around li a, #opens li > a { padding-block: 0.6rem; }
+}
+@media print {
+  .around .state, #updated { display: none; }
+}

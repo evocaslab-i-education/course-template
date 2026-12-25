@@ -9,6 +9,7 @@ from __future__ import annotations
 import html
 from typing import NamedTuple
 
+from course_changes import news_card, updated_badge
 from course_look import icon
 from course_map import words
 from course_offline import ARCHIVE
@@ -58,7 +59,7 @@ def card_item(card: Card, number: int, lang: str) -> str:
         f'<li class="ui-card" data-block="{html.escape(card.key)}"{card.was}>'
         f'<span class="number" aria-hidden="true">{number}</span>'
         f'<h3><a href="{html.escape(card.url)}">{html.escape(card.title)}</a></h3>'
-        f'{note}{meta}<span class="ui-badge state" hidden></span></li>'
+        f'{note}{meta}<span class="ui-badge state" hidden></span>{updated_badge(lang)}</li>'
     )
 
 
@@ -149,6 +150,8 @@ class Home(NamedTuple):
     due: bool
     # Whether to link the zip: the pages inside it do not.
     offline: bool
+    # Whether there is a page of what changed.
+    news: bool = False
 
 
 def home_body(home: Home, lang: str) -> str:
@@ -167,7 +170,7 @@ def home_body(home: Home, lang: str) -> str:
         f'<div class="side">\n{today_section(lang) if home.due else ""}{search_section(lang)}'
         f'<section class="ui-card"><h2>{site["tree"]}</h2>\n'
         f'<p>{say["tree"]}</p>\n<p><a href="tree.{lang}.html">{site["tree"]}</a></p></section>\n'
-        f"{offline}{home.packs}</div>\n</div>\n"
+        f"{news_card(lang) if home.news else ''}{offline}{home.packs}</div>\n</div>\n"
         f'<script src="search.{lang}.js" defer></script>\n'
         '<script src="course_search.js" defer></script>\n'
         '<script src="course_home.js" defer></script>'

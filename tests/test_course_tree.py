@@ -20,6 +20,7 @@ from test_course_links import block, commit, manifest, write_course
 SAMPLE = Path(__file__).parent / "vectors" / "tree.json"
 # The sample's commit: a real one changes with the helpers that write the course.
 SAMPLE_COMMIT = "0123456789abcdef0123456789abcdef01234567"
+CHANGE = "{version: 2, date: 2026-12-25, kind: added, text: {uk: 'Додано приклад.', en: 'An example.'}}"
 WHEN = "{uk: 'Коли треба швидше.', en: 'You need it faster.'}"
 
 
@@ -28,7 +29,7 @@ def root(tmp_path: Path) -> Path:
     """Two core blocks, one renamed with a second version, and an optional one; one path."""
     blocks = (
         block("one")
-        + block("two", "one", ", version: 2, aliases: [second]")
+        + block("two", "one", f", version: 2, aliases: [second], changes: [{CHANGE}]")
         + block("extra", "one", f", importance: optional, needed_by: [{{block: two, when: {WHEN}}}]")
     )
     paths = "\n  - {id: standard, title: {uk: Стандартний, en: Standard}, blocks: [one, two]}"

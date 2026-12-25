@@ -218,13 +218,17 @@
     };
 
     const history = () => current().events.filter((event) => event.type === "answer");
+    // The marks of all blocks as events, for course_updates.js.
+    const blocks = () => current().events.filter((event) => event.type === "block");
     const answers = () => history().length;
 
     return {
       add,
       history,
+      blocks,
       marks,
-      mark: (block, was, done) => add({ type: "block", block, done }, [block, ...was]),
+      // `version` of the block that was finished: optional, and any reader may ignore it.
+      mark: (block, was, done, version) => add({ type: "block", block, done, ...(done && version ? { version } : {}) }, [block, ...was]),
       // A log that cannot be read is exported as it is, or beside the answers given since.
       exportText() {
         const { raw } = stored();
@@ -375,9 +379,10 @@
   window.courseProgress = {
     marks: store.marks,
     history: store.history,
+    blocks: store.blocks,
     today: store.today,
     mark(block, was, done) {
-      store.mark(block, was, done);
+      store.mark(block, was, done, window.courseUpdates?.version(block));
       update();
     },
     add(fields) {

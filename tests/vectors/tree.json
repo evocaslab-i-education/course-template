@@ -42,6 +42,7 @@
       },
       "kind": "lesson",
       "version": 1,
+      "changes": [],
       "level": 1,
       "status": "draft",
       "step": 1,
@@ -69,6 +70,17 @@
       },
       "kind": "lesson",
       "version": 2,
+      "changes": [
+        {
+          "version": 2,
+          "date": "2026-12-25",
+          "kind": "added",
+          "text": {
+            "uk": "Додано приклад.",
+            "en": "An example."
+          }
+        }
+      ],
       "level": 1,
       "status": "draft",
       "step": 2,
@@ -96,6 +108,7 @@
       },
       "kind": "lesson",
       "version": 1,
+      "changes": [],
       "level": 1,
       "status": "draft",
       "step": 2,

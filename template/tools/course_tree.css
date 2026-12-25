@@ -22,6 +22,46 @@
   stroke: var(--ui-primary);
 }
 .box[data-state="available"] rect { fill: var(--ui-surface); stroke: var(--ui-ink); stroke-width: 2.5; }
+/* The way to a chosen block: thick lines and numbers before it, dashed lines after it, the rest pale. */
+.drawing[data-chosen] :is(.box, .useful, [data-block-from]) { opacity: 0.3; }
+.drawing[data-chosen] :is(.box, [data-block-from]):is([data-role="before"], [data-role="after"], [data-role="chosen"]) {
+  opacity: 1; }
+.drawing .lines [data-role="before"], .drawing [data-role="before"] > .f-arrow { stroke: var(--ui-primary);
+  stroke-width: 3.5; }
+.drawing .lines [data-role="after"], .drawing [data-role="after"] > .f-arrow { stroke: var(--ui-ink); stroke-width: 2;
+  stroke-dasharray: 8 4; }
+.box[data-role="before"] rect { stroke: var(--ui-primary); stroke-width: 3; }
+.box[data-role="before"] .mark { font-size: 14px; font-weight: 700; }
+.box[data-role="chosen"] rect { stroke: var(--ui-ink); stroke-width: 5; }
+.map { margin-block: 1rem; }
+.hint { color: var(--ui-muted); }
+#panel { gap: 0.5rem; max-width: none; border: 2px solid var(--ui-ink); }
+#panel :is(h2, h3, p, ol) { margin: 0; color: inherit; font-size: 1rem; }
+#panel h2 { font-size: 1.25rem; }
+#panel ol { padding-inline-start: 1.5rem; }
+#panel li { padding: 0.3rem 0; border: 0; border-radius: 0; background: none; }
+#panel .panel-after a { display: inline-block; padding-block: 0.25rem; }
+#panel .panel-facts { color: var(--ui-muted); }
+#panel .panel-go { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+/* The panel stays in the window, however tall the drawing is: beside it, so it hides no box, or else below it. */
+.map #panel { position: sticky; overflow-y: auto; }
+@media (min-width: 60rem) {
+  .map:has(> #panel:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 1rem;
+    align-items: start; }
+  .map .drawing { margin: 0; }
+  .map #panel { inset-block-start: calc(var(--bar) + 0.75rem); max-height: calc(100vh - var(--bar) - 1.5rem); margin: 0; }
+}
+@media (max-width: 59.99rem) {
+  .map #panel { inset-block-end: 0.75rem; z-index: 2; max-height: 35vh; margin-block-start: 0.75rem;
+    box-shadow: var(--ui-shadow-raised); }
+}
+/* In the list it stands inside the chosen item, which has the title already. */
+.blocks #panel { border: 0; border-block-start: 1px solid var(--line); border-radius: 0; padding: 0.75rem 0 0; }
+.blocks #panel h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.blocks li:has(> #panel) { grid-column: 1 / -1; border-color: var(--ui-ink); }
+.blocks li > .ui-badge, .way { justify-self: start; }
+.blocks li { scroll-margin-block-start: calc(var(--bar) + 0.5rem); }
+.drawing { scroll-margin-block-start: calc(var(--bar) + 0.5rem); }
 #start a { font-weight: 600; }
 .blocks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 0.75rem;
   list-style: none; padding: 0; }
@@ -30,6 +70,10 @@
 .blocks li[data-state="available"] { border-inline-start-color: var(--ui-ink); }
 .blocks p { margin: 0; color: var(--ui-muted); font-size: 0.95rem; }
 .blocks .title { font-weight: 600; font-size: 1.1rem; }
+/* On a phone the list by steps is the tree. */
+@media (max-width: 40rem) {
+  .drawing, .hint { display: none; }
+}
 @media (forced-colors: active) {
   .box rect { stroke: CanvasText; }
 }

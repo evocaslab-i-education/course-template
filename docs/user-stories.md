@@ -15,6 +15,8 @@ One entry per goal a person reaches with the template.
 | US-5 | pass over a block that is already known | learner | planned |
 | US-6 | see which blocks to study again | learner | planned |
 | US-7 | go on where the last visit ended | learner | planned |
+| US-8 | see the way to a block and what it opens | learner | planned |
+| US-9 | hear what changed in a finished block | learner | planned |
 
 ## US-1: start a course that checks itself
 
@@ -109,4 +111,32 @@ status: planned
 accept:
   - gwt: Given a path with its first block done, when the first page opens, then its button leads to the next block of that path.
   - gwt: Given a browser without scripts, when the first page opens, then every path and block can be read and opened.
+```
+
+## US-8: see the way to a block and what it opens
+
+```yaml
+schema: 1
+id: US-8
+actor: learner
+goal: see the way to a block and what it opens
+why: so that the learner knows what to do first to reach a topic
+status: planned
+accept:
+  - gwt: Given the tree with one block done, when a block is chosen by keyboard, touch or mouse, then its missing blocks are listed in order.
+  - gwt: Given a block page without scripts, when it is read, then it names what the block needs and what it opens.
+```
+
+## US-9: hear what changed in a finished block
+
+```yaml
+schema: 1
+id: US-9
+actor: learner
+goal: hear what changed in a finished block
+why: so that only the changed part is studied again
+status: planned
+accept:
+  - gwt: Given a block finished at version 1, when version 2 is published, then its page says what changed and the block stays done.
+  - gwt: Given a raised version without an entry in `changes`, when `check` runs, then it fails.
 ```
