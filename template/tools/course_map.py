@@ -210,6 +210,8 @@ class Course(TypedDict):
     licence: NotRequired[str]
     authors: NotRequired[str]
     uses: NotRequired[dict[str, Source]]
+    # Words this course adds to the avoided ones or allows: course_terms.py reads and checks it.
+    terms: NotRequired[object]
     # The name of each skill of `provides`, per language.
     skills: NotRequired[dict[str, dict[str, str]]]
     # The address of the published site, for links that must be complete (`hreflang`).

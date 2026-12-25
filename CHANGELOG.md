@@ -7,6 +7,8 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- `check` warns about a word that texts for learners avoid, with the better one (`tools/course_terms.yaml`). A course
+  adds words of its own or allows one with a reason under `terms` in `course.yaml`.
 - The site has a new design. The first page shows the course, one button (start, or go on at the next block), what is
   due today and one path at a time as cards with their state; a block page has a list of contents, the place in the
   path, the blocks before and after, framed code with colours and a copy button, and its own look for the parts and
