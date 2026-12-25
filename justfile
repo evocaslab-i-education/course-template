@@ -8,7 +8,7 @@ default:
 
 # Test the course tool.
 test:
-    uv run --no-project --with pytest --with pyyaml --with markdown-it-py pytest tests -q -p no:cacheprovider
+    uv run --no-project --with pytest --with pyyaml --with markdown-it-py --with typer pytest tests -q -p no:cacheprovider
 
 # Build the tool as the installable command and start it.
 install-check:
