@@ -118,6 +118,10 @@ test("a wrong answer comes again after three others, or else once at the end of 
   repeat(one, 0);
   repeat(one, 1);
   assert.deepStrictEqual(one, ["a", "a"]);
+  // A learner who is wrong every time still reaches the end: two tries of each question.
+  const all = ["a", "b", "c", "d", "e"];
+  for (let at = 0; at < all.length && at < 100; at += 1) repeat(all, at);
+  assert.strictEqual(all.length, 10);
 });
 
 test("another course is named without a number; a removed question of a block on this site is not", () => {
