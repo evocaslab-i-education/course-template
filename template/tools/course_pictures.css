@@ -3,6 +3,7 @@
 .picture svg { display: block; max-width: 100%; height: auto; margin-inline: auto; font-family: inherit; }
 .picture figcaption { margin-block-start: 0.5rem; font-weight: 600; text-align: center; }
 .picture details { margin-block-start: 0.25rem; }
+.picture details p { margin-block-start: 0; }
 .picture summary { min-height: 2.75rem; padding-block: 0.6rem; }
 .picture .f-bg { fill: none; }
 .picture .f-ink { fill: var(--ui-ink); }
@@ -10,7 +11,9 @@
 .picture .f-head { fill: var(--ui-ink); }
 .picture .f-halo { fill: var(--ui-paper); stroke: var(--ui-paper); }
 .picture :is(.f-step, .f-state, .f-decision, .f-note) { fill: var(--ui-surface); stroke: var(--ui-border-strong); }
-.picture .f-state { stroke-dasharray: 1 0; stroke: var(--ui-primary); stroke-width: 2; }
+/* The labels have a plate; the second halo, around their letters, would cover its frame. */
+.picture .f-halo-line { fill: none; stroke: none; }
+.picture .f-state { stroke: var(--ui-primary); stroke-width: 2; }
 .picture .f-terminal { fill: var(--ui-surface-sunken); stroke: var(--ui-border-strong); }
 .picture .f-composite { fill: color-mix(in srgb, var(--ui-primary) 8%, var(--ui-paper)); stroke: var(--ui-primary); }
 /* Atlas numbers its kinds of lines; 5 is the one that went wrong. */
