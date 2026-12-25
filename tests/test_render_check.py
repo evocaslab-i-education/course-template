@@ -27,7 +27,7 @@ def run(tmp_path: Path, *toolchains: str, **env: str) -> subprocess.CompletedPro
     bin_, temporary = tmp_path / "bin", tmp_path / "tmp"
     bin_.mkdir()
     temporary.mkdir()
-    for name, content in (("uvx", "#!/bin/sh\n"), ("uv", "#!/bin/sh\n"), ("cargo", "#!/bin/sh\n"), ("just", GATE)):
+    for name, content in (("uvx", "#!/bin/sh\n"), ("uv", "#!/bin/sh\n"), ("cargo", "#!/bin/sh\n"), ("npx", "#!/bin/sh\n"), ("just", GATE)):
         program = bin_ / name
         _ = program.write_text(content, "utf-8")
         program.chmod(0o755)

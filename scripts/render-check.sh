@@ -40,6 +40,8 @@ for toolchain in "${toolchains[@]}"; do
     esac
     git add -A
     just check
+    # The commit hook lints every Markdown file of the config's globs, so what the gate wrote must be ignored.
+    npx --yes markdownlint-cli2@0.24.2
     # A gate that rewrites files would leave the course dirty.
     git diff --exit-code --stat
   )

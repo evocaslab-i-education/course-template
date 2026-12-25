@@ -10,5 +10,8 @@ globs:
   - "**/*.md"
 ignores:
   - ".venv/**"
+  # Written by `just check` and the builds (study packs are Markdown); git ignores them too.
+  - "build/**"
+  - "target/**"
   - ".worktrees/**"
   - "node_modules/**"
