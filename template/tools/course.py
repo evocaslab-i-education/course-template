@@ -18,6 +18,9 @@ Usage:
     course.py lock [--check]              write course.lock.json from the pins, or compare
     course.py links                       open the public `see` links without signing in
     course.py changelog TAG [SINCE]       the release section from the commits' `changelog:` lines
+    course.py roadmap check FILE          a roadmap over several courses (`roadmap/1`)
+    course.py roadmap lock FILE [--check] write the lock beside it, or compare
+    course.py roadmap site FILE [--out D] its page and the site of each course, in build/roadmap
 
 `check` reads only this folder, so it cannot prove that the lock tells the truth about a source;
 `lock --check` compares them (`--skip-unreadable`: only those this machine can read). `pin`, `lock`
@@ -39,6 +42,11 @@ from course_map import LOCK_NAME, load, load_all
 from course_markdown import QUIZ_FILE
 from course_mcp import serve_mcp, setup_text
 from course_quiz import draft
+from course_roadmap import build as build_roadmap
+from course_roadmap import check as check_roadmap
+from course_roadmap import lock_file
+from course_roadmap import lock_is_current as roadmap_lock_is_current
+from course_roadmap import write_lock as write_roadmap_lock
 from course_serve import DEFAULT_PORT, serve
 from course_site import build_site
 from course_sources import dead_links, git_bytes, lock_is_current, pin, write_lock
@@ -106,6 +114,49 @@ class Arguments(argparse.Namespace):
     json: bool = False
     setup: bool = False
     skip_unreadable: bool = False
+    action: str = ""
+    file: Path = Path()
+
+
+def add_roadmap(parser: argparse.ArgumentParser) -> None:
+    """Declare `roadmap check|lock|site FILE`."""
+    actions = parser.add_subparsers(dest="action", required=True)
+    for name, about in (
+        ("check", "refuse unknown blocks, loops and a wrong order"),
+        ("lock", "write the lock beside the roadmap from its pins"),
+        ("site", "build the page of the roadmap and the site of each course"),
+    ):
+        action = actions.add_parser(name, help=about)
+        _ = action.add_argument("file", type=Path, help="the roadmap, a YAML file")
+        if name == "lock":
+            _ = action.add_argument(
+                "--check", dest="compare", action="store_true", help="compare, write nothing"
+            )
+        if name == "site":
+            _ = action.add_argument("--out", type=Path, help="default: build/roadmap")
+            _ = action.add_argument(
+                "--strict", action="store_true", help="fail on a missing text or drawing"
+            )
+
+
+def run_roadmap(args: Arguments) -> int:
+    """Check, lock or build a roadmap."""
+    if args.action == "check":
+        errors = check_roadmap(args.file)
+        return report(errors, f"course roadmap check: {len(errors)} errors")
+    if args.action == "lock":
+        if args.compare:
+            lock = lock_file(args.file).name
+            differs = f"{lock} differs from the courses at their pins"
+            errors = [] if roadmap_lock_is_current(args.file) else [differs]
+            return report(errors, f"course roadmap lock: {len(errors)} errors")
+        write_roadmap_lock(args.file)
+        print(f"course roadmap lock: {lock_file(args.file)} follows the roadmap")
+        return 0
+    out = args.out or Path("build") / "roadmap"
+    count = build_roadmap(args.file, out, strict=args.strict)
+    print(f"roadmap: {count} courses in {out}")
+    return 0
 
 
 def report(errors: list[str], line: str) -> int:
@@ -185,6 +236,8 @@ def run_mcp(args: Arguments) -> int:
 
 def run_tool(args: Arguments) -> int:
     """Run a command that helps a learner or an author."""
+    if args.command == "roadmap":
+        return run_roadmap(args)
     if args.command == "pack":
         return run_pack(args)
     if args.command == "quiz":
@@ -239,6 +292,7 @@ def main(argv: list[str] | None = None) -> int:
     log = commands.add_parser("changelog", help="print a release section")
     _ = log.add_argument("tag")
     _ = log.add_argument("since", nargs="?", default="")
+    add_roadmap(commands.add_parser("roadmap", help="one goal over several courses"))
     args = parser.parse_args(argv, namespace=Arguments())
     if args.command == "site":
         out = args.out or args.root / "build" / "site"
@@ -250,7 +304,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(changelog(args.root, args.tag, args.since), end="")
         return 0
-    if args.command in {"pack", "quiz", "serve", "mcp"}:
+    if args.command in {"pack", "quiz", "serve", "mcp", "roadmap"}:
         return run_tool(args)
     if args.command == "lock":
         return run_lock(args.root, compare=args.compare, skip_unreadable=args.skip_unreadable)

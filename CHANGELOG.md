@@ -7,6 +7,8 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- `roadmap check|lock|site <file>`: one goal over several courses in one file (`roadmap/1`), built as a page that
+  links to the blocks, the technology tree and the quizzes of each course.
 - `check` warns about a word that texts for learners avoid, with the better one (`tools/course_terms.yaml`). A course
   adds words of its own or allows one with a reason under `terms` in `course.yaml`.
 - The site has a new design. The first page shows the course, one button (start, or go on at the next block), what is
