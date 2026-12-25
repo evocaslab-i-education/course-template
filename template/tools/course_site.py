@@ -1057,9 +1057,9 @@ def prepare(root: Path, out: Path) -> None:
 
 
 def served(content: bytes) -> bytes:
-    """Return a script or a style without its comments and indents: nobody downloads them."""
+    """Return a script or a style without comments, indents and empty lines."""
     lines = [line.lstrip(b" ") for line in content.splitlines(keepends=True)]
-    text = b"".join(line for line in lines if not line.startswith(b"//"))
+    text = b"".join(line for line in lines if line.strip() and not line.startswith(b"//"))
     # The scripts have no such comments; in a style they stand on lines of their own.
     return re.sub(rb"^\s*/\*.*?\*/\n", b"", text, flags=re.MULTILINE | re.DOTALL)
 
