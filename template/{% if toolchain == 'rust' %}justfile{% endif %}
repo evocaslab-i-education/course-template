@@ -22,6 +22,7 @@ hooks:
 check:
     uvx prek@0.5.12 run --all-files
     cargo test --workspace --locked
+    uv run --script tools/course.py fixes
     uv run --script tools/course.py lock --check --skip-unreadable
     uv run --script tools/course.py site
 

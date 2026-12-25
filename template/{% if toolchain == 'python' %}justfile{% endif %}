@@ -36,6 +36,7 @@ hooks:
 check:
     uv run prek run --all-files
     uv run pytest
+    uv run --script tools/course.py fixes
     uv run --script tools/course.py lock --check --skip-unreadable
     uv run --script tools/course.py site
 

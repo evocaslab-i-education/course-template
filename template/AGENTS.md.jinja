@@ -80,6 +80,10 @@ dev-flow: notes. The steps are in [docs/dev-flow.md](docs/dev-flow.md); the Atla
   goes into the gap, and check that a test fails while a gap is left: the tool cannot see either. The text of a block
   links to the file; it does not repeat the given code. In Rust allow `unreachable_code` and
   `clippy::diverging_sub_expression` for the file, as for `unused_variables`.
+- An exercise to fix gives code that runs and is wrong or does less than asked: `Exercise <n> (fix).`. Its tests are
+  marked as expected to fail, so the gate stays green: `@pytest.mark.xfail(raises=AssertionError)` (Python),
+  `#[ignore = "exercise"]` (Rust). `course.py fixes` in `just check` runs them all the same and refuses an exercise
+  with no failing test, so a published solution is found. A learner who solved one sees it refused there.
 - `just pack` refuses a block with a solution it can find: a solved exercise, a solution file, code under a heading
   "Solution", a code block in a hint, a second definition of an exercise function (in any file and at any depth, commented
   out too). It cannot find a solution that has no marker, no test and another name, a method in a subclass, or a method

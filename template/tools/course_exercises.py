@@ -7,6 +7,8 @@ The forms, the only ones the tool accepts:
   `raise NotImplementedError`.
 - Complete it: `Exercise <n> (complete).` and a body with given code and one gap or more, each a
   `todo!()` or a `raise NotImplementedError`. It is solved when no gap is left.
+- Fix it: `Exercise <n> (fix).` and a body that runs and is wrong or does less than asked. The
+  text cannot show whether it is solved: at least one test must fail (course_fixes.py).
 - Tests: `exercise_<n>...` (Rust) or `test_exercise_<n>...` (Python), in a test file with
   `exercise` in its name. Every exercise has a test and every such test has an exercise.
 
@@ -15,7 +17,7 @@ function in any file by its name (course_definitions.py). Not found: a solution 
 marker nor a test nor the name of an exercise, a method in a subclass or on a Rust type of the same
 name with other fields, a Rust `use ... as`, and given code of a `complete` exercise that says
 too much: a comment with the answer, or a gap that the code never reaches. A pack must not promise
-more than this.
+more than this. A pack also takes a `fix` exercise that someone has solved.
 """
 
 from __future__ import annotations
@@ -48,12 +50,12 @@ SOLUTION_TITLE = re.compile(r"(solutions?|answers?|розв.?яз(ок|ки)|в�
 # A comment or a docstring line that starts with the word, in the right form or not.
 LOOSE_MARK = re.compile(r"^[ \t]*(?:/{2,3}!?|/\*+|\*|#+|\"\"\"|''')[ \t]*Exercise\b", re.MULTILINE)
 RUST_MARK = re.compile(
-    r"^[ \t]*/// Exercise (\d+)( \(complete\))?\..*(?:\n[ \t]*///.*)*", re.MULTILINE
+    r"^[ \t]*/// Exercise (\d+)(?: \((complete|fix)\))?\..*(?:\n[ \t]*///.*)*", re.MULTILINE
 )
 RUST_FUNCTION = re.compile(r"[^{}]*?\bfn\s+(\w+)[^{}]*\{")
 RUST_STUB = re.compile(r"\s*todo!\(\);?\s*\}")
 RUST_GAP = re.compile(r"\btodo!\(\)")
-PYTHON_MARK = re.compile(r"Exercise (\d+)( \(complete\))?\.")
+PYTHON_MARK = re.compile(r"Exercise (\d+)(?: \((complete|fix)\))?\.")
 # A stub at the start of a line or a body, not the word in a string.
 STUB = re.compile(
     r"(?:^|\{)[ \t]*(?:(?:todo|unimplemented)!\(|raise NotImplementedError\b)", re.MULTILINE
@@ -79,8 +81,10 @@ class Exercise(NamedTuple):
     stubs: int
     # A part of the body is given: the form `Exercise <n> (complete).`.
     complete: bool = False
-    # That form without any given code.
+    # A form with given code, but without any.
     bare: bool = False
+    # Given code with a fault: the form `Exercise <n> (fix).`.
+    fix: bool = False
 
 
 def is_test(name: str) -> bool:
@@ -108,10 +112,11 @@ def rust_exercises(file: str, text: str) -> list[Exercise]:
     for mark in RUST_MARK.finditer(text):
         function = RUST_FUNCTION.match(text, mark.end())
         if function:
-            start, complete = function.end(), bool(mark[2])
+            start, form = function.end(), mark[2] or ""
+            complete, fix = form == "complete", form == "fix"
             end = body_end(plain, start)
             bare = RUST_STUB.match(text, start) is not None
-            solved = not (RUST_GAP.search(plain, start, end) if complete else bare)
+            solved = not (fix or (RUST_GAP.search(plain, start, end) if complete else bare))
             owner = owners.get(function.start(1), "")
             stubs = len(STUB.findall(text[start - 1 : end]))
             found.append(
@@ -123,7 +128,8 @@ def rust_exercises(file: str, text: str) -> list[Exercise]:
                     solved,
                     stubs,
                     complete,
-                    complete and bare,
+                    (complete or fix) and bare,
+                    fix,
                 )
             )
     return found
@@ -146,13 +152,14 @@ def python_exercises(file: str, text: str) -> list[Exercise]:
             continue
         mark = PYTHON_MARK.match(ast.get_docstring(node) or "")
         if mark:
-            complete, bare = bool(mark[2]), is_python_stub(node, tokens)
+            complete, fix = mark[2] == "complete", mark[2] == "fix"
+            bare = is_python_stub(node, tokens)
             gaps = [
                 item
                 for item in ast.walk(node)
                 if isinstance(item, ast.stmt) and is_not_implemented(item)
             ]
-            solved = not (gaps if complete else bare)
+            solved = not (fix or (gaps if complete else bare))
             body = "\n".join(lines[node.lineno - 1 : node.end_lineno])
             found.append(
                 Exercise(
@@ -163,7 +170,8 @@ def python_exercises(file: str, text: str) -> list[Exercise]:
                     solved,
                     len(STUB.findall(body)),
                     complete,
-                    complete and bare,
+                    (complete or fix) and bare,
+                    fix,
                 )
             )
     return found
@@ -213,17 +221,17 @@ def exercises(files: dict[str, bytes]) -> tuple[list[Exercise], list[str]]:
             continue
         if loose != len(here):
             form = (
-                "in the form `Exercise <n>.` or `Exercise <n> (complete).` on a function"
-                " (see tools/course_exercises.py)"
+                "in the form `Exercise <n>.`, `Exercise <n> (complete).` or"
+                " `Exercise <n> (fix).` on a function (see tools/course_exercises.py)"
             )
             problems.append(f"{name}: {loose} exercise comments, but {len(here)} {form}")
         elif len(STUB.findall(text)) > sum(item.stubs for item in here if not item.solved):
             problems.append(f"{name}: a stub without the marker `Exercise <n>.`")
-        problems += [
-            f"{name}: exercise {item.number} gives no code: leave out `(complete)`"
-            for item in here
-            if item.bare
-        ]
+        for item in here:
+            if item.bare:
+                form = "fix" if item.fix else "complete"
+                gives = f"{name}: exercise {item.number} gives no code"
+                problems.append(f"{gives}: leave out `({form})`")
         found += here
     return found, problems
 
@@ -324,7 +332,7 @@ def defined_in_file(
         # An exercise that is solved or has given code is its own first definition;
         # `exercise ... is solved` names a solved one.
         first = sum(
-            (item.solved or item.complete) and item.name == exercise.name
+            (item.solved or item.complete or item.fix) and item.name == exercise.name
             for item in marked
             if own and item.file == name
         )
