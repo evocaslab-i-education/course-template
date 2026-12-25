@@ -31,11 +31,11 @@
     return pinned.map((fixed, at) => (fixed ? at : free[next++]));
   };
 
-  // The entry at `at` comes again after at least three others. With fewer left it comes once more at the end of
-  // the run.
+  // The entry at `at` comes once more in this run, after at least three others, or at the end with fewer left.
+  // Wrong on that second try, it waits for tomorrow: the run always ends.
   const repeat = (turns, at) => {
-    if (turns.length - at - 1 >= 3) turns.splice(at + 4, 0, turns[at]);
-    else if (turns.indexOf(turns[at]) === at) turns.push(turns[at]);
+    // A splice past the end appends.
+    if (turns.indexOf(turns[at]) === at) turns.splice(at + 4, 0, turns[at]);
   };
 
   if (typeof module !== "undefined") module.exports = { order, repeat };

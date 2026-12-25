@@ -7,6 +7,7 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- A quiz run ends even when every answer is wrong: a wrong question comes back once in the run, then tomorrow.
 - A course's workflows pin the `just` version and call `check.yml` with the self-repository form `$/`, and
   `needs.yaml` no longer tells anyone to pipe a download into a shell.
 - `tree.json` (`course-tree/1`) also holds the paths, a `version` per block, the course's `commit` and the version of
