@@ -147,6 +147,7 @@ def test_hints_come_one_at_a_time(root: Path, capsys: pytest.CaptureFixture[str]
     status, again = run(root, capsys, "hint", "one/1")
     assert status == 0
     assert "no more hints" in again
+    assert "One more hint" not in run(root, capsys, "check", "one/1")[1]
 
 
 def test_a_hint_with_a_solution_is_not_shown(root: Path, capsys: pytest.CaptureFixture[str]) -> None:

@@ -256,6 +256,13 @@ class Work:
         except (RefusedError, OSError) as error:
             self.unsaved = str(error)
 
+    def hints(self, target: Target) -> int:
+        """Return how many hints an exercise has."""
+        name = f"{HINTS}.{self.lang}.md"
+        items = study_items(target.files.get(name, b"").decode("utf-8", errors="replace"))
+        at = target.item.number
+        return len(items[at - 1].parts) if 1 <= at <= len(items) else 0
+
     def hint(self, target: Target, number: int) -> str:
         """Return hint `number` of an exercise, from 1; why there is none otherwise."""
         name = f"{HINTS}.{self.lang}.md"
@@ -328,7 +335,8 @@ class Work:
             lines.append(self.say["go_on"].format(tool=TOOL))
         else:
             lines.append(self.hint(first, max(self.shown(first), 1)))
-            lines.append(self.say["more"].format(tool=TOOL, exercise=first.name))
+            if self.shown(first) < self.hints(first):
+                lines.append(self.say["more"].format(tool=TOOL, exercise=first.name))
         return int(first is not None), lines
 
     def next_lines(self) -> list[str]:
@@ -349,10 +357,7 @@ class Work:
         target = next((t for t in targets if not self.passed(t, events)), targets[0])
         shown = self.shown(target)
         lines = [self.title(target), self.hint(target, shown + 1)]
-        at = target.item.number
-        name = f"{HINTS}.{self.lang}.md"
-        items = study_items(target.files.get(name, b"").decode("utf-8", errors="replace"))
-        if 1 <= at <= len(items) and shown >= len(items[at - 1].parts) > 0:
+        if 0 < self.hints(target) <= shown:
             lines.append(self.say["no_more"])
         return lines
 
