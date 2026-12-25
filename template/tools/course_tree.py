@@ -1,7 +1,8 @@
 """The technology tree of a course: its blocks and all they require, also in linked courses.
 
 `tree.json` is the data; the page is a list by steps that needs no script, with a drawing above it.
-The file is a contract for programs that host a course: `docs/tree-format.md` of the course template.
+The file is a contract for programs that host a course: see `docs/tree-format.md` of the course
+template.
 """
 
 from __future__ import annotations
@@ -30,7 +31,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 TREE_FORMAT = "course-tree/1"
-# The version of the course tool; a test keeps it equal to the one in pyproject.toml of the template.
+# The version of the course tool; a test keeps it equal to the `version` of the template's package.
 TOOL_VERSION = "0.1.0"
 # The drawing, in pixels.
 BOX_WIDTH, BOX_HEIGHT, GAP_X, GAP_Y, MARGIN = 158, 64, 14, 44, 12
@@ -123,9 +124,7 @@ def steps(requires: dict[str, list[str]]) -> dict[str, int]:
     return found
 
 
-def tree_data(
-    courses: Courses, url: Callable[[Node, str], str], commit: str | None = None
-) -> Tree:
+def tree_data(courses: Courses, url: Callable[[Node, str], str], commit: str | None = None) -> Tree:
     """Return the tree of a course; `url` gives the page of a block in a language."""
     nodes = closure(courses, all_refs(courses[""]))
     names = identities(courses, nodes)

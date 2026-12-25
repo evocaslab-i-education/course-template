@@ -433,7 +433,11 @@ def warm_up(site: SiteBuild, node: Node, lang: str, up: str) -> tuple[str, list[
     target = found[0]
     course, block = site.courses[target[0]], cast("Block", find_block(site.courses, target))
     placed = Placed(
-        quiz, progress_key(course, block), old_keys(course, block), "", block_url(site, target, lang)
+        quiz,
+        progress_key(course, block),
+        old_keys(course, block),
+        "",
+        block_url(site, target, lang),
     )
     link = block_link(site, target, lang, up)
     return warm_section(placed, lang, link, RENDER), warm_questions(quiz)
