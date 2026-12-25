@@ -7,6 +7,8 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- `tree.json` (`course-tree/1`) also holds the paths, a `version` per block, the course's `commit` and the version of
+  the tool, and is a documented contract (`docs/tree-format.md` of the template). Older readers keep working.
 - The course tool parses on Python 3.12 again, as it declares (three files needed 3.14). A Python course formats
   `tools/` for 3.12, and `just parse` of the template checks it.
 - The words of the tool are one file per language (`tools/course_words/`), and no other file holds text for learners.

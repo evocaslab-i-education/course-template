@@ -1,0 +1,124 @@
+{
+  "format": "course-tree/1",
+  "course": "demo",
+  "tool": "0.1.0",
+  "commit": "0123456789abcdef0123456789abcdef01234567",
+  "paths": [
+    {
+      "id": "standard",
+      "title": {
+        "uk": "Стандартний",
+        "en": "Standard"
+      },
+      "blocks": [
+        "one",
+        "two"
+      ]
+    }
+  ],
+  "skills": {
+    "one": {
+      "uk": "Перше",
+      "en": "First"
+    },
+    "two": {
+      "uk": "two",
+      "en": "two"
+    },
+    "extra": {
+      "uk": "extra",
+      "en": "extra"
+    }
+  },
+  "nodes": [
+    {
+      "id": "one",
+      "progress": "demo/one",
+      "was": [],
+      "course": "demo",
+      "title": {
+        "uk": "one UK",
+        "en": "one EN"
+      },
+      "kind": "lesson",
+      "version": 1,
+      "level": 1,
+      "status": "draft",
+      "step": 1,
+      "requires": [],
+      "importance": "core",
+      "needed_by": [],
+      "provides": [
+        "one"
+      ],
+      "url": {
+        "uk": "blocks/one/uk.html",
+        "en": "blocks/one/en.html"
+      }
+    },
+    {
+      "id": "two",
+      "progress": "demo/two",
+      "was": [
+        "demo/second"
+      ],
+      "course": "demo",
+      "title": {
+        "uk": "two UK",
+        "en": "two EN"
+      },
+      "kind": "lesson",
+      "version": 2,
+      "level": 1,
+      "status": "draft",
+      "step": 2,
+      "requires": [
+        "one"
+      ],
+      "importance": "core",
+      "needed_by": [],
+      "provides": [
+        "two"
+      ],
+      "url": {
+        "uk": "blocks/two/uk.html",
+        "en": "blocks/two/en.html"
+      }
+    },
+    {
+      "id": "extra",
+      "progress": "demo/extra",
+      "was": [],
+      "course": "demo",
+      "title": {
+        "uk": "extra UK",
+        "en": "extra EN"
+      },
+      "kind": "lesson",
+      "version": 1,
+      "level": 1,
+      "status": "draft",
+      "step": 2,
+      "requires": [
+        "one"
+      ],
+      "importance": "optional",
+      "needed_by": [
+        {
+          "block": "two",
+          "when": {
+            "uk": "Коли треба швидше.",
+            "en": "You need it faster."
+          }
+        }
+      ],
+      "provides": [
+        "extra"
+      ],
+      "url": {
+        "uk": "blocks/extra/uk.html",
+        "en": "blocks/extra/en.html"
+      }
+    }
+  ]
+}

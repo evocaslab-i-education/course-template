@@ -369,6 +369,7 @@ class SiteBuild(NamedTuple):
     quizzes: dict[str, list[Placed]]
     # The names in the learner's log of every block that has a page, also their old ones.
     blocks: set[str]
+    commit: str | None
 
 
 def site_pack(site: SiteBuild, node: Node, lang: str) -> str | None:
@@ -502,10 +503,24 @@ def again_note(site: SiteBuild, node: Node, lang: str, up: str) -> str:
     return f"<p>{text}</p>\n"
 
 
+def head_commit(root: Path) -> str | None:
+    """Return the commit that a course is built from.
+
+    None without a repository of its own, or with changes that the commit does not hold.
+    """
+    top = git_bytes(root, "rev-parse", "--show-toplevel")
+    if top is None or Path(top.decode("utf-8").strip()).resolve() != root.resolve():
+        return None
+    head = git_bytes(root, "rev-parse", "--verify", "HEAD")
+    if head is None or git_bytes(root, "status", "--porcelain") != b"":
+        return None
+    return head.decode("ascii").strip()
+
+
 def write_tree(site: SiteBuild) -> None:
     """Write the technology tree: tree.json and a page per language."""
     course = site.courses[""]
-    tree = tree_data(site.courses, lambda node, lang: block_url(site, node, lang))
+    tree = tree_data(site.courses, lambda node, lang: block_url(site, node, lang), site.commit)
     text = json.dumps(tree, ensure_ascii=False, indent=2) + "\n"
     _ = (site.out / "tree.json").write_text(text, encoding="utf-8")
     program = atlas(strict=site.strict)
@@ -658,6 +673,8 @@ def build(root: Path, out: Path, *, strict: bool = False) -> tuple[SiteBuild, in
     problems = catalogue_problems(courses) if strict else []
     if problems:
         raise SystemExit("\n".join(problems))
+    # Before the site is written: its own files must not count as changes.
+    commit = head_commit(root)
     prepare(root, out)
     texts = shared_texts(courses, out, strict=strict)
     wanted = [node for node in closure(courses, all_refs(course)) if node[0]]
@@ -667,7 +684,7 @@ def build(root: Path, out: Path, *, strict: bool = False) -> tuple[SiteBuild, in
     shared = {
         text_url(*node, lang): f"{shared_folder(courses, node)}/{lang}.html" for node, lang in texts
     }
-    site = SiteBuild(root, out, courses, shared, strict, {}, set())
+    site = SiteBuild(root, out, courses, shared, strict, {}, set(), commit)
     pages = len(texts) + write_blocks(site, texts)
     pages += write_due(site)
     write_tree(site)
