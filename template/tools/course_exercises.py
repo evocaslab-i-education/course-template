@@ -1,17 +1,21 @@
 """The exercises of a block: one written form, what breaks it, and which exercises are solved.
 
-The form, the only one the tool accepts:
+The forms, the only ones the tool accepts:
 
-- Rust: a doc comment `/// Exercise <n>.` on a function whose body is only `todo!()`.
-- Python: a function whose docstring starts with `Exercise <n>.` and whose body is only
+- Write it. Rust: a doc comment `/// Exercise <n>.` on a function whose body is only `todo!()`.
+  Python: a function whose docstring starts with `Exercise <n>.` and whose body is only
   `raise NotImplementedError`.
+- Complete it: `Exercise <n> (complete).` and a body with given code and one gap or more, each a
+  `todo!()` or a `raise NotImplementedError`. It is solved when no gap is left.
 - Tests: `exercise_<n>...` (Rust) or `test_exercise_<n>...` (Python), in a test file with
   `exercise` in its name. Every exercise has a test and every such test has an exercise.
 
 So a solution without the marker is found by its test, and a second definition of an exercise
 function in any file by its name (course_definitions.py). Not found: a solution that has neither a
 marker nor a test nor the name of an exercise, a method in a subclass or on a Rust type of the same
-name with other fields, and a Rust `use ... as`. A pack must not promise more than this.
+name with other fields, a Rust `use ... as`, and given code of a `complete` exercise that says
+too much: a comment with the answer, or a gap that the code never reaches. A pack must not promise
+more than this.
 """
 
 from __future__ import annotations
@@ -26,6 +30,8 @@ from typing import NamedTuple
 from course_definitions import (
     Definition,
     Rebound,
+    blanked,
+    body_end,
     definitions,
     is_not_implemented,
     python_rebound,
@@ -41,10 +47,13 @@ SOLUTION_NAME = re.compile(
 SOLUTION_TITLE = re.compile(r"(solutions?|answers?|розв.?яз(ок|ки)|відповід[ьі])\b", re.IGNORECASE)
 # A comment or a docstring line that starts with the word, in the right form or not.
 LOOSE_MARK = re.compile(r"^[ \t]*(?:/{2,3}!?|/\*+|\*|#+|\"\"\"|''')[ \t]*Exercise\b", re.MULTILINE)
-RUST_MARK = re.compile(r"^[ \t]*/// Exercise (\d+)\..*(?:\n[ \t]*///.*)*", re.MULTILINE)
+RUST_MARK = re.compile(
+    r"^[ \t]*/// Exercise (\d+)( \(complete\))?\..*(?:\n[ \t]*///.*)*", re.MULTILINE
+)
 RUST_FUNCTION = re.compile(r"[^{}]*?\bfn\s+(\w+)[^{}]*\{")
 RUST_STUB = re.compile(r"\s*todo!\(\);?\s*\}")
-PYTHON_MARK = re.compile(r"Exercise (\d+)\.")
+RUST_GAP = re.compile(r"\btodo!\(\)")
+PYTHON_MARK = re.compile(r"Exercise (\d+)( \(complete\))?\.")
 # A stub at the start of a line or a body, not the word in a string.
 STUB = re.compile(
     r"(?:^|\{)[ \t]*(?:(?:todo|unimplemented)!\(|raise NotImplementedError\b)", re.MULTILINE
@@ -66,6 +75,12 @@ class Exercise(NamedTuple):
     # The type or class of a method, else "": `add` and `fmt` belong to many types.
     owner: str
     solved: bool
+    # The stubs of its body that `STUB` finds.
+    stubs: int
+    # A part of the body is given: the form `Exercise <n> (complete).`.
+    complete: bool = False
+    # That form without any given code.
+    bare: bool = False
 
 
 def is_test(name: str) -> bool:
@@ -88,13 +103,29 @@ def exercise_tests(files: dict[str, bytes]) -> list[str]:
 def rust_exercises(file: str, text: str) -> list[Exercise]:
     """Return the marked functions of a Rust file."""
     owners = {item.at: item.owner for item in rust_definitions(text)}
+    plain = blanked(text)
     found: list[Exercise] = []
     for mark in RUST_MARK.finditer(text):
         function = RUST_FUNCTION.match(text, mark.end())
         if function:
-            solved = RUST_STUB.match(text, function.end()) is None
+            start, complete = function.end(), bool(mark[2])
+            end = body_end(plain, start)
+            bare = RUST_STUB.match(text, start) is not None
+            solved = not (RUST_GAP.search(plain, start, end) if complete else bare)
             owner = owners.get(function.start(1), "")
-            found.append(Exercise(file, int(mark[1]), function[1], owner, solved))
+            stubs = len(STUB.findall(text[start - 1 : end]))
+            found.append(
+                Exercise(
+                    file,
+                    int(mark[1]),
+                    function[1],
+                    owner,
+                    solved,
+                    stubs,
+                    complete,
+                    complete and bare,
+                )
+            )
     return found
 
 
@@ -103,6 +134,7 @@ def python_exercises(file: str, text: str) -> list[Exercise]:
     found: list[Exercise] = []
     tree = ast.parse(text)
     tokens = list(tokenize.generate_tokens(io.StringIO(text).readline))
+    lines = text.split("\n")
     owners = {
         item: node.name
         for node in ast.walk(tree)
@@ -114,8 +146,26 @@ def python_exercises(file: str, text: str) -> list[Exercise]:
             continue
         mark = PYTHON_MARK.match(ast.get_docstring(node) or "")
         if mark:
-            solved = not is_python_stub(node, tokens)
-            found.append(Exercise(file, int(mark[1]), node.name, owners.get(node, ""), solved))
+            complete, bare = bool(mark[2]), is_python_stub(node, tokens)
+            gaps = [
+                item
+                for item in ast.walk(node)
+                if isinstance(item, ast.stmt) and is_not_implemented(item)
+            ]
+            solved = not (gaps if complete else bare)
+            body = "\n".join(lines[node.lineno - 1 : node.end_lineno])
+            found.append(
+                Exercise(
+                    file,
+                    int(mark[1]),
+                    node.name,
+                    owners.get(node, ""),
+                    solved,
+                    len(STUB.findall(body)),
+                    complete,
+                    complete and bare,
+                )
+            )
     return found
 
 
@@ -162,10 +212,18 @@ def exercises(files: dict[str, bytes]) -> tuple[list[Exercise], list[str]]:
             problems.append(f"{name}: cannot be read ({error.msg})")
             continue
         if loose != len(here):
-            form = "in the form `Exercise <n>.` on a function (see tools/course_exercises.py)"
+            form = (
+                "in the form `Exercise <n>.` or `Exercise <n> (complete).` on a function"
+                " (see tools/course_exercises.py)"
+            )
             problems.append(f"{name}: {loose} exercise comments, but {len(here)} {form}")
-        elif len(STUB.findall(text)) > sum(not item.solved for item in here):
+        elif len(STUB.findall(text)) > sum(item.stubs for item in here if not item.solved):
             problems.append(f"{name}: a stub without the marker `Exercise <n>.`")
+        problems += [
+            f"{name}: exercise {item.number} gives no code: leave out `(complete)`"
+            for item in here
+            if item.bare
+        ]
         found += here
     return found, problems
 
@@ -263,9 +321,10 @@ def defined_in_file(
     names: set[str] = set()
     for exercise in marked:
         own = exercise.file == name
-        # A solved exercise is its own first definition; `exercise ... is solved` names it.
+        # An exercise that is solved or has given code is its own first definition;
+        # `exercise ... is solved` names a solved one.
         first = sum(
-            item.solved and item.name == exercise.name
+            (item.solved or item.complete) and item.name == exercise.name
             for item in marked
             if own and item.file == name
         )

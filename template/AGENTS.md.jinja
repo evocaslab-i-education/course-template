@@ -70,10 +70,16 @@ dev-flow: notes. The steps are in [docs/dev-flow.md](docs/dev-flow.md); the Atla
 - `self-check.<lang>.md`: `##` a question, then one `###` answer. `hints.<lang>.md`: `##` an exercise, then `###`
   hints, two or more, from a nudge to the last step before the code, never the code. Both exist in every language with
   the same questions; a `quiz.yaml` can take the place of the self-check. `just course` warns what a `draft` lesson or practice lacks and refuses a `ready` one.
-- An exercise has one form. Rust: a doc comment `/// Exercise <n>.` on a function whose body is only `todo!()`. Python: a
+- An exercise to write has one form. Rust: a doc comment `/// Exercise <n>.` on a function whose body is only `todo!()`. Python: a
   docstring that starts with `Exercise <n>.` and a body that is only `raise NotImplementedError`. Its test is
   `exercise_<n>_..` (Rust) or `test_exercise_<n>_..` (Python) in a test file with `exercise` in the name.
   `just course` refuses an exercise without a test and a test without a marked exercise.
+- An exercise to complete gives a part of the body: `Exercise <n> (complete).`, then given code with one gap or more, each
+  a `todo!()` or a `raise NotImplementedError`. It is solved when no gap is left. Use it first for a new idea, before an
+  exercise to write: the given steps show the way, the gap is the new step. Say each step in a short comment, never what
+  goes into the gap, and check that a test fails while a gap is left: the tool cannot see either. The text of a block
+  links to the file; it does not repeat the given code. In Rust allow `unreachable_code` and
+  `clippy::diverging_sub_expression` for the file, as for `unused_variables`.
 - `just pack` refuses a block with a solution it can find: a solved exercise, a solution file, code under a heading
   "Solution", a code block in a hint, a second definition of an exercise function (in any file and at any depth, commented
   out too). It cannot find a solution that has no marker, no test and another name, a method in a subclass, or a method
