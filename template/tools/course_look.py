@@ -310,9 +310,10 @@ def contents(entries: list[Entry], lang: str) -> str:
     if items[steps:]:
         lists += f'<ol class="rest">{"".join(items[steps:])}</ol>'
     title = words("site", lang)["contents"]
+    # The box around it spans the lesson, so on a wide screen the list starts at its top.
     return (
-        f'<details class="contents"><summary>{title}</summary>\n'
-        f'<nav aria-label="{html.escape(title)}">{lists}</nav></details>\n'
+        f'<div class="beside"><details class="contents"><summary>{title}</summary>\n'
+        f'<nav aria-label="{html.escape(title)}">{lists}</nav></details></div>\n'
     )
 
 
