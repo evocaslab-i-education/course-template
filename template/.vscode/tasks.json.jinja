@@ -1,0 +1,90 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "course: check this exercise",
+      "type": "process",
+      "command": "uv",
+      "args": ["run", "--quiet", "--script", "tools/course.py", "check", "${relativeFile}"],
+      "group": { "kind": "build", "isDefault": true },
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": {
+        "owner": "course",
+        "fileLocation": ["relative", "${workspaceFolder}"],
+        "pattern": { "regexp": "^(blocks/.+?):(\\d+): (.*)$", "file": 1, "line": 2, "message": 3 }
+      }
+    },
+    {
+      "label": "course: hint for this exercise",
+      "type": "process",
+      "command": "uv",
+      "args": ["run", "--quiet", "--script", "tools/course.py", "hint", "${relativeFile}"],
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "course: next exercise",
+      "type": "process",
+      "command": "uv",
+      "args": ["run", "--quiet", "--script", "tools/course.py", "next"],
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+{% if toolchain == 'python' %}    {
+      "label": "uv sync",
+      "type": "shell",
+      "command": "uv sync --locked",
+      "problemMatcher": []
+    },
+    {
+      "label": "ruff: check",
+      "type": "shell",
+      "command": "uv run ruff check --fix .",
+      "problemMatcher": []
+    },
+    {
+      "label": "ruff: format",
+      "type": "shell",
+      "command": "uv run ruff format .",
+      "problemMatcher": []
+    },
+    {
+      "label": "ruff: check and format",
+      "dependsOrder": "sequence",
+      "dependsOn": ["ruff: check", "ruff: format"],
+      "problemMatcher": []
+    },
+    {
+      "label": "basedpyright",
+      "type": "shell",
+      "command": "uv run basedpyright",
+      "problemMatcher": []
+    },
+    {
+      "label": "pytest",
+      "type": "shell",
+      "command": "uv run pytest",
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+{% else %}    {
+      "label": "cargo: test",
+      "type": "shell",
+      "command": "cargo test --workspace --locked",
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "cargo: format",
+      "type": "shell",
+      "command": "cargo fmt --all",
+      "problemMatcher": []
+    },
+{% endif %}    {
+      "label": "just check",
+      "type": "shell",
+      "command": "just check",
+      "problemMatcher": []
+    }
+  ]
+}

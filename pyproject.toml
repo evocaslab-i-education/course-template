@@ -53,6 +53,7 @@ bypass-selection = true
 "template/tools/course_quiz.py" = "course_quiz.py"
 "template/tools/course_roadmap.py" = "course_roadmap.py"
 "template/tools/course_rounds.py" = "course_rounds.py"
+"template/tools/course_run.py" = "course_run.py"
 "template/tools/course_serve.py" = "course_serve.py"
 "template/tools/course_site.py" = "course_site.py"
 "template/tools/course_sources.py" = "course_sources.py"

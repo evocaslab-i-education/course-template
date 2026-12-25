@@ -496,13 +496,18 @@ class Course:
         if pick is not None:
             event["pick"] = pick
         events.append(event)
+        self.save(log)
+        return True
+
+    def save(self, log: dict[str, object]) -> None:
+        """Write the progress file whole, its events in order; call it only under the lock."""
+        events = cast("list[dict[str, object]]", log["events"])
         events.sort(key=lambda one: (str(one.get("at")), str(one.get("id"))))
         path = self.inside(PROGRESS)
         new = path.with_name(f".{path.name}.{secrets.token_hex(8)}")
         with new.open("x", encoding="utf-8", newline="") as file:
             _ = file.write(canonical(log) + "\n")
         _ = new.replace(path)
-        return True
 
     def submit_answer(self, arguments: dict[str, object]) -> str:
         """Record a try, then return the verdict and the answer."""
