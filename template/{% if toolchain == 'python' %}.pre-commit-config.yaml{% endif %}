@@ -9,6 +9,7 @@ exclude: |
     \.worktrees/.*|
     build/.*|
     target/.*|
+    \.idea/.*|
     uv\.lock|
     Cargo\.lock
     )$
