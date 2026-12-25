@@ -173,11 +173,11 @@ blockquote > :last-child { margin-block-end: 0; }
 }
 @media (min-width: 72rem) {
   /* It stands in the margin of the text, so the text does not move. */
-  .contents { position: sticky; inset-block-start: calc(var(--bar) + 1rem); float: inline-start;
-    width: 16rem; margin: 0 0 0 -19rem; max-height: calc(100vh - var(--bar) - 2rem); overflow-y: auto; border: 0;
-    font-size: 0.93rem; }
+  .beside { position: absolute; inset-block: 0; inset-inline-start: -19rem; width: 16rem; }
+  .contents { position: sticky; inset-block-start: calc(var(--bar) + 1rem); margin: 0;
+    max-height: calc(100vh - var(--bar) - 2rem); overflow-y: auto; border: 0; font-size: 0.93rem; }
   .contents :is(summary, ol) { padding-inline: 0; }
-  .lesson { margin-inline: 19rem auto; }
+  .lesson { position: relative; margin-inline: 19rem auto; }
 }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
