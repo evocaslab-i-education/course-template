@@ -247,6 +247,47 @@ tree:
   optional: Optional
   when: Open it when
   note: optional
+  choose: 'Choose a block in the drawing, or "Show the way" in the list: its path lights up.'
+  way: Show the way
+  way_title: The way to this block
+  way_none: Nothing is missing.
+  on_way: 'On the way: {number}'
+  way_done: 'Needed, done'
+  way_after: Opens after it
+  opens: Opens
+  open: Open the block
+  close: Close
+around:
+  around: What stands before and after this block
+  needs: You need first
+  here: This block
+  opens: It opens
+  nothing: Nothing, you can start right away.
+  end: No further block.
+  more: 'All of them, {count} more'
+  tree: Show it in the tree
+  opened: What this block opens
+  now: You can now start
+  also: Also needs
+  still: 'Still needs: {blocks}'
+  later: Later
+news:
+  news: What is new
+  intro: 'What changed in the blocks of this course, the newest first. A mark "done" stays, whatever changes.'
+  fix: Fix
+  fix_do: nothing to do
+  added: Added
+  added_do: worth a look
+  changed: Changed
+  changed_do: repeat this part
+  version: 'Version {number}'
+  history: Versions of this block
+  updated: Updated since you finished it
+  badge: Updated
+  kept: The block stays done.
+  seen: I have seen this
+  count: 'Blocks you finished that changed since then: {count}'
+  all: See what changed
 tutor:
   ask: Ask the local model
   wait: The model is reading your answer. This can take a minute.

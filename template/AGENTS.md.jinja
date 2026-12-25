@@ -52,6 +52,11 @@ dev-flow: notes. The steps are in [docs/dev-flow.md](docs/dev-flow.md); the Atla
   `deepens: {block: <first>, adds: {<lang>: ...}}` and requires the first, directly or not. `adds` names what the first
   left out; both pages and packs show it. The first text may leave things out, never say something the later one takes
   back. Put another block between the two, and give the first a `quiz.yaml`.
+- When a learner who finished a block should hear of a change, raise its `version` and add an entry to its `changes` in
+  the same commit: `{version: 2, date: 2026-12-25, kind: changed, text: {<lang>: ...}}`, one sentence per language.
+  `kind`: `fix` (nothing to do), `added` (worth a look), `changed` (repeat this part). Keep the older entries: every
+  version above 1 has one, and `check` refuses a version without. The site tells those who finished an earlier version
+  and lists all on "What is new"; a finished mark is never taken away. A typo raises nothing.
 - `quiz.yaml` (`format: quiz/1`): `questions`, each with `id` (never renamed or reused), `prompt`, `choices` (`id`,
   `correct`, `text`, `why`, optional `pin`) and optional `rev`, `section` (the number of the `##` part of the text),
   `kind` (recall, apply, predict), `code`, `shuffle`. Texts are one per language, side by side. Raise `rev` when a

@@ -11,8 +11,10 @@ import html
 import textwrap
 from typing import TYPE_CHECKING, NamedTuple, TypedDict, cast
 
+from course_changes import changes_of, updated_badge
 from course_map import (
     Block,
+    Change,
     Course,
     Courses,
     Moment,
@@ -53,6 +55,8 @@ class TreeNode(TypedDict):
     kind: str
     # The `version` of the block, 1 when it names none.
     version: int
+    # What its versions changed, the newest first.
+    changes: list[Change]
     level: int
     status: str
     step: int
@@ -92,6 +96,13 @@ class Place(NamedTuple):
 
     x: float
     y: float
+
+
+class About(NamedTuple):
+    """What the panel of a chosen block says beside the tree's own data."""
+
+    goal: str
+    time: str
 
 
 def progress_key(course: Course, block: Block) -> str:
@@ -184,6 +195,7 @@ def tree_data(courses: Courses, url: Callable[[Node, str], str], commit: str | N
                 "title": {lang: block["title"].get(lang, block["id"]) for lang in languages},
                 "kind": block["kind"],
                 "version": block.get("version", 1),
+                "changes": changes_of(block),
                 "level": block["level"],
                 "status": block["status"],
                 "step": order[name],
@@ -234,6 +246,14 @@ def layout(tree: Tree) -> dict[str, Place]:
     }
 
 
+def ends(start: TreeNode, end: TreeNode) -> str:
+    """Return the blocks that a line joins as attributes for the script."""
+    return (
+        f' data-block-from="{html.escape(start["progress"])}"'
+        f' data-block-to="{html.escape(end["progress"])}"'
+    )
+
+
 def useful_line(start: Place, end: Place) -> str:
     """Return the dashed line from a block to an optional one that it makes useful.
 
@@ -261,6 +281,7 @@ def drawing(tree: Tree, lang: str) -> str:
         return ""
     width = max(place.x for place in places.values()) + BOX_WIDTH + MARGIN
     height = max(place.y for place in places.values()) + BOX_HEIGHT + MARGIN
+    by_id = {node["id"]: node for node in tree["nodes"]}
     lines: list[str] = []
     boxes: list[str] = []
     for node in tree["nodes"]:
@@ -269,9 +290,8 @@ def drawing(tree: Tree, lang: str) -> str:
             start = places[name]
             x1, y1, x2 = start.x + BOX_WIDTH / 2, start.y + BOX_HEIGHT, x + BOX_WIDTH / 2
             bend = GAP_Y / 2
-            lines.append(
-                f'<path d="M{x1:g} {y1:g}C{x1:g} {y1 + bend:g} {x2:g} {y - bend:g} {x2:g} {y:g}"/>'
-            )
+            curve = f"M{x1:g} {y1:g}C{x1:g} {y1 + bend:g} {x2:g} {y - bend:g} {x2:g} {y:g}"
+            lines.append(f'<path d="{curve}"{ends(by_id[name], node)}/>')
         optional = node["importance"] == OPTIONAL
         lines += [useful_line(places[m["block"]], Place(x, y)) for m in node["needed_by"]]
         title = textwrap.wrap(
@@ -322,7 +342,7 @@ def optional_line(by_id: dict[str, TreeNode], node: TreeNode, lang: str) -> str:
     return f'<p><span class="ui-badge">{say["optional"]}</span>{when}</p>'
 
 
-def list_item(tree: Tree, node: TreeNode, lang: str) -> str:
+def list_item(tree: Tree, node: TreeNode, lang: str, about: About) -> str:
     """Return one block of the list: its link, what it needs and gives, and its state."""
     say = words("tree", lang)
     by_id = {item["id"]: item for item in tree["nodes"]}
@@ -331,8 +351,12 @@ def list_item(tree: Tree, node: TreeNode, lang: str) -> str:
     parts = [
         f'<a class="title" href="{html.escape(node["url"][lang])}">{title}</a>',
         '<span class="state" hidden></span>',
+        updated_badge(lang),
+        '<span class="ui-badge relation" hidden></span>',
     ]
     details: list[str] = []
+    if about.time:
+        details.append(f'<span class="time">{html.escape(about.time)}</span>')
     if node["course"] != tree["course"]:
         details.append(f"{say['course']}: {html.escape(node['course'])}")
     if needs:
@@ -351,12 +375,17 @@ def list_item(tree: Tree, node: TreeNode, lang: str) -> str:
         f'<span class="only-read">: {title}</span></label>'
     )
     parts.append(label)
+    if about.goal:
+        # The panel shows it; the page of the block starts with it.
+        parts.append(f'<p class="goal" hidden>{html.escape(about.goal)}</p>')
+    name = f'<span class="only-read">: {title}</span>'
+    parts.append(f'<button type="button" class="ui-chip way" hidden>{say["way"]}{name}</button>')
     required = html.escape(" ".join(n["progress"] for n in needs))
     was = was_data(node["was"])
     was += " data-optional" if node["importance"] == OPTIONAL else ""
     return (
-        f'<li class="ui-card" data-block="{html.escape(node["progress"])}"'
-        f' data-needs="{required}"{was}>'
+        f'<li class="ui-card" id="block-{html.escape(node["id"])}"'
+        f' data-block="{html.escape(node["progress"])}" data-needs="{required}"{was}>'
         f"{''.join(parts)}</li>"
     )
 
@@ -383,12 +412,38 @@ def key_lines(tree: Tree, lang: str) -> str:
     return f'{start}<ul class="legend" hidden>{marks}</ul>\n'
 
 
-def tree_body(tree: Tree, lang: str, picture: str) -> str:
-    """Return the body of the tree page in one language, with the drawing above the list."""
+def panel(lang: str) -> str:
+    """Return the panel of the chosen block, empty: the script fills, moves and shows it."""
+    say = words("tree", lang)
+    data = " ".join(
+        f'data-{key.replace("_", "-")}="{html.escape(say[key])}"'
+        for key in ("on_way", "way_done", "way_after")
+    )
+    return (
+        f'<section id="panel" class="ui-card" tabindex="-1" aria-labelledby="panel-title" {data}'
+        ' hidden>\n<h2 id="panel-title"></h2>\n<p class="panel-facts"></p>\n'
+        f'<p class="panel-goal"></p>\n<h3>{say["way_title"]}</h3>\n'
+        f'<p class="way-none">{say["way_none"]}</p>\n<ol class="way-list"></ol>\n'
+        f'<p class="panel-after">{say["opens"]}: <span></span></p>\n'
+        f'<p class="panel-go"><a class="button">{say["open"]}</a>'
+        f' <button type="button" class="ui-chip close">{say["close"]}</button></p>\n</section>\n'
+    )
+
+
+def tree_body(tree: Tree, lang: str, picture: str, about: dict[str, About] | None = None) -> str:
+    """Return the body of the tree page in one language, with the drawing above the list.
+
+    `about` holds the goal and the time of a block by its name in the learner's log.
+    """
+    about = about or {}
     say = words("tree", lang)
     sections: list[str] = []
     for step in sorted({node["step"] for node in tree["nodes"]}):
-        items = "".join(list_item(tree, n, lang) for n in tree["nodes"] if n["step"] == step)
+        items = "".join(
+            list_item(tree, n, lang, about.get(n["progress"], About("", "")))
+            for n in tree["nodes"]
+            if n["step"] == step
+        )
         heading = say["step"].format(number=step)
         sections.append(f'<h2>{heading}</h2>\n<ul class="blocks">{items}</ul>')
     if any(node["importance"] == OPTIONAL for node in tree["nodes"]):
@@ -401,8 +456,9 @@ def tree_body(tree: Tree, lang: str, picture: str) -> str:
         f"<h1>{say['tree']}</h1>\n<p>{say['intro']} {say['private']}</p>\n"
         f"<noscript><p>{say['no_script']}</p></noscript>\n"
         f"{key_lines(tree, lang)}"
+        f'<p class="hint" hidden>{say["choose"]}</p>\n<div class="map">\n'
         f'<div class="drawing" role="region" tabindex="0" aria-label="{say["drawing"]}">'
-        f"{picture}</div>\n"
+        f"{picture}</div>\n{panel(lang)}</div>\n"
         f'<div id="tree" {data}>\n<p id="count" role="status"></p>\n'
     )
     reset = (

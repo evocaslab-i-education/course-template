@@ -31,6 +31,11 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Added
 
+- A block page has a small map (what it needs, itself, what it opens) and ends with the blocks it opened. On the tree
+  page choosing a block lights up its path and shows the missing blocks in order; on a phone the tree is a list.
+- `changes` of a block in `course.yaml`: what each version changed (`version`, `date`, `kind` fix, added or changed, and
+  a sentence per language). The site says "updated since you finished it", keeps the mark, and has a page "What is new".
+  **To do in an existing course:** `check` now refuses a block with `version` 2 or more that has no entry for it.
 - Optional keys in `course.yaml` for the first page: `title` and `description` of the course (a line per language) and
   `minutes` of a block. An existing course adds them by hand; without a title the page shows the course's name.
   A new course starts with its English title only, and `check` reminds of a missing language.

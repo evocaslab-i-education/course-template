@@ -176,11 +176,14 @@ def test_a_part_and_a_note_get_the_look_of_their_first_words(out: Path) -> None:
     assert "<p><strong>Bold</strong> is not a note.</p>" in page
 
 
-def test_what_a_block_needs_stands_beside_its_place_and_not_in_a_box(out: Path) -> None:
+def test_what_a_block_needs_stands_in_its_map_and_not_in_a_box(out: Path) -> None:
     page = lesson_of(out, "two")
-    facts = page[page.index('<p class="facts">') :]
-    facts = facts[: facts.index("</p>")]
-    assert '<span class="need">You need first: <a href="../one/en.html">one EN</a>.</span>' in facts
+    around = page[page.index('<nav class="around"') :]
+    around = around[: around.index("</nav>")]
+    needs, opens = around.split('<div class="here">')
+    assert '<a href="../../blocks/one/en.html">one EN</a>' in needs
+    assert "No further block." in opens
+    assert 'class="need"' not in page
     assert "<blockquote" not in page
 
 

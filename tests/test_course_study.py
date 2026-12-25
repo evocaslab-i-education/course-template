@@ -658,8 +658,8 @@ def test_the_tree_page_is_a_list_that_needs_no_script(root: Path) -> None:
     _ = course_site.build_site(root, out)
     page = (out / "tree.en.html").read_text(encoding="utf-8")
     visible = page.partition('<div id="tree"')[2]
-    assert '<h2>Step 1</h2>\n<ul class="blocks"><li class="ui-card" data-block="demo/one" data-needs="">' in visible
-    assert '<li class="ui-card" data-block="demo/second" data-needs="demo/one">' in visible
+    assert '<h2>Step 1</h2>\n<ul class="blocks"><li class="ui-card" id="block-one" data-block="demo/one" data-needs="">' in visible
+    assert '<li class="ui-card" id="block-two" data-block="demo/second" data-needs="demo/one">' in visible
     assert '<a class="title" href="blocks/two/en.html">two EN</a>' in visible
     assert 'Needs: <a href="blocks/one/en.html">one EN</a>' in visible
     # The drawing repeats the list, so it is out of the reading and the tab order.
