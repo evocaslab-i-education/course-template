@@ -180,6 +180,85 @@ RS_METHOD = "impl Cart {\n    /// Exercise 1. Add up.\n    fn total(&self) -> i6
 RS_METHOD_SOLVED = "    fn total(&self) -> i64 {\n        self.0.iter().sum()\n    }\n"
 
 
+PY_GAPS = """def average(v):
+    \"""Exercise 1 (complete). The mean, 0 for an empty list.\"""
+    # An empty list has no mean.
+    if not v:
+        raise NotImplementedError
+    total = sum(v)
+    raise NotImplementedError
+"""
+PY_GAPS_DONE = PY_GAPS.replace("raise NotImplementedError", "return 0", 1).replace(
+    "raise NotImplementedError", "return total / len(v)"
+)
+RS_GAPS = """/// Exercise 1 (complete). The mean, 0 for an empty list.
+pub fn average(v: &[i64]) -> i64 {
+    // A brace in a text ends no body: "}".
+    if v.is_empty() {
+        todo!()
+    }
+    let total: i64 = todo!();
+    total / v.len() as i64
+}
+"""
+RS_GAPS_DONE = RS_GAPS.replace("        todo!()", "        return 0;").replace("todo!()", "v.iter().sum()")
+
+
+@pytest.mark.parametrize(
+    ("code", "half", "done", "again"),
+    [
+        (
+            PY_GAPS,
+            PY_GAPS.replace("raise NotImplementedError", "return 0", 1),
+            PY_GAPS_DONE,
+            "\n\ndef average(v):\n    return 1\n",
+        ),
+        (
+            RS_GAPS,
+            RS_GAPS.replace("= todo!()", "= v.iter().sum()"),
+            RS_GAPS_DONE,
+            "\nmod model {\n    fn average() -> i64 { 1 }\n}\n",
+        ),
+    ],
+)
+def test_an_exercise_to_complete_is_solved_when_no_gap_is_left(
+    code: str, half: str, done: str, again: str
+) -> None:
+    own = "t.rs" if "fn " in code else "t.py"
+    test = {"tests/exercises.rs": b"fn exercise_1() {}\n"}
+    for text in (code, half, done):
+        assert course_exercises.marking_problems({own: text.encode(), **test}) == []
+    assert solutions(code) == solutions(half) == []
+    assert solutions(done) == [f"{own}: exercise 1 is solved"]
+    # The given code is no second definition, but a full one beside it is.
+    assert solutions(code + again) == [f"{own}: defines the exercise function average"]
+    assert solutions(code, en_md=f"# T\n\n```\n{done}\n```\n") == ["en.md: code of the exercise average"]
+    # A gap in a comment or a text is none.
+    for word in ("todo!()", "raise NotImplementedError"):
+        assert solutions(f'{done}\n// "{word}"\n' if own == "t.rs" else f"{done}\n# {word}\n")
+
+
+@pytest.mark.parametrize("code", [PY_STUB, RS_STUB])
+def test_an_exercise_to_complete_gives_some_code(code: str) -> None:
+    own = "t.rs" if "fn " in code else "t.py"
+    files = {own: code.replace("1.", "1 (complete).").encode(), "tests/exercises.rs": b"fn exercise_1() {}\n"}
+    assert course_exercises.marking_problems(files) == [
+        f"{own}: exercise 1 gives no code: leave out `(complete)`"
+    ]
+
+
+@pytest.mark.parametrize("code", [PY_GAPS, RS_GAPS])
+def test_a_gap_outside_an_exercise_to_complete_is_found(code: str) -> None:
+    own, stub = (
+        ("t.rs", "\nfn other() {\n    todo!()\n}\n")
+        if "fn " in code
+        else ("t.py", "\n\ndef other():\n    raise NotImplementedError\n")
+    )
+    assert course_exercises.exercises({own: (code + stub).encode()})[1] == [
+        f"{own}: a stub without the marker `Exercise <n>.`"
+    ]
+
+
 def solutions(code: str, **more: str) -> list[str]:
     """Return the solutions found in an exercise file (`t.py` or `t.rs`) and in other files."""
     own = "t.rs" if "fn " in code else "t.py"

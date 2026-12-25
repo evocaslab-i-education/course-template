@@ -125,15 +125,19 @@ def rust_type(code: str, name: str) -> str:
     return re.sub(r",(?=[)}])", "", re.sub(r"\s+", "", text))
 
 
-def left_out(code: str, plain: str, start: int) -> bool:
-    """Say whether a Rust body that starts here is a stub or not shown."""
-    depth, end = 1, len(plain)
+def body_end(plain: str, start: int) -> int:
+    """Return where the brace closes a Rust body that starts here; `plain` is `blanked` code."""
+    depth = 1
     for brace in re.finditer(r"[{}]", plain[start:]):
         depth += 1 if brace[0] == "{" else -1
         if not depth:
-            end = start + brace.start()
-            break
-    return RUST_LEFT_OUT.fullmatch(code[start:end]) is not None
+            return start + brace.start()
+    return len(plain)
+
+
+def left_out(code: str, plain: str, start: int) -> bool:
+    """Say whether a Rust body that starts here is a stub or not shown."""
+    return RUST_LEFT_OUT.fullmatch(code[start : body_end(plain, start)]) is not None
 
 
 def is_stub(body: list[ast.stmt]) -> bool:
