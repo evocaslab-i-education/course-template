@@ -8,6 +8,7 @@
 Usage:
     course.py check [--root DIR] [--json] the structure of course.yaml, the blocks and the paths
     course.py agent-help                  commands, exit codes and the JSON shape, for an AI agent
+    course.py fixes [--root DIR]          run the tests: every `(fix)` exercise must still fail one
     course.py site [--root DIR] [--out D] static HTML in build/site, one tree per language
     course.py pack [BLOCK | --path ID]    study packs for an AI tutor, in build/packs
     course.py quiz --draft BLOCK          quiz.yaml from a block's self-check, with gaps to fill
@@ -33,6 +34,7 @@ from pathlib import Path
 
 from course_agent import AGENT_HELP, check_json
 from course_check import check
+from course_fixes import fix_problems
 from course_map import LOCK_NAME, load, load_all
 from course_markdown import QUIZ_FILE
 from course_mcp import serve_mcp, setup_text
@@ -201,6 +203,7 @@ def main(argv: list[str] | None = None) -> int:
     checker = commands.add_parser("check", help="check course.yaml, the blocks and the paths")
     _ = checker.add_argument("--json", action="store_true", help="print the findings as JSON")
     _ = commands.add_parser("agent-help", help="commands and JSON shape, for an AI agent")
+    _ = commands.add_parser("fixes", help="run the tests of the `(fix)` exercises: one must fail")
     site = commands.add_parser("site", help="build the static site")
     _ = site.add_argument("--out", type=Path, help="default: build/site")
     _ = site.add_argument(
@@ -258,7 +261,10 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def run_check(args: Arguments) -> int:
-    """Run `check`, as lines or as JSON, or print `agent-help`."""
+    """Run `check`, as lines or as JSON, or `fixes`, or print `agent-help`."""
+    if args.command == "fixes":
+        broken, total = fix_problems(args.root)
+        return report(broken, f"course fixes: {total} exercises, {len(broken)} errors")
     if args.command == "agent-help":
         print(AGENT_HELP, end="")
         return 0

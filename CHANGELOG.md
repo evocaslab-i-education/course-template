@@ -29,6 +29,9 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 - The site has a search over the blocks on its first page, and a zip of the whole site (`offline.zip`, linked
   there) that reads from a disk without a network.
 - `just host` in a course serves the site to the network from a pinned nginx container, for a school's own host.
+- A third form of exercise, `Exercise <n> (fix).`: given code that is wrong, to be corrected. `just check` runs its
+  tests (`course.py fixes`) and fails when none of them fails. A course made before adds that line to its `justfile`
+  through `copier update`.
 - A second form of exercise, `Exercise <n> (complete).`: a part of the body is given and the learner fills the gaps. The
   check, the tests and the study pack treat it like the first form; it is solved when no gap is left.
 - Warm-up: a block that `deepens` another starts with up to three quiz questions of the earlier block: those the

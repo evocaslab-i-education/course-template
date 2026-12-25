@@ -35,6 +35,7 @@ bypass-selection = true
 "template/tools/course_check.py" = "course_check.py"
 "template/tools/course_definitions.py" = "course_definitions.py"
 "template/tools/course_exercises.py" = "course_exercises.py"
+"template/tools/course_fixes.py" = "course_fixes.py"
 "template/tools/course_map.py" = "course_map.py"
 "template/tools/course_markdown.py" = "course_markdown.py"
 "template/tools/course_mcp.py" = "course_mcp.py"
