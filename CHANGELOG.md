@@ -26,6 +26,8 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Added
 
+- A program to step through: `blocks/<id>/explainer.yaml` (format `explainer/1`) draws the stack and the heap line by
+  line, asks "what happens now?" first, and stands on the page as figures one under another without a script.
 - The site has a search over the blocks on its first page, and a zip of the whole site (`offline.zip`, linked
   there) that reads from a disk without a network.
 - `just host` in a course serves the site to the network from a pinned nginx container, for a school's own host.

@@ -67,6 +67,12 @@ dev-flow: notes. The steps are in [docs/dev-flow.md](docs/dev-flow.md); the Atla
   and explanations of the quiz.
   Not built yet: no check compares `rev` with the base branch, so nothing reminds you to raise it; and there are
   no variants (`group` is refused).
+- `explainer.yaml` (`format: explainer/1`, one per block): a program that the learner steps through. `picture: boxes`,
+  `title`, `cases` (`id`, `name`, `code`, `steps`; two cases or more need `choose`, the question between them). A step:
+  `line` (marked in the code), `say` (one sentence), `stack` (`name`, optional `value`, `to`: a heap `id` or a stack
+  name, `state`: owns, borrows, lent, locked, moved, dropped), `heap` (`id`, `value`), optional `error` (what the
+  compiler prints) and `ask` (2 to 4 answers to "what happens now?", each `text`, one `correct`). `title`, `choose`,
+  `name`, `say` and `text` are one per language. Compile every case and copy the real error. Ask on few steps.
 - `self-check.<lang>.md`: `##` a question, then one `###` answer. `hints.<lang>.md`: `##` an exercise, then `###`
   hints, two or more, from a nudge to the last step before the code, never the code. Both exist in every language with
   the same questions; a `quiz.yaml` can take the place of the self-check. `just course` warns what a `draft` lesson or practice lacks and refuses a `ready` one.
