@@ -1,0 +1,108 @@
+# The first hour of a learner on Windows, macOS and Ubuntu: unpack a course, install uv by the lesson's command, open a
+# new terminal, run an exercise wrong and then right. Not a gate: it downloads what a learner downloads, so it runs once
+# a week and by hand. What a runner cannot show is in docs/learner-systems.md.
+name: learner
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+  push:
+    branches: [claude/setup-on-three-systems]
+
+concurrency:
+  group: learner-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # runner-exception(pack): this org has no own runner; a public repo's hosted runs are free
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - run: scripts/learner/pack.sh "$RUNNER_TEMP/pack"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pack
+          path: ${{ runner.temp }}/pack
+          retention-days: 3
+
+  # runner-exception(learner): the point is a system that is not ours
+  learner:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+        # The second home has a space and Cyrillic letters, as a user name on Windows often does.
+        person: [plain, "Олена Тест"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      PERSON: ${{ matrix.person }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pack
+          path: pack
+      - name: Windows
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $learner = if ($env:PERSON -eq "plain") { "" } else { "C:\Learners\$env:PERSON" }
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File pack\learner.ps1 pack\sample-course-main.zip $learner
+          exit $LASTEXITCODE
+      - name: macOS and Ubuntu
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          way=pipe
+          [ "$PERSON" = plain ] || way=file
+          bash pack/learner.sh pack/sample-course-main.zip "$RUNNER_TEMP/home/$PERSON" "$way"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: messages-${{ matrix.os }}-${{ strategy.job-index }}
+          path: messages.txt
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # runner-exception(compare): as `pack`
+  compare:
+    needs: learner
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: messages-*
+          path: all
+      - name: Compare what the exercise said
+        # Times, folders, the platform line and the width of the rulers differ and mean nothing to a learner.
+        run: |
+          for file in all/*/messages.txt; do
+            tr -d '\r' <"$file" | tr '\\' '/' | sed -E \
+              -e 's/\x1b\[[0-9;]*m//g' -e 's/ in [0-9.]+s//' -e 's/={3,}|_{3,}/==/g' -e '/^(platform|rootdir|cachedir|plugins)/d' \
+              -e '/^bash: (cannot set|no job)/d' -e 's/[[:space:]]+$//' | cat -s >"$file.plain"
+          done
+          base="$(find all -path '*ubuntu*' -name '*.plain' | sort | head -1)"
+          { echo "### The messages of the exercise"; echo; } >>"$GITHUB_STEP_SUMMARY"
+          for file in all/*/*.plain; do
+            name="$(basename "$(dirname "$file")")"
+            if diff -u "$base" "$file" >part.diff; then
+              echo "- $name: the same as on Ubuntu" | tee -a "$GITHUB_STEP_SUMMARY"
+            else
+              echo "- $name: differs"  | tee -a "$GITHUB_STEP_SUMMARY"
+              { echo '```diff'; cat part.diff; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+            fi
+          done
