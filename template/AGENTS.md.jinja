@@ -32,11 +32,18 @@ dev-flow: notes. The steps are in [docs/dev-flow.md](docs/dev-flow.md); the Atla
 
 ## Content rules
 
-- Teaching text exists in Ukrainian (`uk.md`, the default) and English (`en.md`), kept in sync in the same commit.
+- Teaching text exists in every language of `languages` (Ukrainian, `uk.md`, is the default), kept in sync in the
+  same commit.
   Code, identifiers, comments and file names are English.
 - A new language is one entry in `languages` (its ISO 639-1 code: `uk`, not `ua`), the texts and titles in it, and
   `tools/course_words/<code>.yaml` with the tool's own words (`uk`, `en` and `ru` are there); `just course` names what
   is missing. The label on the switch (`UA`) stands in that file. A course may also have one language only.
+- A third language (Russian, `ru`) is added to a whole course at once, when its text has settled: the course is
+  complete in its first two languages and no rework is planned, for every later fix then changes one text more. The
+  courses with the most readers come first. Somebody other than the translator compares it with the source.
+- `check` names a translation that is older than its source, for a language that stands in `translations.yaml`. Compare
+  and correct the text first, then record it: `uv run --script tools/course.py translated <lang> <block>...` (or
+  `course.yaml`). Never record a text that nobody compared. Texts in code (the mark `why`) are not looked at.
 - `skills` in `course.yaml` names each skill of `provides` in every language; learners see the name, not the id.
   `skill_signs: {<skill>: [JOIN, git clone]}` adds the words in code that show a skill (words in capitals of its name
   count by themselves): `check` warns when the code of a block uses one that neither it nor its `requires` teach.

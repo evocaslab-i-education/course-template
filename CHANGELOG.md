@@ -7,6 +7,9 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- `check` warns about a translation that is older than the text it was made from. `course.py translated <lang>
+  <block>...` records in `translations.yaml` which text a translation follows; a language without a record is not looked
+  at. **To do in an existing course:** `copier update`; nothing else, or record a language that was just compared.
 - Russian is a language of the tool: `tools/course_words/ru.yaml`, the reading time, and code under a heading such as
   "Решение" is refused. A course's `terms` take phrases of any language with a word file (`avoid_ru`). "Report or
   suggest" stands in the languages of the course, no longer always in English and Ukrainian. The search finds «ё» as «е».

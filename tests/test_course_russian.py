@@ -62,9 +62,7 @@ def test_a_course_in_three_languages_passes_and_every_page_has_all(tmp_path: Pat
 
 
 @pytest.mark.parametrize("languages", [("uk", "en", "ru"), ("uk", "en"), ("en", "ru"), ("en",)])
-def test_the_report_link_speaks_the_languages_of_the_course(
-    tmp_path: Path, languages: tuple[str, ...]
-) -> None:
+def test_the_report_link_speaks_the_languages_of_the_course(tmp_path: Path, languages: tuple[str, ...]) -> None:
     root = course(tmp_path / "demo", *languages)
     out = root / "build" / "site"
     _ = course_site.build_site(root, out, strict=True)

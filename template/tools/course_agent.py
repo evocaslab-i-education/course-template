@@ -36,6 +36,7 @@ Commands (all take --root DIR before the command, default: the current folder):
   answers                   warn about a shown code that solves an exercise
   mistakes [--right FILE]   warn about a wrong answer that passes or gets no reason
   architecture [--check]    docs/architecture/*.svg from its pictures.yaml
+  translated LANG BLOCK...  these texts follow the source now (after comparing them)
   quiz --draft BLOCK        quiz.yaml from a block's self-check, with gaps to fill
   serve [--model NAME]      the site here, feedback from a local model (draft; runs on)
   lock [--check]            write course.lock.json from the pins, or compare

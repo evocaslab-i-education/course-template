@@ -46,6 +46,7 @@ from course_rounds import gap_warnings, later, round_problems
 from course_steps import steps_problems
 from course_study import local_files, missing_for_ready, study_problems
 from course_terms import term_problems
+from course_translations import translation_problems
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -396,8 +397,8 @@ def skill_problems(course: Course) -> tuple[list[str], list[str]]:
 def file_problems(root: Path, courses: Courses) -> tuple[list[str], list[str]]:
     """Return (errors, warnings) about the block folders."""
     course = courses[""]
-    errors: list[str] = []
-    warnings = untranslated(course)
+    errors, warnings = translation_problems(root, course)
+    warnings += untranslated(course)
     listed = {block["id"] for block in course["blocks"]}
     on_disk = {path.name for path in (root / "blocks").iterdir() if path.is_dir()}
     errors += [f"{name}: folder is not in course.yaml" for name in sorted(on_disk - listed)]

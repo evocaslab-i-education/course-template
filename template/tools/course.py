@@ -18,6 +18,7 @@ Usage:
     course.py site [--root DIR] [--out D] static HTML in build/site, one tree per language
     course.py pack [BLOCK | --path ID]    study packs for an AI tutor, in build/packs
     course.py architecture [--check]      draw docs/architecture from its pictures.yaml
+    course.py translated LANG BLOCK...    these texts follow the source now: `check` warns later
     course.py quiz --draft BLOCK          quiz.yaml from a block's self-check, with gaps to fill
     course.py serve [--model NAME]        the site on 127.0.0.1 with feedback from a local model
     course.py mcp [--setup --lang uk]     tools for an AI client, MCP over stdio
@@ -69,6 +70,7 @@ from course_serve import DEFAULT_PORT, serve
 from course_site import build_site
 from course_sources import dead_courses, dead_links, git_bytes, lock_is_current, pin, write_lock
 from course_study import Wanted, local_files, write_packs
+from course_translations import record_translation
 from course_tutor import DEFAULT_URL, Tutor, model_address
 
 CHANGE_LINE = re.compile(r"^changelog:[ \t]*(?P<text>.+?)\s*$", re.IGNORECASE | re.MULTILINE)
@@ -143,6 +145,7 @@ class Arguments(argparse.Namespace):
     online: bool = False
     file: Path = Path()
     right: Path | None = None
+    names: list[str]
 
 
 def add_exercise(parser: argparse.ArgumentParser) -> None:
@@ -387,6 +390,7 @@ def main(argv: list[str] | None = None) -> int:
     _ = pack.add_argument("--out", type=Path, help="default: build/packs/<lang>")
     quiz = commands.add_parser("quiz", help="start a quiz from the self-check of a block")
     _ = quiz.add_argument("--draft", required=True, metavar="BLOCK")
+    add_translated(commands.add_parser("translated", help="translations follow their source now"))
     add_serve(commands.add_parser("serve", help="the site here, with a local model (a draft)"))
     add_mcp(commands.add_parser("mcp", help="tools for an AI client (MCP over stdio)"))
     move = commands.add_parser("pin", help="move a `uses` source to a commit")
@@ -411,12 +415,8 @@ def main(argv: list[str] | None = None) -> int:
         out = args.out or args.root / "build" / "site"
         print(f"site: {build_site(args.root, out, strict=args.strict)} pages in {out}")
         return 0
-    if args.command in {"changelog", "pin"}:
-        if args.command == "pin":
-            pin(args.root, args.alias, args.commit)
-        else:
-            print(changelog(args.root, args.tag, args.since), end="")
-        return 0
+    if args.command in {"changelog", "pin", "translated"}:
+        return run_record(args)
     exercise = args.command == "check" and bool(args.exercise or args.saved)
     if exercise or args.command in TOOL_COMMANDS:
         return run_tool(args)
@@ -426,6 +426,24 @@ def main(argv: list[str] | None = None) -> int:
         links = args.command == "links"
         return run_links(args.root) if links else run_public(args.root, online=args.online)
     return run_check(args)
+
+
+def add_translated(parser: argparse.ArgumentParser) -> None:
+    """Declare the arguments of `translated`."""
+    _ = parser.add_argument("lang", help="the language of the translation")
+    _ = parser.add_argument("names", nargs="+", metavar="BLOCK", help="or course.yaml")
+
+
+def run_record(args: Arguments) -> int:
+    """Run `pin` or `translated`, or print the section of a release."""
+    if args.command == "pin":
+        pin(args.root, args.alias, args.commit)
+    elif args.command == "translated":
+        count = record_translation(args.root, load(args.root), args.lang, args.names)
+        print(f"course translated: {count} files recorded for {args.lang}")
+    else:
+        print(changelog(args.root, args.tag, args.since), end="")
+    return 0
 
 
 def run_public(root: Path, *, online: bool) -> int:

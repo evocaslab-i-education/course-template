@@ -2,7 +2,7 @@
 
 Status: beta
 
-Template for course repos that hold content only: atomic blocks in Ukrainian and English, paths, examples with tests,
+Template for course repos that hold content only: atomic blocks in Ukrainian, English or more languages, paths, examples with tests,
 one gate, hosted CI, a static site and a changelog. Content format `course/1`: `course.yaml` lists the blocks
 (`id`, `requires`, `provides`, `status`, and the optional `slot`, `variant`, `version`) and the paths through them.
 
@@ -44,6 +44,7 @@ there breaks `copier update` for everyone else. Later, `uvx copier update` bring
 | blocks of another course at a pinned commit | `uses` in `course.yaml`, `<alias>:<block>`, `course.lock.json` (`just lock`, `just pin`) |
 | links to practices, explainers and AI skills | `see` of a block; a public course may hold only public links |
 | more languages, or only one | an entry in `languages`, the texts, `tools/course_words/<code>.yaml` (`uk`, `en` and `ru` are there), names of skills in `skills` |
+| a warning for a translation older than its source | `translations.yaml`, written by `tools/course.py translated <lang> <block>...`; it compares content, not dates |
 | a roadmap: one goal over several courses | `course roadmap check\|lock\|site <file>`, [format](docs/roadmap-format.md) |
 | gate and CI | `just check`, `.github/workflows/check.yml` |
 | the picture of the architecture page | `docs/architecture/pictures.yaml`, drawn to `<id>.svg` by `tools/course.py architecture`; `check` refuses an old one |

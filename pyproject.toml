@@ -78,6 +78,7 @@ bypass-selection = true
 "template/tools/course_study.py" = "course_study.py"
 "template/tools/course_terms.py" = "course_terms.py"
 "template/tools/course_terms.yaml" = "course_terms.yaml"
+"template/tools/course_translations.py" = "course_translations.py"
 "template/tools/course_tree.py" = "course_tree.py"
 "template/tools/course_tutor.py" = "course_tutor.py"
 "template/tools/course_tutor.js" = "course_tutor.js"
