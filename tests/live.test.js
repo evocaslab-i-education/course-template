@@ -371,6 +371,65 @@ test("an old page does not clear the log of a later session", async () => {
   assert.strictEqual(later.unsent(), 1, "still there to be sent");
 });
 
+// A page whose reading of the log waits at `step` until `release`, so that something else can happen meanwhile.
+const reading = async (host, step) => {
+  const home = browser(host);
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  let reached;
+  const waiting = new Promise((resolve) => (reached = resolve));
+  const pause = async () => {
+    reached();
+    await held;
+  };
+  const request = async (address, options) => {
+    const reply = await host.request(address, options);
+    if (address !== API || options.method !== "GET") return reply;
+    if (step === "answer") {
+      await pause();
+      return reply;
+    }
+    const json = async () => {
+      const body = await reply.json();
+      await pause();
+      return body;
+    };
+    return { ok: reply.ok, status: reply.status, headers: reply.headers, json };
+  };
+  const page = home.open({ code: "good", request });
+  const begun = page.begin();
+  await waiting;
+  return { home, page, release, begun };
+};
+
+test("a sign-out seen while the log is read leaves nothing of it in the common log", async () => {
+  const host = server();
+  const day = "2026-12-24";
+  const mark = { id: "x", at: `${day}T10:00:00Z`, day, type: "block", block: "demo/one", done: true };
+  host.logs.ann = new Map([["x", mark]]);
+  const { home, page, release, begun } = await reading(host, "body");
+  host.signedOut = true;
+  await page.wake();
+  release();
+  await begun;
+  assert.deepStrictEqual(page.store.events(), [], "not shown to the next person");
+  assert.ok(!home.all().includes("demo/one"), home.all());
+  assert.strictEqual(page.state(), "ended");
+});
+
+test("an answer that comes after the session ended still says signed out", async () => {
+  for (const late of ["refusal", "success"]) {
+    const host = server();
+    host.signedOut = late === "refusal";
+    const { page, release, begun } = await reading(host, "answer");
+    host.signedOut = true;
+    await page.wake();
+    release();
+    await begun;
+    assert.strictEqual(page.state(), "ended", late);
+  }
+});
+
 test("the end of the token's time keeps the log for the next opening", async () => {
   const host = server();
   host.codes.again = "ann";
@@ -556,4 +615,45 @@ test("a browser that stores nothing still sends", async () => {
     assert.strictEqual(page.unsent(), 0);
   }
   assert.strictEqual(host.sent("ann").length, 2);
+});
+
+const LMS = "https://learn.example.org";
+
+test("a course hosted elsewhere asks the instance of the link, only after the learner agreed", async () => {
+  const host = server();
+  host.where = null;
+  const { page, gone } = await connecting(host, { lms: LMS, consent: (origin) => origin === LMS });
+  assert.strictEqual(page.state(), "opening");
+  assert.ok(gone[0].startsWith(`${LMS}/connect#challenge=`), gone[0]);
+  const refused = await connecting(host, { lms: LMS, consent: () => false });
+  assert.strictEqual(refused.page.state(), "none");
+  assert.deepStrictEqual(refused.gone, []);
+});
+
+test("a host with its own places ignores the instance of a link", async () => {
+  const { gone } = await connecting(server(), { lms: LMS, consent: () => true });
+  assert.ok(gone[0].startsWith(`${CONNECT}#`), gone[0]);
+});
+
+test("the token of a named instance is not handed to the next page through storage", () => {
+  const grant = { token: "t", log: "ann", session: "s", until: START + 3600 * 1000 };
+  const away = browser(server()).open({ grant: { ...grant, lms: LMS } });
+  assert.strictEqual(away.handover(), null);
+  assert.strictEqual(away.instance(), LMS);
+  assert.ok(browser(server()).open({ grant }).handover());
+});
+
+test("only an origin over https, or on this computer, names an instance", () => {
+  for (const good of [LMS, "http://localhost:8080", "http://127.0.0.1:8080"]) {
+    assert.strictEqual(live.instance(encodeURIComponent(good)), good);
+  }
+  for (const bad of ["http://learn.example.org", `${LMS}/path`, "javascript:alert(1)", "%", undefined]) {
+    assert.strictEqual(live.instance(bad), null, String(bad));
+  }
+  const marked = live.withMarker("https://c.example.org/a.html", LMS);
+  assert.deepStrictEqual(split(new URL(marked).hash), {
+    rest: "",
+    kind: "connect",
+    value: encodeURIComponent(LMS),
+  });
 });

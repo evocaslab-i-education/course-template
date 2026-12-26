@@ -101,8 +101,11 @@ class NoAccessError(SystemExit):
     """The repository of a source cannot be read from here."""
 
 
-def read_source(key: str) -> Course:
-    """Read the course map of a source at its pin, reduced to what the lock keeps."""
+def read_source(key: str, *, linked: bool = False) -> Course:
+    """Read the course map of a source at its pin, reduced to what the lock keeps.
+
+    `linked`: only named and linked to, as by a roadmap (no licence needed).
+    """
     folder = fetch(key)
     commit = key.partition("@")[2]
     if folder is None:
@@ -113,7 +116,7 @@ def read_source(key: str) -> Course:
         message = f"{key}: has no course.yaml"
         raise SystemExit(message)
     course = parse_course(text.decode("utf-8"))
-    problem = source_problem(key, course)
+    problem = source_problem(key, course, linked=linked)
     if problem:
         raise SystemExit(problem)
     kept = {
@@ -136,8 +139,8 @@ def read_source(key: str) -> Course:
     )
 
 
-def lock_text(course: Course, known: Courses | None = None) -> str:
-    """Return course.lock.json for the pins of a course.
+def lock_text(course: Course, known: Courses | None = None, *, linked: bool = False) -> str:
+    """Return course.lock.json for the pins of a course, or the lock of a roadmap (`linked`).
 
     A source without access is an error, or with `known` its entry there and a warning.
     """
@@ -151,7 +154,7 @@ def lock_text(course: Course, known: Courses | None = None) -> str:
             key = source_key(source)
             if key not in sources:
                 try:
-                    sources[key] = read_source(key)
+                    sources[key] = read_source(key, linked=linked)
                 except NoAccessError:
                     if key not in (known or {}):
                         raise

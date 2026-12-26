@@ -9,6 +9,10 @@ build/
 .worktrees/
 .claude/worktrees/
 .env
+# Of the JetBrains files only the run buttons and the needed plugin are shared.
+.idea/*
+!.idea/runConfigurations/
+!.idea/externalDependencies.xml
 # No student data in git: submissions, grades and personal notes stay outside the repo.
 submissions/
 students/

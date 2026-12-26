@@ -171,6 +171,9 @@ class Block(TypedDict):
     needed_by: NotRequired[list[Moment]]
     # How long the block takes a learner, about.
     minutes: NotRequired[int]
+    # Extra materials and the author's time estimates: course_materials.py reads and checks them.
+    materials: NotRequired[object]
+    time: NotRequired[object]
     # A topic that comes back: the block that taught enough to use it, and what this one adds.
     deepens: NotRequired[Round]
     # Old names of a renamed block: they still resolve, and no other block may take them.
@@ -210,10 +213,15 @@ class Course(TypedDict):
     licence: NotRequired[str]
     authors: NotRequired[str]
     uses: NotRequired[dict[str, Source]]
+    # Words this course adds to the avoided ones or allows: course_terms.py reads and checks it.
+    terms: NotRequired[object]
     # The name of each skill of `provides`, per language.
     skills: NotRequired[dict[str, dict[str, str]]]
     # The address of the published site, for links that must be complete (`hreflang`).
     site: NotRequired[str]
+    # `owner/name` on GitHub and an address for reports without an account: course_feedback.py.
+    repository: NotRequired[str]
+    feedback_email: NotRequired[str]
 
 
 class Lock(TypedDict):
@@ -289,10 +297,11 @@ def parse_course(text: str) -> Course:
     """
     course = cast("Course", yaml.safe_load(text))
     for block in listed(cast("object", course), "blocks"):
-        for entry in listed(block, "changes"):
-            values = cast("dict[str, object]", entry) if isinstance(entry, dict) else {}
-            if type(values.get("date")) is date:
-                values["date"] = str(values["date"])
+        for part, key in (("changes", "date"), ("materials", "checked")):
+            for entry in listed(block, part):
+                values = cast("dict[str, object]", entry) if isinstance(entry, dict) else {}
+                if type(values.get(key)) is date:
+                    values[key] = str(values[key])
     return course
 
 
@@ -306,14 +315,17 @@ def source_key(source: Source) -> str:
     return f"{source['repo']}@{source['commit']}"
 
 
-def source_problem(key: str, course: Course) -> str | None:
-    """Return why a shared course cannot be used, or None. Its names become folders of the site."""
+def source_problem(key: str, course: Course, *, linked: bool = False) -> str | None:
+    """Return why a course cannot be used, or None. Its names become folders of the site.
+
+    A `linked` course is only named and linked to (a roadmap), so it needs no licence here.
+    """
     repo, _, commit = key.partition("@")
     if not REPO.match(repo) or not COMMIT.match(commit):
         return f"{key!r} is not <owner>/<repo>@<commit>"
     if course.get("format") != FORMAT:
         return f"{key}: not a {FORMAT} course"
-    if not course.get("licence") or not course.get("authors"):
+    if not linked and not (course.get("licence") and course.get("authors")):
         return f"{key}: a shared course names its `licence` and `authors` in course.yaml"
     try:
         names = [course["course"], *course["languages"], *course.get("aliases", [])]
@@ -335,26 +347,31 @@ def lock_digest(sources: Courses) -> str:
     return f"sha256:{hashlib.sha256(text.encode()).hexdigest()}"
 
 
+def read_lock(file: Path, *, command: str = "lock", linked: bool = False) -> Courses:
+    """Return the sources of a lock file, checked; `command` is what writes it again."""
+    lock = cast("Lock", json.loads(file.read_text(encoding="utf-8")))
+    again = f"run `course.py {command}`"
+    if lock.get("lock") != LOCK_VERSION:
+        message = f"{file.name}: version {lock.get('lock')} is not {LOCK_VERSION}; {again}"
+        raise SystemExit(message)
+    if lock.get("digest") != lock_digest(lock["sources"]):
+        message = f"{file.name}: edited by hand (the digest differs); {again}"
+        raise SystemExit(message)
+    for key, course in lock["sources"].items():
+        problem = source_problem(key, course, linked=linked)
+        if problem:
+            message = f"{file.name}: {problem}"
+            raise SystemExit(message)
+    return lock["sources"]
+
+
 def load_all(root: Path) -> Courses:
     """Read course.yaml and the locked sources."""
     file = root / LOCK_NAME
     if not file.is_file():
         return {"": load(root)}
-    lock = cast("Lock", json.loads(file.read_text(encoding="utf-8")))
-    if lock.get("lock") != LOCK_VERSION:
-        message = (
-            f"{LOCK_NAME}: version {lock.get('lock')} is not {LOCK_VERSION}; run `course.py lock`"
-        )
-        raise SystemExit(message)
-    if lock.get("digest") != lock_digest(lock["sources"]):
-        message = f"{LOCK_NAME}: edited by hand (the digest differs); run `course.py lock`"
-        raise SystemExit(message)
-    for key, course in lock["sources"].items():
-        problem = source_problem(key, course)
-        if problem:
-            message = f"{LOCK_NAME}: {problem}"
-            raise SystemExit(message)
-    return {"": load(root), **lock["sources"]}
+    sources = read_lock(file)
+    return {"": load(root), **sources}
 
 
 def find_block(courses: Courses, node: Node) -> Block | None:

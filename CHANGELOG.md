@@ -5,13 +5,41 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ## 0.1.0 (not released yet)
 
-### Added
-
-- One word list for every course (`tools/course_terms.yaml`: the term, what to write in `uk` and `en`, what to avoid
-  and why). `check` warns about an avoided word outside code, in lessons, hints, quizzes and `course.yaml`.
-
 ### Changed
 
+- Every lesson page of a public course ends with "Report or suggest · Повідомити або запропонувати", which opens the
+  issue form `.github/ISSUE_TEMPLATE/lesson.yml` with the lesson, version and page filled in
+  (`B-261226-course-catalogue-and-feedback`, [for authors](template/docs/feedback.md)). `feedback_email` adds an e-mail
+  link. `check` now asks a public course for `site`, `title`, `description`, `licence` and a repository; a private course
+  is not asked.
+  **To do in an existing course:** `copier update`; in a public one set `visibility: public` and the four keys.
+- A block can list up to five extra materials, each with a reason and a time, and give the author's estimate for its
+  exercises; its page then shows reading, practice and optional time apart, as ranges
+  (`B-261226-course-extra-materials-and-honest-times`, [for authors](template/docs/materials.md)). `just materials`
+  counts the linked pages (numbers only, in `materials.lock.json`) and reports dead and changed links. `minutes` keeps
+  its meaning and the format stays `course/1`.
+  **To do in an existing course:** `copier update`; nothing else until a block gets `materials` or `time`. A course
+  with words of its own for another language adds the `materials` part to them.
+- A course hosted elsewhere can be connected to a learning system (`B-261225-course-tool-for-external-hosting`):
+  `tree.json` names `author` and `version`, and a link with `#lms-connect&lms=<origin>` sends progress to that
+  instance after the learner agrees. **To do in an existing course:** `copier update`.
+- `architecture`: Atlas draws `docs/architecture/<id>.svg` from `docs/architecture/pictures.yaml`, for a page that
+  GitHub shows; `check` refuses an old picture (`B-261225-course-lesson-diagrams-by-atlas`).
+  **To do in an existing course:** nothing; a course without that file is not touched.
+- A block page lists its exercises with their files and last results (`B-261225-courses-in-the-editor`). Under
+  `course.py serve` a result shows by itself after `course.py check`, without an import, with links that open the file
+  in VS Code or Zed. A published site shows it after an import.
+  **To do in an existing course:** nothing.
+- Exercises work from the editor (`B-261225-courses-in-the-editor`, first part). `course.py check <exercise>` runs the
+  tests of one exercise, names the file and line where it stopped and shows a hint; `next` and `hint` go with it, and
+  results are kept in `build/course-progress.json`. Every course gets run buttons for VS Code, Zed and JetBrains IDEs
+  (`docs/editors.md`; a Rust course had none), and a new course has a first exercise in `intro`.
+  **To do in an existing course:** nothing; `copier update` adds the files.
+- `roadmap check|lock|site <file>`: one goal over several courses in one file (`roadmap/1`), built as a page that
+  links to the blocks, the technology tree and the quizzes of each course.
+- `check` warns about a word that texts for learners avoid, with the better one (`tools/course_terms.yaml`). A course
+  adds words of its own or allows one with a reason under `terms` in `course.yaml`. The list also covers common
+  Ukrainian slang and transliterations of professional terms.
 - The site has a new design. The first page shows the course, one button (start, or go on at the next block), what is
   due today and one path at a time as cards with their state; a block page has a list of contents, the place in the
   path, the blocks before and after, framed code with colours and a copy button, and its own look for the parts and
@@ -44,6 +72,10 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 - Live progress: a learning system that hosts the site can link to it with `#lms-connect`; the page then asks it for an
   access and sends the learner's marks and answers there by itself, also those made offline. Without that nothing is
   sent, as before. The contract (`course-live/1`) is in `docs/tree-format.md` of the template.
+- Pictures in a lesson: `blocks/<id>/pictures.yaml` (format `pictures/1`) keeps small models, and Atlas draws them where
+  the text says `[caption](pictures.yaml#id)`, with the names in the language of the page, in light and dark, and with
+  the same thing in words below. Without Atlas the page shows the words. `check` refuses a broken model, a missing
+  language, a picture that no text shows and one that is too wide for a phone.
 - Optional keys in `course.yaml` for the first page: `title` and `description` of the course (a line per language) and
   `minutes` of a block. An existing course adds them by hand; without a title the page shows the course's name.
   A new course starts with its English title only, and `check` reminds of a missing language.

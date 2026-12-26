@@ -17,6 +17,7 @@ One entry per goal a person reaches with the template.
 | US-7 | go on where the last visit ended | learner | planned |
 | US-8 | see the way to a block and what it opens | learner | planned |
 | US-9 | hear what changed in a finished block | learner | planned |
+| US-11 | follow one path to a goal over several courses | learner | planned |
 
 ## US-1: start a course that checks itself
 
@@ -127,6 +128,20 @@ accept:
   - gwt: Given a block page without scripts, when it is read, then it names what the block needs and what it opens.
 ```
 
+## US-10: see how the parts fit together
+
+```yaml
+schema: 1
+id: US-10
+actor: learner
+goal: see in a picture how the parts of a topic fit together
+why: so that places and ways are clear faster than from sentences
+status: planned
+accept:
+  - gwt: Given a lesson with a picture, when it opens on a phone, light or dark, in any language of the course, then its names can be read without scrolling sideways.
+  - gwt: Given a screen reader or a build without Atlas, when the lesson is read, then the same thing is said in words.
+```
+
 ## US-9: hear what changed in a finished block
 
 ```yaml
@@ -139,4 +154,18 @@ status: planned
 accept:
   - gwt: Given a block finished at version 1, when version 2 is published, then its page says what changed and the block stays done.
   - gwt: Given a raised version without an entry in `changes`, when `check` runs, then it fails.
+```
+
+## US-11: follow one path to a goal over several courses
+
+```yaml
+schema: 1
+id: US-11
+actor: learner
+goal: follow one path to a goal over several courses
+why: so that it is clear what to learn, in what order, to be able to do one thing
+status: planned
+accept:
+  - gwt: Given a roadmap file, when `course roadmap site` builds it, then its page lists the stages in order and each block leads to its page, its place in the tree and its quiz.
+  - gwt: Given a roadmap with an unknown block, a loop or a block before one that it requires, when `course roadmap check` runs, then it fails.
 ```

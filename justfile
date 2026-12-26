@@ -34,8 +34,12 @@ render *toolchains:
 parse:
     scripts/parse_check.py
 
+# Draw the picture of ARCHITECTURE.md again; `--check` only says whether it is old.
+architecture *flags:
+    uv run --script scripts/architecture.py "$@"
+
 # The full gate: what CI runs.
-check: parse test install-check render
+check: parse (architecture "--check") test install-check render
 
 # Scan for risks before publishing (needs `ommascan` on PATH and OMMASCAN_RULES, its rules folder).
 scan:

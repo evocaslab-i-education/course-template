@@ -11,6 +11,7 @@ from course_check import catalogue_problems, check, file_problems, skill_problem
 from course_map import LOCK_NAME, load_all
 from course_optional import order_problems
 from course_rounds import gap_warnings
+from course_terms import term_problems
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -24,9 +25,13 @@ AGENT_HELP = f"""course: check a course (format course/1), build its site, write
 
 Commands (all take --root DIR before the command, default: the current folder):
   check [--json]            structure of course.yaml, the blocks and the paths
+  check EXERCISE|--saved    run the tests of an exercise: <block>, <block>/<n> or a file
+  next                      the first exercise that is not passed
+  hint [EXERCISE|--saved]   one more hint of an exercise, never its solution
   site [--out D] [--strict] static pages in build/site
   pack [BLOCK | --path ID]  study packs for an AI tutor, in build/packs
   fixes                     run the tests: every `(fix)` exercise must still fail one
+  architecture [--check]    docs/architecture/*.svg from its pictures.yaml
   quiz --draft BLOCK        quiz.yaml from a block's self-check, with gaps to fill
   serve [--model NAME]      the site here, feedback from a local model (draft; runs on)
   lock [--check]            write course.lock.json from the pins, or compare
@@ -43,7 +48,8 @@ check --json prints one object on stdout:
     "findings": [{{"level": "error" | "warning", "code": str, "file": str | null,
                   "line": int | null, "message": str}}]}}
 code: load (a file cannot be read), course (course.yaml entries), skill (names of skills),
-order (order of a path), block (the files of a block). `file` and `line` are null where not known.
+order (order of a path), block (the files of a block), words (a word that texts for learners avoid,
+and the course's own list under `terms`). `file` and `line` are null where not known.
 
 Helping a learner: explain and give hints; do not write an exercise's solution.
 """
@@ -63,6 +69,8 @@ def place(root: Path, code: str, message: str) -> tuple[str | None, int | None]:
     """Return the file and line a message of `check` is about, as far as it says."""
     if message.startswith(LOCK_NAME):
         return LOCK_NAME, None
+    if code == "words" and (word := re.match(r"(?P<file>[\w./-]+):(?P<line>\d+): ", message)):
+        return word["file"], int(word["line"])
     if code != "block" or message.startswith(f"{COURSE_FILE}: "):
         return COURSE_FILE, None
     found = PLACE.match(message)
@@ -110,6 +118,7 @@ def findings(root: Path) -> list[Finding]:
                 for message in part
             },
             "block": {*files[0], *files[1]},
+            "words": {message for part in term_problems(root, courses[""]) for message in part},
         }
     except broken as error:
         return [unreadable(error)]

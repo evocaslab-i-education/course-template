@@ -239,7 +239,9 @@ URL = ", url: 'https://example.org/p'"
 def test_see_links(tmp_path: Path, kind: str, more: str, public: bool, expected: str | None) -> None:
     text = manifest("demo", block("own", more=", " + SEE.format(type=kind, more=more)))
     if public:
-        text = text.replace("language: uk\n", "language: uk\nvisibility: public\n")
+        keys = "visibility: public\nrepository: o/demo\nsite: https://example.org/\nlicence: CC-BY-4.0\n"
+        keys += "title: {uk: Демо, en: Demo}\ndescription: {uk: Про, en: About}\n"
+        text = text.replace("language: uk\n", f"language: uk\n{keys}")
     write_course(tmp_path / "demo", text)
     assert errors_of(tmp_path / "demo") == ([expected] if expected else [])
 

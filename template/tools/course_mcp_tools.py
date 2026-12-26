@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, NamedTuple, cast, final
 from course_exercises import exercises, text_solutions
 from course_map import SLUG, load, words
 from course_markdown import QUIZ_FILE, fenced, study_items
+from course_pictures import in_words
 from course_quiz import parse_quiz, same_output
 from course_study import HINTS, local_files
 from course_tree import old_keys, progress_key
@@ -388,6 +389,7 @@ class Course:
             message = f"this block has no text in {lang}"
             raise RefusedError(message)
         text = self.checked(files, f"{lang}.md", files[f"{lang}.md"].decode("utf-8"))
+        text = in_words(text, files, self.course["languages"], lang)
         return marked(f"{block['id']}/{lang}.md", text[:LONGEST_TEXT])
 
     def next_hint(self, arguments: dict[str, object]) -> str:
@@ -494,13 +496,18 @@ class Course:
         if pick is not None:
             event["pick"] = pick
         events.append(event)
+        self.save(log)
+        return True
+
+    def save(self, log: dict[str, object]) -> None:
+        """Write the progress file whole, its events in order; call it only under the lock."""
+        events = cast("list[dict[str, object]]", log["events"])
         events.sort(key=lambda one: (str(one.get("at")), str(one.get("id"))))
         path = self.inside(PROGRESS)
         new = path.with_name(f".{path.name}.{secrets.token_hex(8)}")
         with new.open("x", encoding="utf-8", newline="") as file:
             _ = file.write(canonical(log) + "\n")
         _ = new.replace(path)
-        return True
 
     def submit_answer(self, arguments: dict[str, object]) -> str:
         """Record a try, then return the verdict and the answer."""

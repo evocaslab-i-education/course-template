@@ -1,0 +1,40 @@
+name: "Lesson: report or suggest · Урок: повідомити або запропонувати"
+description: "A mistake, something unclear, an exercise or an idea · Помилка, незрозуміле, вправа чи ідея"
+labels: [needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        This is public: do not write names or contact details of other people.
+
+        Це бачать усі: не пишіть імен і контактів інших людей.
+  - type: textarea
+    id: report
+    attributes:
+      label: "What is wrong, or what would you like? · Що не так або чого б ви хотіли?"
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: "Kind · Вид"
+      options:
+        - "Mistake · Помилка"
+        - "Unclear · Незрозуміло"
+        - "Exercise · Вправа"
+        - "Idea · Ідея"
+    validations:
+      required: true
+  # The link on a lesson page fills these three by their ids.
+  - type: input
+    id: lesson
+    attributes:
+      label: "Lesson · Урок"
+  - type: input
+    id: version
+    attributes:
+      label: "Version of the lesson · Версія уроку"
+  - type: input
+    id: page
+    attributes:
+      label: "Page · Сторінка"

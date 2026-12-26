@@ -7,17 +7,25 @@
 
 Usage:
     course.py check [--root DIR] [--json] the structure of course.yaml, the blocks and the paths
+    course.py check EXERCISE | --saved    run an exercise's tests: <block>, <block>/<n> or a file
+    course.py next                        the first exercise that is not passed
+    course.py hint [EXERCISE | --saved]   one more hint of an exercise, never its solution
     course.py agent-help                  commands, exit codes and the JSON shape, for an AI agent
     course.py fixes [--root DIR]          run the tests: every `(fix)` exercise must still fail one
     course.py site [--root DIR] [--out D] static HTML in build/site, one tree per language
     course.py pack [BLOCK | --path ID]    study packs for an AI tutor, in build/packs
+    course.py architecture [--check]      draw docs/architecture from its pictures.yaml
     course.py quiz --draft BLOCK          quiz.yaml from a block's self-check, with gaps to fill
     course.py serve [--model NAME]        the site on 127.0.0.1 with feedback from a local model
     course.py mcp [--setup --lang uk]     tools for an AI client, MCP over stdio
     course.py pin ALIAS COMMIT            move a `uses` source to a commit
     course.py lock [--check]              write course.lock.json from the pins, or compare
     course.py links                       open the public `see` links without signing in
+    course.py materials [--update]        count the materials' pages, report dead and changed links
     course.py changelog TAG [SINCE]       the release section from the commits' `changelog:` lines
+    course.py roadmap check FILE          a roadmap over several courses (`roadmap/1`)
+    course.py roadmap lock FILE [--check] write the lock beside it, or compare
+    course.py roadmap site FILE [--out D] its page and the site of each course, in build/roadmap
 
 `check` reads only this folder, so it cannot prove that the lock tells the truth about a source;
 `lock --check` compares them (`--skip-unreadable`: only those this machine can read). `pin`, `lock`
@@ -29,16 +37,25 @@ COURSE_GIT_BASE (default https://github.com).
 import argparse
 import re
 import sys
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
 from course_agent import AGENT_HELP, check_json
+from course_architecture import architecture
 from course_check import check
 from course_fixes import fix_problems
 from course_map import LOCK_NAME, load, load_all
 from course_markdown import QUIZ_FILE
 from course_mcp import serve_mcp, setup_text
+from course_measure import measure
 from course_quiz import draft
+from course_roadmap import build as build_roadmap
+from course_roadmap import check as check_roadmap
+from course_roadmap import lock_file
+from course_roadmap import lock_is_current as roadmap_lock_is_current
+from course_roadmap import write_lock as write_roadmap_lock
+from course_run import work
 from course_serve import DEFAULT_PORT, serve
 from course_site import build_site
 from course_sources import dead_links, git_bytes, lock_is_current, pin, write_lock
@@ -83,6 +100,10 @@ def changelog(root: Path, tag: str, since: str) -> str:
     return section(tag, day, entries(messages))
 
 
+# The commands that `run_tool` runs.
+TOOL_COMMANDS = {"pack", "quiz", "serve", "mcp", "next", "hint", "roadmap"}
+
+
 class Arguments(argparse.Namespace):
     """The parsed command line."""
 
@@ -106,6 +127,61 @@ class Arguments(argparse.Namespace):
     json: bool = False
     setup: bool = False
     skip_unreadable: bool = False
+    exercise: str = ""
+    saved: bool = False
+    action: str = ""
+    update: bool = False
+    file: Path = Path()
+
+
+def add_exercise(parser: argparse.ArgumentParser) -> None:
+    """Declare which exercise a command is about."""
+    _ = parser.add_argument(
+        "exercise", nargs="?", default="", help="<block>, <block>/<number> or a file of a block"
+    )
+    _ = parser.add_argument("--saved", action="store_true", help="the exercise you saved last")
+    _ = parser.add_argument("--lang", default="", help="default: the language of the course")
+
+
+def add_roadmap(parser: argparse.ArgumentParser) -> None:
+    """Declare `roadmap check|lock|site FILE`."""
+    actions = parser.add_subparsers(dest="action", required=True)
+    for name, about in (
+        ("check", "refuse unknown blocks, loops and a wrong order"),
+        ("lock", "write the lock beside the roadmap from its pins"),
+        ("site", "build the page of the roadmap and the site of each course"),
+    ):
+        action = actions.add_parser(name, help=about)
+        _ = action.add_argument("file", type=Path, help="the roadmap, a YAML file")
+        if name == "lock":
+            _ = action.add_argument(
+                "--check", dest="compare", action="store_true", help="compare, write nothing"
+            )
+        if name == "site":
+            _ = action.add_argument("--out", type=Path, help="default: build/roadmap")
+            _ = action.add_argument(
+                "--strict", action="store_true", help="fail on a missing text or drawing"
+            )
+
+
+def run_roadmap(args: Arguments) -> int:
+    """Check, lock or build a roadmap."""
+    if args.action == "check":
+        errors = check_roadmap(args.file)
+        return report(errors, f"course roadmap check: {len(errors)} errors")
+    if args.action == "lock":
+        if args.compare:
+            lock = lock_file(args.file).name
+            differs = f"{lock} differs from the courses at their pins"
+            errors = [] if roadmap_lock_is_current(args.file) else [differs]
+            return report(errors, f"course roadmap lock: {len(errors)} errors")
+        write_roadmap_lock(args.file)
+        print(f"course roadmap lock: {lock_file(args.file)} follows the roadmap")
+        return 0
+    out = args.out or Path("build") / "roadmap"
+    count = build_roadmap(args.file, out, strict=args.strict)
+    print(f"roadmap: {count} courses in {out}")
+    return 0
 
 
 def report(errors: list[str], line: str) -> int:
@@ -128,6 +204,23 @@ def run_lock(root: Path, *, compare: bool, skip_unreadable: bool) -> int:
     write_lock(root)
     print(f"course lock: {LOCK_NAME} follows course.yaml")
     return 0
+
+
+def run_materials(root: Path, *, update: bool) -> int:
+    """Count the materials and report their links."""
+    found = measure(root, update=update)
+    for note in found.notes:
+        print(f"warning: {note}", file=sys.stderr)
+    line = f"course materials: {found.links} links, {found.filled} counted"
+    return report(found.problems, f"{line}, {len(found.problems)} errors")
+
+
+def run_architecture(root: Path, *, compare: bool) -> int:
+    """Draw the pictures of the architecture page, or compare them."""
+    errors, warnings = architecture(root, compare=compare)
+    for warning in warnings:
+        print(f"warning: {warning}", file=sys.stderr)
+    return report(errors, f"course architecture: {len(errors)} errors")
 
 
 def run_pack(args: Arguments) -> int:
@@ -159,6 +252,24 @@ def run_draft(root: Path, name: str) -> int:
     return 0
 
 
+def add_checks(add: Callable[..., argparse.ArgumentParser]) -> None:
+    """Declare the commands that check one thing of the repo."""
+    _ = add("fixes", help="run the tests of the `(fix)` exercises: one must fail")
+    drawing = add("architecture", help="draw docs/architecture")
+    _ = drawing.add_argument(
+        "--check", dest="compare", action="store_true", help="compare, write nothing"
+    )
+
+
+def add_link_commands(add: Callable[..., argparse.ArgumentParser]) -> None:
+    """Declare the commands that open links: `links` and `materials`."""
+    _ = add("links", help="open the public `see` links without signing in")
+    parser = add("materials", help="count the materials' pages, report dead and changed links")
+    _ = parser.add_argument(
+        "--update", action="store_true", help="take the new numbers of the changed pages"
+    )
+
+
 def add_serve(parser: argparse.ArgumentParser) -> None:
     """Declare the options of `serve`."""
     _ = parser.add_argument("--port", type=int, default=DEFAULT_PORT)
@@ -185,6 +296,10 @@ def run_mcp(args: Arguments) -> int:
 
 def run_tool(args: Arguments) -> int:
     """Run a command that helps a learner or an author."""
+    if args.command in {"check", "next", "hint"}:
+        return work(args.root, args.command, args.exercise, args.lang, saved=args.saved)
+    if args.command == "roadmap":
+        return run_roadmap(args)
     if args.command == "pack":
         return run_pack(args)
     if args.command == "quiz":
@@ -200,10 +315,16 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Course tools for format course/1.")
     _ = parser.add_argument("--root", type=Path, default=Path(), help="the course folder")
     commands = parser.add_subparsers(dest="command", required=True)
-    checker = commands.add_parser("check", help="check course.yaml, the blocks and the paths")
+    checker = commands.add_parser(
+        "check", help="check the course, or with an exercise: run its tests"
+    )
     _ = checker.add_argument("--json", action="store_true", help="print the findings as JSON")
+    add_exercise(checker)
+    add_exercise(commands.add_parser("hint", help="one more hint of an exercise"))
+    following = commands.add_parser("next", help="the first exercise that is not passed")
+    _ = following.add_argument("--lang", default="", help="default: the language of the course")
     _ = commands.add_parser("agent-help", help="commands and JSON shape, for an AI agent")
-    _ = commands.add_parser("fixes", help="run the tests of the `(fix)` exercises: one must fail")
+    add_checks(commands.add_parser)
     site = commands.add_parser("site", help="build the static site")
     _ = site.add_argument("--out", type=Path, help="default: build/site")
     _ = site.add_argument(
@@ -235,10 +356,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="with --check: warn about a source without access and compare the others",
     )
-    _ = commands.add_parser("links", help="open the public `see` links without signing in")
+    add_link_commands(commands.add_parser)
     log = commands.add_parser("changelog", help="print a release section")
     _ = log.add_argument("tag")
     _ = log.add_argument("since", nargs="?", default="")
+    add_roadmap(commands.add_parser("roadmap", help="one goal over several courses"))
     args = parser.parse_args(argv, namespace=Arguments())
     if args.command == "site":
         out = args.out or args.root / "build" / "site"
@@ -250,7 +372,8 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(changelog(args.root, args.tag, args.since), end="")
         return 0
-    if args.command in {"pack", "quiz", "serve", "mcp"}:
+    exercise = args.command == "check" and bool(args.exercise or args.saved)
+    if exercise or args.command in TOOL_COMMANDS:
         return run_tool(args)
     if args.command == "lock":
         return run_lock(args.root, compare=args.compare, skip_unreadable=args.skip_unreadable)
@@ -261,7 +384,11 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def run_check(args: Arguments) -> int:
-    """Run `check`, as lines or as JSON, or `fixes`, or print `agent-help`."""
+    """Run `check`, `fixes`, `materials` or `architecture`, or print `agent-help`."""
+    if args.command == "materials":
+        return run_materials(args.root, update=args.update)
+    if args.command == "architecture":
+        return run_architecture(args.root, compare=args.compare)
     if args.command == "fixes":
         broken, total = fix_problems(args.root)
         return report(broken, f"course fixes: {total} exercises, {len(broken)} errors")

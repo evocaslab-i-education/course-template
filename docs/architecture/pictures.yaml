@@ -1,0 +1,27 @@
+# The picture of ARCHITECTURE.md; `just architecture` draws parts.svg from it.
+format: pictures/1
+pictures:
+  - id: parts
+    words:
+      en: >-
+        copier makes a course repo from template/ and the answers to its questions. The course has a copy of the course
+        tool. The tool checks the course and builds its site and study packs. pyproject.toml builds the same files of
+        the tool as the command course.
+    elements:
+      - {id: template, shape: state, name: {en: This repo}}
+      - {id: questions, parent: template, name: {en: copier.yml}}
+      - {id: files, parent: template, name: {en: template/}}
+      - {id: package, parent: template, name: {en: pyproject.toml}}
+      - {id: course, shape: state, name: {en: A course}}
+      - {id: texts, parent: course, name: {en: "course.yaml\nand blocks/"}}
+      - {id: tool, parent: course, icon: gear, name: {en: "tools/course.py\nand its parts"}}
+      - {id: command, shape: terminal, name: {en: "the command\ncourse"}}
+      - {id: check, shape: terminal, icon: check, name: {en: "refusals\nand warnings"}}
+      - {id: site, shape: terminal, icon: globe, name: {en: "build/site and\nstudy packs"}}
+    relations:
+      - {from: questions, to: texts}
+      - {from: files, to: tool}
+      - {from: package, to: command, async: true, label: {en: same files}}
+      - {from: texts, to: tool}
+      - {from: tool, to: check, label: {en: check}}
+      - {from: tool, to: site, label: {en: site}}

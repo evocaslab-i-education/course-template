@@ -22,6 +22,8 @@ A sample: [tests/vectors/tree.json](../tests/vectors/tree.json), which a test co
 | `format` | `course-tree/1` |
 | `course` | the name of the course, the `course:` of `course.yaml` |
 | `tool` | the version of the course tool that wrote the file |
+| `author` | the `authors` of `course.yaml`, one line of at most 100 characters; left out when it names none |
+| `version` | the `version` of `course.yaml`, else the first 12 characters of `commit`; left out when both are unknown |
 | `commit` | the 40 characters of the course's commit, or `null` (below) |
 | `paths` | the paths of this course, in the author's order: `id`, `title`, `blocks` (node ids, in the order of study) |
 | `skills` | skill id to its name per language |
@@ -116,6 +118,18 @@ The token is never in `localStorage`, which all courses of an origin share, and 
 and the state of its history entry. A click on a link to another page of the course puts it into the `sessionStorage` of
 the tab, and the next page takes it out before anything else. A new tab gets `#lms-connect` and asks for its own access.
 A page opened in another way (a typed address, "open in a new tab" of the menu) works as without a learning system.
+
+## A course hosted elsewhere
+
+A site on a host that is not the learning system has no `/-/live.json` (it answers `404`). The learning system then
+links to a page with `#lms-connect&lms=<its origin>`: an `https` origin, or `http` on this computer. The page asks the
+learner before the first use of an origin and remembers the yes. It uses `<origin>/connect` and
+`<origin>/-/api/v1/progress/live` as `connect` and `url` above, and the same exchange. A site that has `/-/live.json`
+ignores `lms`.
+
+The token of such an instance goes to no storage: a click to another page of the course adds the marker to the link, and
+that page asks for its own token. A learning system reads `tree.json` of the site for the blocks, `author` and
+`version`.
 
 ## Serving the pages
 

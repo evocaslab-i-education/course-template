@@ -311,7 +311,7 @@
 
   // The end of a fragment that is for course_live.js, and the rest of it.
   const split = (hash) => {
-    const found = /(?:^#?|&)lms-(connect|code)=?([\w-]*)$/.exec(hash);
+    const found = /(?:^#?|&)lms-(connect|code)(?:&lms)?=?([\w%.-]*)$/.exec(hash);
     return found && { rest: hash.slice(0, found.index), kind: found[1], value: found[2] };
   };
 
@@ -443,6 +443,12 @@
     marks: () => session.store.marks(),
     history: () => session.store.history(),
     blocks: () => session.store.blocks(),
+    events: () => session.store.events(),
+    absorb(events) {
+      session.store.absorb(events);
+      changed();
+      void session.flush();
+    },
     today: () => session.store.today(),
     mark(block, was, done) {
       session.store.mark(block, was, done, window.courseUpdates?.version(block));
@@ -470,7 +476,7 @@
       if (opened?.kind !== "connect") return null;
       leaving = true;
       if (asked) tab.setItem(keys.asked, JSON.stringify(asked));
-      return `${href}#lms-connect`;
+      return href + "#lms-connect" + (opened.value && "&lms=" + opened.value);
     },
     // A quiz is done: ask the browser not to drop the storage when the disk is full.
     finished() {

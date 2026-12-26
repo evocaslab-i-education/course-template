@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, cast, final, override
 from urllib.parse import unquote, urlsplit
 
 from course_map import words
+from course_mcp_tools import Course, RefusedError
 from course_site import build, served
 from course_tutor import Address, Call, Point, Task, Tutor, TutorError, feedback, local_model
 
@@ -32,6 +33,8 @@ if TYPE_CHECKING:
 
 DEFAULT_PORT = 8737
 SCRIPT = "course_tutor.js"
+# The results of `course.py check`, for the pages that list exercises.
+RESULTS = "/exercises.json"
 LARGEST_REQUEST = 20_000
 LONGEST_ANSWER = 4000
 # Seconds between two looks whether the browser still waits, and for the next request to wait.
@@ -46,10 +49,11 @@ class Serving(ThreadingHTTPServer):
     daemon_threads = True
 
     def __init__(
-        self, port: int, site: Path, tasks: dict[str, dict[str, Task]], tutor: Tutor
+        self, port: int, root: Path, site: Path, tasks: dict[str, dict[str, Task]], tutor: Tutor
     ) -> None:
         """Listen on the loopback address only."""
         super().__init__(("127.0.0.1", port), Handler)
+        self.root = root.resolve()
         self.site = site.resolve()
         # The open questions by language and by their name in the learner's log.
         self.tasks = tasks
@@ -128,6 +132,15 @@ class Handler(BaseHTTPRequestHandler):
             f"http://{self.server.host}",
         }
 
+    def results(self) -> bytes:
+        """Return the exercise results of the progress file, and where the course lies."""
+        try:
+            events = cast("list[dict[str, object]]", Course(self.server.root).events()["events"])
+        except (RefusedError, OSError):
+            events = []
+        kept = [event for event in events if event.get("type") == "exercise"]
+        return json.dumps({"root": self.server.root.as_posix(), "events": kept}).encode()
+
     def file(self) -> tuple[int, bytes, str]:
         """Return the file of the site that the request names."""
         missing = (404, b"not found\n", "text/plain")
@@ -135,6 +148,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == f"/{SCRIPT}":
             script = served(Path(__file__).with_name(SCRIPT).read_bytes())
             return 200, script, "text/javascript"
+        if path == RESULTS:
+            return 200, self.results(), "application/json"
         if "\0" in path:
             return missing
         target = (self.server.site / (path.lstrip("/") or "index.html")).resolve()
@@ -142,6 +157,9 @@ class Handler(BaseHTTPRequestHandler):
             return missing
         content = target.read_bytes()
         kind = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+        if target.suffix == ".html" and b'id="exercises"' in content:
+            meta = f'<meta name="course-results" content="{RESULTS}">\n'.encode()
+            content = content.replace(b"</head>", meta + b"</head>", 1)
         if target.suffix == ".html" and b'data-type="open"' in content:
             # `en.html` and `due.en.html`.
             lang = target.stem.rpartition(".")[2]
@@ -265,7 +283,7 @@ def prepare_server(root: Path, out: Path, port: int, tutor: Tutor) -> Serving:
         }
         for lang, quizzes in site.quizzes.items()
     }
-    return Serving(port, out, tasks, tutor)
+    return Serving(port, root, out, tasks, tutor)
 
 
 def model_state(tutor: Tutor) -> str:

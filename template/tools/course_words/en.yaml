@@ -106,6 +106,14 @@ home:
   tree: How the topics build on each other, and what you can start now.
   offline: Without a network
 site:
+  exercises: Exercises
+  exercise_open: not checked yet
+  exercise_passed: passed
+  exercise_failed: the last check failed
+  exercise_how: 'Check one from your editor, or run: uv run --script {command}. With `course.py serve` the result
+    shows here by itself; elsewhere, import build/course-progress.json.'
+  open_vscode: Open in VS Code
+  open_zed: Open in Zed
   menu: Menu
   skip: To the text
   crumbs: You are here
@@ -144,9 +152,25 @@ site:
   system: System
   source: 'Shared block: {source}, commit {commit}. Authors: {authors}. Licence: {licence}. Text unchanged.'
   see: See also
+  report: Report or suggest
+  by_mail: By e-mail
   practice: practice
   explainer: explainer
   skill: AI skill
+materials:
+  materials: Extra materials
+  needed: Needed
+  optional: Optional
+  read: read
+  watch: watch
+  do: do
+  lookup: look up
+  language: 'in {name}'
+  range: '{low} to {high} min'
+  up_to: 'up to {high} min'
+  time_read: 'Reading: {time}'
+  time_practise: 'Practice: {time}'
+  time_optional: 'Optional: {time}'
 quiz:
   quiz: Quiz
   answer: Answer and explanations
@@ -236,6 +260,7 @@ progress:
   live-insecure: This page cannot connect to the learning system safely, because its address does not start
     with https. What you do now is kept only here.
   live-connect: Connect to the learning system
+  live-ask: 'Send your marks and answers in this course to {origin}?'
   live-others-name: Answers left in this browser
   live-others: 'Answers of another account in this course are still in this browser (not sent: {count}). They
     are not mixed with yours. Keep them separately, or delete them?'
@@ -332,6 +357,36 @@ mcp:
     answers included. Your tries are kept in build/course-progress.json of this course; import that file on the
     course site. Your client''s model sends the answers: it can send one that you did not give, and it then counts
     like your own. These tries are marked "via: mcp" in the file.'
+roadmap:
+  goal: 'The goal:'
+  stage: 'Stage {number}: {title}'
+  start: Do you know a part already? Take the quizzes of a stage. When they are easy, go to the next one.
+  progress: Each course keeps its own progress in this browser.
+  choose: Choose one way.
+  optional: Optional
+  project: 'The stage is done when:'
+  tree: in the course tree
+  quiz: check yourself
+  history: Versions of this roadmap
+pictures:
+  words: The picture in words
+run:
+  exercise: '{block} exercise {number} ({name})'
+  passed: passed
+  failed: not passed
+  yours: 'your code is here, in {name}'
+  write: write your code here
+  then: 'Then check it: {tool} check {exercise}'
+  go_on: 'Go on: {tool} next'
+  more: 'One more hint: {tool} hint {exercise}'
+  hint: 'Hint {number} of {total}: {title}'
+  no_hints: This exercise has no written hints.
+  no_more: There are no more hints for this exercise; this is the last one.
+  no_tests: this exercise has no tests to run
+  done: All exercises are passed.
+  none: This course has no exercises yet.
+  unknown: '{ref}: no exercise there. Open the file of an exercise, or run: {tool} next'
+  unsaved: 'The result is not saved: {why}'
 steps:
   back: Back
   next: Next
