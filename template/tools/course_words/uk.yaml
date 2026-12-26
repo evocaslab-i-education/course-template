@@ -123,6 +123,7 @@ site:
   previous: Попередній
   next: Наступний
   output: Виведення
+  plain_text: Текст
   copy_code: Копіювати
   not_copied: 'Не скопійовано: виділіть текст'
   ai: Вчитися з ШІ-репетитором
@@ -170,7 +171,7 @@ materials:
   range: '{low}–{high} хв'
   up_to: 'до {high} хв'
   time_read: 'Читання: {time}'
-  time_practise: 'Практика: {time}'
+  time_practise: 'Практика (наша оцінка): {time}'
   time_optional: 'За бажанням: {time}'
 quiz:
   quiz: Тест

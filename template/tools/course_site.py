@@ -167,6 +167,9 @@ ASSETS = (
     "course_steps.js",
     "course_updates.js",
 )
+# An answer that a text folds: `<details>`, `<summary>` and the rest, as rendered (HTML is escaped).
+FOLD_START = r"<p>&lt;details&gt;\s*(?:</p>\s*<p>)?&lt;summary&gt;(.*?)&lt;/summary&gt;</p>"
+FOLD = re.compile(FOLD_START + r"(.*?)<p>&lt;/details&gt;</p>", re.DOTALL)
 # The static files of evocaslab/ui at the tag that kit.json names; `just ui-update` replaces them.
 KIT = Path(__file__).with_name("course_ui")
 
@@ -185,11 +188,34 @@ def inside(out: Path, path: Path) -> Path:
     return path
 
 
+def folded(body: str) -> str:
+    """Give a closed answer in a text its tags back: `<details>` and `<summary>`, no other HTML."""
+    return FOLD.sub(r"<details><summary>\1</summary>\2</details>", body)
+
+
+def study_links(body: str, entries: list[Entry], lang: str) -> str:
+    """Lead the links to a self-check and to hints to the page that shows them.
+
+    On the site they are parts of the page of their block, not pages of their own.
+    """
+    say = words("site", lang)
+    for name in STUDY_FILES:
+        # The last one: a lesson can have a heading with the same words.
+        found = [entry.anchor for entry in entries if entry.title == say[name]]
+        if found:
+            body = body.replace(f'href="{name}.{lang}.html"', f'href="#{html.escape(found[-1])}"')
+        other = re.compile(
+            rf'href="((?:\.\./)+[^":#]*/){re.escape(name)}\.([a-z-]+)\.html(?:#[^"]*)?"'
+        )
+        body = other.sub(r'href="\1\2.html"', body)
+    return body
+
+
 def render(markdown: str, pages: dict[str, str] | None = None) -> str:
     """Render a block text; links to block texts point to their pages (`pages`: address -> page)."""
     parser = MarkdownIt("commonmark", {"html": False}).enable("table")
     parser.validateLink = is_safe_link
-    body = cast("str", parser.render(markdown))
+    body = folded(cast("str", parser.render(markdown)))
     # Wide code and tables scroll in their own box: the keyboard must reach it (WCAG 2.1.1).
     body = re.sub(r"<(pre|table)>", r'<\1 tabindex="0">', body)
     body = re.sub(r'href="(?![a-z]+:)([^"#]*)\.md(#[^"]*)?"', r'href="\1.html\2"', body)
@@ -659,7 +685,7 @@ def exercise_box(site: SiteBuild, node: Node, lang: str, files: dict[str, bytes]
         f"<h2>{say['exercises']}</h2>\n"
         f'<div id="exercises" data-block="{html.escape(progress_key(course, block))}"'
         f"{was_data(was_keys(site.courses, node))} {told}>\n"
-        f"<p>{html.escape(how)}</p>\n<ol>{''.join(rows)}</ol>\n</div>\n"
+        f"<p>{sentence_html(how)}</p>\n<ol>{''.join(rows)}</ol>\n</div>\n"
         f'<script src="{up}course_results.js" defer></script>\n'
     )
 
@@ -765,6 +791,7 @@ def write_block_page(
     )
     listed = contents(outline.entries, lang)
     body = f'<article class="lesson">\n{crumbs}{head}{top}{listed}{body}</article>\n'
+    body = study_links(body, outline.entries, lang)
     _ = inside(target, target / f"{lang}.html").write_text(
         page(site, sheet, body), encoding="utf-8"
     )
@@ -876,7 +903,7 @@ def again_note(site: SiteBuild, node: Node, lang: str, up: str) -> str:
     if found is None:
         return ""
     link = block_link(site, found[0], lang, up)
-    text = words("site", lang)["again"].format(block=link, adds=html.escape(found[1]))
+    text = words("site", lang)["again"].format(block=link, adds=sentence_html(found[1]))
     return f"<p>{text}</p>\n"
 
 

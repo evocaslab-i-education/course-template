@@ -7,6 +7,16 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- Faults of the built pages, found by opening every page of 27 courses at the width of a phone: a link from a lesson to
+  its hints or self-check leads to them (it led to a page that the site does not have); an answer that a lesson folds with
+  `<details>` and `<summary>` is closed until asked (its tags were shown as text, with the answer); a long title wraps in
+  the bar and in the links to the next block, so it is neither cut off nor wider than the screen; words in backticks show
+  as code also in the reasons of materials and optional blocks, in "New here" and in the way to check an exercise.
+  The language switch shows every language beside a long title. A `text` block is called "Output" only as the next block
+  after something to run, under the same heading; else its label is "Text", and ```` ```output ```` always means output.
+  The practice time says that it is an estimate. Every other HTML in a text stays text.
+  **To do in an existing course:** `copier update`. A course with words of its own for another language adds
+  `plain_text` to their `site` part.
 - A course may use blocks of a course that is not public yet, also when it is public itself. The box, the site and the
   packs show the title and "not public yet" («ще не публічний») without a link, and nothing else of the other course;
   the lock keeps only the blocks that are used. Only `visibility: public` in the used course's `course.yaml` at the pin

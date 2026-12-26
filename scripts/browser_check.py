@@ -772,6 +772,38 @@ def looks(browser: Browser, base: str, work: Path, errors: list[str]) -> None:
             context.close()
 
 
+def long_words(browser: Browser, work: Path, errors: list[str]) -> None:
+    """A long course title and a long word in a block's title on a phone: all is shown, nothing scrolls sideways."""
+    course, title = work / "long-course", "Presenting: charts, dashboards and slides that people act on"
+    shutil.rmtree(course, ignore_errors=True)
+    long = "'Спостережуваність-і-найнеймовірніший-заголовок'"
+    blocks = (block("one") + block("two", "one")).replace("uk: 'two UK'", f"uk: {long}")
+    assert long in blocks
+    path = "\n  - {id: standard, title: {uk: S, en: S}, blocks: [one, two]}"
+    write_course(
+        course, manifest("demo", blocks, path, f"title: {{uk: '{title}', en: '{title}'}}\n")
+    )
+    _ = course_site.build_site(course, work / "long-site")
+    base = serve(work / "long-site")
+    context = browser.new_context(viewport={"width": 375, "height": 812})
+    page = watched(context.new_page(), errors)
+    for name in ("index", "blocks/one/", "blocks/two/"):
+        for lang in ("uk", "en"):
+            address = f"{name}{'.' if name == 'index' else ''}{lang}.html"
+            _ = page.goto(f"{base}/{address}")
+            assert overflow(page) <= 0, f"{address}: sideways {overflow(page)}px"
+            cut = page.locator("header .home").evaluate(
+                "e => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1"
+            )
+            assert not cut, f"{address}: the title in the bar is cut off"
+            box = page.locator("header .ui-lang")
+            assert box.locator("a").count() == 2
+            cut = box.evaluate("e => e.scrollWidth > e.clientWidth + 1")
+            assert not cut, f"{address}: the switch of languages is cut off"
+    _ = page.screenshot(path=work / "long-words.png")
+    context.close()
+
+
 def due_today(browser: Browser, base: str, work: Path, errors: list[str]) -> None:
     """The page of what is due: by keyboard, after an old wrong answer; 320 px; without scripts."""
     context = browser.new_context(viewport={"width": 320, "height": 800})
@@ -1126,6 +1158,8 @@ def main() -> None:
         print("updated since it was finished: ok")
         looks(browser, base, work, errors)
         print("320 px, light and dark, en and uk: ok")
+        long_words(browser, work, errors)
+        print("long titles on a phone: ok")
         answer_log(browser, base, work, errors)
         print("export, two imports, a bad file, clear: ok")
         old_marks(browser, base, errors)

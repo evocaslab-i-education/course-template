@@ -127,6 +127,7 @@ site:
   previous: Previous
   next: Next
   output: Output
+  plain_text: Text
   copy_code: Copy
   not_copied: 'Not copied: select the text'
   ai: Study with an AI tutor
@@ -174,7 +175,7 @@ materials:
   range: '{low} to {high} min'
   up_to: 'up to {high} min'
   time_read: 'Reading: {time}'
-  time_practise: 'Practice: {time}'
+  time_practise: 'Practice (our estimate): {time}'
   time_optional: 'Optional: {time}'
 quiz:
   quiz: Quiz

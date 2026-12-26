@@ -29,6 +29,7 @@ from course_map import (
     skill_titles,
     words,
 )
+from course_markdown import sentence_html
 from course_optional import CORE, OPTIONAL, is_optional, moments
 
 if TYPE_CHECKING:
@@ -395,7 +396,7 @@ def optional_line(by_id: dict[str, TreeNode], node: TreeNode, lang: str) -> str:
     """Return the line that says when an optional block is useful, with links to those blocks."""
     say = words("tree", lang)
     reasons = " ".join(
-        html.escape(moment["when"].get(lang, "")) + f" ({node_link(other, lang)})"
+        sentence_html(moment["when"].get(lang, "")) + f" ({node_link(other, lang)})"
         for moment in node["needed_by"]
         for other in [by_id[moment["block"]]]
     )
