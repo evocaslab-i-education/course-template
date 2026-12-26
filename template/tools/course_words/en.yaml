@@ -152,6 +152,8 @@ site:
   system: System
   source: 'Shared block: {source}, commit {commit}. Authors: {authors}. Licence: {licence}. Text unchanged.'
   see: See also
+  report: Report or suggest
+  by_mail: By e-mail
   practice: practice
   explainer: explainer
   skill: AI skill

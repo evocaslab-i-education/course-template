@@ -149,6 +149,8 @@ site:
   system: Системна
   source: 'Спільний блок: {source}, коміт {commit}. Автори: {authors}. Ліцензія: {licence}. Текст без змін.'
   see: Дивіться також
+  report: Повідомити або запропонувати
+  by_mail: Поштою
   practice: практика
   explainer: пояснення
   skill: навичка для ШІ

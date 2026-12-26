@@ -219,6 +219,9 @@ class Course(TypedDict):
     skills: NotRequired[dict[str, dict[str, str]]]
     # The address of the published site, for links that must be complete (`hreflang`).
     site: NotRequired[str]
+    # `owner/name` on GitHub and an address for reports without an account: course_feedback.py.
+    repository: NotRequired[str]
+    feedback_email: NotRequired[str]
 
 
 class Lock(TypedDict):
