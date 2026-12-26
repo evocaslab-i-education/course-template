@@ -224,6 +224,8 @@ class Course(TypedDict):
     terms: NotRequired[object]
     # The name of each skill of `provides`, per language.
     skills: NotRequired[dict[str, dict[str, str]]]
+    # Words in code that show a skill, beside the capitals of its name: course_readers.py.
+    skill_signs: NotRequired[dict[str, list[str]]]
     # The address of the published site, for links that must be complete (`hreflang`).
     site: NotRequired[str]
     # `owner/name` on GitHub and an address for reports without an account: course_feedback.py.

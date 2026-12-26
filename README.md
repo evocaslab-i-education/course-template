@@ -92,6 +92,10 @@ compares the two, in every language. It starts programs of the course, so it is 
 runs both. It does not look at samples in other languages, and a wrong output with `not-run: <why>` on its fence stays
 unseen, so the reasons are printed.
 
+The warnings for readers (`tools/course_readers.py`) look at marks, not at sense: a task counts as told when its
+function or number stands in the exercise section, however little is said there, and one told only in prose is
+reported although it is there. Whether a repository is open is not asked from the network.
+
 The site turns only `https`, `http`, `mailto` and relative addresses into links, and copies only code, data and
 raster images of a shared block (no HTML, SVG or JavaScript).
 

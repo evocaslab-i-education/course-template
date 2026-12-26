@@ -38,6 +38,8 @@ dev-flow: notes. The steps are in [docs/dev-flow.md](docs/dev-flow.md); the Atla
   `tools/course_words/<code>.yaml` with the tool's own words; `just course` names what is missing. The label on the
   switch (`UA`) stands in that file.
 - `skills` in `course.yaml` names each skill of `provides` in every language; learners see the name, not the id.
+  `skill_signs: {<skill>: [JOIN, git clone]}` adds the words in code that show a skill (words in capitals of its name
+  count by themselves): `check` warns when the code of a block uses one that neither it nor its `requires` teach.
 - A block starts with `# <title>`, a blank line and the "you need first" box that links its `requires`.
 - Blocks stand alone: a block never refers to another block's code or example files.
 - Every example runs and has a test.
@@ -107,6 +109,11 @@ dev-flow: notes. The steps are in [docs/dev-flow.md](docs/dev-flow.md); the Atla
   marked as expected to fail, so the gate stays green: `@pytest.mark.xfail(raises=AssertionError)` (Python),
   `#[ignore = "exercise"]` (Rust). `course.py fixes` in `just check` runs them all the same and refuses an exercise
   with no failing test, so a published solution is found. A learner who solved one sees it refused there.
+- `check` warns about what second readers found in course after course: a task that stands only in the docstring (name
+  the function in backticks, or number the tasks, in every language, and say what is asked); a test marked `xfail` for
+  more than `NotImplementedError`, except of an exercise to fix; a lesson's `pytest` command without `--runxfail` that
+  runs exercises, because an unsolved one then ends as a yellow `xfailed`; a link to a repository of the course's
+  owner without "public" or "private" beside it.
 - A sample that shows its output is run by `course.py samples` in `just check`, in every language: a `python` fence with
   a `text` fence right after it runs alone; a `bash` fence of `uv run python` or `cargo run` lines runs in the course
   folder. The output must be the same; a line `...` stands for any lines. For a sample that cannot run, or prints

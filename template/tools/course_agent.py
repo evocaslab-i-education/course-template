@@ -10,6 +10,7 @@ import yaml
 from course_check import catalogue_problems, check, file_problems, skill_problems
 from course_map import LOCK_NAME, load_all
 from course_optional import order_problems
+from course_readers import reader_warnings
 from course_rounds import gap_warnings
 from course_terms import term_problems
 
@@ -118,7 +119,7 @@ def findings(root: Path) -> list[Finding]:
                 for part in (*order_problems(courses), gap_warnings(courses))
                 for message in part
             },
-            "block": {*files[0], *files[1]},
+            "block": {*files[0], *files[1], *reader_warnings(root, courses)},
             "words": {message for part in term_problems(root, courses[""]) for message in part},
         }
     except broken as error:

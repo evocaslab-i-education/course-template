@@ -7,6 +7,13 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- `check` warns about four things that second readers found in course after course: the task of an exercise is not on
+  the page of a language; an exercise that is not solved, or solved wrong, ends as a yellow `xfailed`; a link to a
+  repository of the course's owner does not say whether everybody can open it; the code of a block uses a skill that
+  neither it nor its `requires` teach (the optional `skill_signs` adds words). The format stays `course/1`.
+  **To do in an existing course:** `copier update`, then read the warnings; nothing is refused. A course with words of
+  its own for another language adds the `access` part to them.
+- Words in backticks show as code in what a version changed.
 - A block that moves to a course in `uses` keeps its learners' marks: `moved: {<old block>: '<alias>:<block>'}` in
   `course.yaml`, or `<course>/<block>` for one that comes from there. The old name is added to `was`; no stored mark is
   rewritten. The format stays `course/1` ([decision](docs/decisions/D-261226-moved-blocks.md)).

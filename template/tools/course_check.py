@@ -40,6 +40,7 @@ from course_names import name_problems
 from course_optional import mark_problems, order_problems
 from course_pictures import PICTURES_FILE, drawing_problems, picture_problems
 from course_quiz import quiz_problems, quiz_warnings
+from course_readers import reader_warnings
 from course_rounds import gap_warnings, later, round_problems
 from course_steps import steps_problems
 from course_study import local_files, missing_for_ready, study_problems
@@ -503,5 +504,12 @@ def check(root: Path) -> tuple[list[str], list[str]]:
         + refused
         + failed
         + stale,
-        order + nameless + warnings + waiting + avoided + undrawable + uncompared,
+        order
+        + nameless
+        + warnings
+        + reader_warnings(root, courses)
+        + waiting
+        + avoided
+        + undrawable
+        + uncompared,
     )
