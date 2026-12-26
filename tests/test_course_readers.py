@@ -140,7 +140,7 @@ def test_an_exercise_to_fix_needs_such_a_mark(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "target", ["", " blocks/one", " blocks/one/test_ex_sum_exercise.py", " -q blocks/one"]
+    "target", ["", " blocks", " blocks/one/test_ex_sum_exercise.py", " -q blocks/one/test_ex_sum_exercise.py"]
 )
 def test_a_command_that_shows_an_unsolved_one_yellow_is_reported(tmp_path: Path, target: str) -> None:
     text = f"{TOLD['en']}\n```bash\nuv run pytest{target}\n```\n"
@@ -155,6 +155,9 @@ def test_a_command_that_shows_an_unsolved_one_yellow_is_reported(tmp_path: Path,
         "uv run pytest --runxfail blocks/one",
         "uv run pytest blocks/one/test_ex_shown.py",
         "uv run pytest blocks/two",
+        # The usual line of a lesson: all tests of its block.
+        "uv run pytest blocks/one",
+        "uv run pytest -q blocks/one/",
         "uv run --script tools/course.py check one",
         "uv add --dev pytest",
     ],
@@ -191,10 +194,10 @@ def test_the_word_of_another_paragraph_does_not_count(tmp_path: Path) -> None:
     assert len(linked(tmp_path, text)) == 1
 
 
-@pytest.mark.parametrize(("visibility", "count"), [("public", 0), ("private", 1)])
-def test_the_own_repository_is_as_open_as_the_course(tmp_path: Path, visibility: str, count: int) -> None:
+@pytest.mark.parametrize("visibility", ["public", "private"])
+def test_a_link_of_a_course_to_itself_passes(tmp_path: Path, visibility: str) -> None:
     head = f"repository: acme/demo\nvisibility: {visibility}\n"
-    assert len(linked(tmp_path, "`git clone https://github.com/acme/demo.git`\n", head)) == count
+    assert linked(tmp_path, "`git clone https://github.com/acme/demo.git`\n", head) == []
 
 
 # A block uses only the skills that it or its `requires` teach.

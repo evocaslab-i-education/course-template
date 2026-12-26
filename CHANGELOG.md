@@ -11,14 +11,17 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
   packs show the title and "not public yet" («ще не публічний») without a link, and nothing else of the other course;
   the lock keeps only the blocks that are used. Only `visibility: public` in the used course's `course.yaml` at the pin
   makes it public. In `tree.json` the `url` of such a block is `{}`; the format stays `course-tree/1`.
-  `course.py links` now also opens every course declared public and fails when one does not open; `check` and the build
-  do not ask the network ([decision](docs/decisions/D-261226-needs-without-links.md)).
+  `course.py public` in `just check` compares the declaration with the pin, offline; with `--online`, before the build
+  in the Pages workflow, it opens every course declared public and fails when one does not open or cannot be read.
+  `course.py links` opens them too; `check` and the build do not ask the network
+  ([decision](docs/decisions/D-261226-needs-without-links.md)). A roadmap site builds only courses declared public and
+  names the others.
   **To do in an existing course:** `copier update`. With `uses`: a used course that is public says
   `visibility: public`; move the pin to that commit (`just pin`), else its texts and links leave the site. Then run
-  `just lock`. A course with words of its own for another language adds `not_yet` to their `access` part.
+  `just lock`. A copy of `pages.yml` in `.github/workflows/` gets the step `course.py public --online` by hand. A course with words of its own for another language adds `not_yet` to their `access` part.
 - `check` warns about four things that second readers found in course after course: the task of an exercise is not on
-  the page of a language; an exercise that is not solved, or solved wrong, ends as a yellow `xfailed`; a link to a
-  repository of the course's owner does not say whether everybody can open it; the code of a block uses a skill that
+  the page of a language; an exercise that is not solved, or solved wrong, ends as a yellow `xfailed`; a link to
+  another repository of the course's owner does not say whether everybody can open it; the code of a block uses a skill that
   neither it nor its `requires` teach (the optional `skill_signs` adds words). The format stays `course/1`.
   **To do in an existing course:** `copier update`, then read the warnings; nothing is refused. A course with words of
   its own for another language adds the `access` part to them.

@@ -31,7 +31,12 @@ that nothing had taught. In a private course the box linked to a page that a lea
   and the tree need. `licence` and `authors` are not asked of it, because none of its text is shown.
 - `url` of such a node in `tree.json` is `{}`. No new key: a reader that takes the languages it finds has nothing to
   link to. "Start here" names the first block that opens.
-- `check` and the build believe the declaration. `course.py links` opens the courses declared public and fails on `404`.
+- `check` believes the declaration in the lock. `course.py public`, a part of `just check`, compares it with the pin in
+  the local cache, and the site build refuses to copy a text when they differ. What is not in the cache is "not proven",
+  never "right".
+- Whether a course really opens is asked online only: `course.py public --online`, before the build in the Pages
+  workflow, and `course.py links`. There a `404`, no answer and an unreadable pin all fail.
+- `roadmap site` follows the same rule: it builds only courses declared public, and names the others.
 
 The repository name and the commit of a closed course stay readable in `uses` and the lock, and so do the titles.
 Whoever may not say even that a course exists must not name it.
@@ -54,4 +59,5 @@ Whoever may not say even that a course exists must not name it.
 ## Confirmation
 
 `tests/test_course_closed.py`: the box, the lock, the site with and without `--strict`, `tree.json`, the packs, the move
-to a public pin, and the online check that `check` does not run.
+to a public pin, and the online check that `check` does not run. `tests/test_course_public.py`: the declaration against
+the pin, and what counts as proven. `tests/test_course_roadmap.py`: a roadmap over a course that is not public.

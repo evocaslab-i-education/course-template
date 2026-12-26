@@ -92,8 +92,10 @@ digest too. `course lock --check` compares the lock with the sources at their pi
 `--skip-unreadable`, which warns about a repository this machine cannot read. A repository
 that can be read but has no such commit is an error.
 
-`check` and the build believe `visibility: public`; neither asks the network. `course links` does: it opens every course
-declared public, this one and those in `uses`, as a visitor who is not signed in, and fails on a `404`.
+`check` and the build believe `visibility: public` in the lock; neither asks the network. `course public`, in
+`just check`, compares it with the `course.yaml` at each pin that this machine holds, and says "not proven" for the
+rest. `course public --online` opens every course declared public, this one and those in `uses`, as a visitor who is
+not signed in; a `404`, no answer or a pin that cannot be read fails. The Pages workflow runs it before the build.
 
 `course samples` runs what a lesson shows with its output (`python`, and `bash` with `uv run python` or `cargo run`) and
 compares the two, in every language. It starts programs of the course, so it is not a part of `check`; `just check`

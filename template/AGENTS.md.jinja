@@ -112,8 +112,8 @@ dev-flow: notes. The steps are in [docs/dev-flow.md](docs/dev-flow.md); the Atla
 - `check` warns about what second readers found in course after course: a task that stands only in the docstring (name
   the function in backticks, or number the tasks, in every language, and say what is asked); a test marked `xfail` for
   more than `NotImplementedError`, except of an exercise to fix; a lesson's `pytest` command without `--runxfail` that
-  runs exercises, because an unsolved one then ends as a yellow `xfailed`; a link to a repository of the course's
-  owner without "public" or "private" beside it.
+  runs a file of exercises, because an unsolved one then ends as a yellow `xfailed` (the usual `pytest blocks/<block>`
+  passes); a link to another repository of the course's owner without "public" or "private" beside it.
 - No sample and no quiz of a block is the answer of one of its Python exercises. `course.py answers` in `just check`
   puts each shown code in the place of each exercise and runs the tests; a hit is a warning. It does not see a method,
   an answer spread over several samples, or one that needs a changed name inside.
@@ -146,7 +146,8 @@ dev-flow: notes. The steps are in [docs/dev-flow.md](docs/dev-flow.md); the Atla
 - Declare every block of another course that a text builds on, also when that course is not public yet. Only
   `visibility: public` in its own `course.yaml` at the pin makes it public here. Until then the box, the site and the
   packs show its title and "not public yet", with no link and none of its text; `just pin` to a public commit brings
-  the links. `course.py links` (online, not in `just check`) fails when a course declared public does not open.
+  the links. `course.py public` in `just check` compares the lock with the pins and names what it cannot prove; run it
+  with `--online` before a site is published by hand (the Pages workflow does): it fails when a course does not open.
 - One written form names everything:
   `<kind>:[[<publisher>/]<course>/]<id>[@<version>][?lang=..&variant=..][#<anchor>]`, kind `block`, `practice`,
   `explainer` or `skill`; `<course>` is the `course:` key. Short forms: `<block>` here, `<alias>:<block>` in `uses`.
