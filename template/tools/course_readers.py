@@ -7,9 +7,10 @@
   only a reader can say.
 - An exercise that is not solved never ends as a yellow pass: a test is marked `xfail` for
   `NotImplementedError` only (one to fix needs more), and a command of a lesson that runs such
-  tests has `--runxfail`. Rust shows an unsolved one as ignored and is not looked at.
-- A link to a repository of the course's owner says beside it whether everybody can open it, when
-  `visibility` here or in the lock does not say "public". Nothing is asked from the network.
+  tests by file, or all of them, has `--runxfail`; `pytest blocks/<block>` passes. Rust shows an
+  unsolved one as ignored and is not looked at.
+- A link to another repository of the course's owner says beside it whether everybody can open it,
+  when `visibility` in the lock does not say "public". Nothing is asked from the network.
 - The code of a block uses only skills that it or its `requires` teach. A skill is known by the
   words in capitals of its name ("Queries with SELECT") and by `skill_signs` of course.yaml.
 
@@ -138,8 +139,8 @@ def yellow_command(line: str, block: str, tests: set[str]) -> bool:
     else:
         return False
     paths = [part.partition("::")[0].rstrip("/") for part in parts if "/" in part or part == block]
-    folder = f"blocks/{block}"
-    runs = {"blocks", folder} | {f"{folder}/{test}" for test in tests}
+    # `pytest blocks/<block>` is the usual line of a lesson, solved exercises included: no warning.
+    runs = {"blocks"} | {f"blocks/{block}/{test}" for test in tests}
     return not paths or any(path in runs for path in paths)
 
 
@@ -180,7 +181,8 @@ def unclear_links(root: Path, courses: Courses, block: str, texts: dict[str, str
     course = courses[""]
     own = repository(root, course)
     used = {key.partition("@")[0]: source for key, source in courses.items() if key}
-    known = used | ({own: course} if own else {})
+    # Who reads a link of a course to itself has the course.
+    here = own.lower() if own else ""
     owner = own.partition("/")[0] if own else ""
     warnings: list[str] = []
     for lang, text in texts.items():
@@ -195,8 +197,9 @@ def unclear_links(root: Path, courses: Courses, block: str, texts: dict[str, str
                 unclear += [
                     link
                     for link in links
-                    if (link in known or link.partition("/")[0] == owner)
-                    and known.get(link, course | {"visibility": ""}).get("visibility") != "public"
+                    if (link in used or link.partition("/")[0] == owner)
+                    and link.lower() != here
+                    and (link not in used or used[link].get("visibility") != "public")
                 ]
         warnings += [
             f"{block}/{lang}.md: the link to {link} does not say whether everybody can open it: "
