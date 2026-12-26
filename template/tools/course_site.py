@@ -16,6 +16,7 @@ from course_around import around_parts, blocks_script, news_body, node_of
 from course_atlas import atlas, atlas_drawing
 from course_check import catalogue_problems
 from course_exercises import exercises
+from course_feedback import report_line, repository_problems
 from course_home import Card, Home, Route, duration, home_body
 from course_look import (
     Entry,
@@ -673,6 +674,18 @@ def extra_materials(site: SiteBuild, block: Block, lang: str) -> str:
     return materials_section(block, lang, numbers, site.courses[""]["languages"])
 
 
+def closing_lines(site: SiteBuild, node: Node, lang: str, folder: str) -> str:
+    """Return what ends a lesson page: the source of a shared text and the way to report."""
+    source = site.courses[node[0]]
+    block = cast("Block", find_block(site.courses, node))
+    note = source_note(source, block, node, lang) if node[0] else ""
+    # A shared block is named with its course: the report comes to this one, whose page it is.
+    lesson = f"{source['course']}/{block['id']}" if node[0] else block["id"]
+    address = f"{folder}/{lang}.html"
+    version = block.get("version", 1)
+    return note + report_line(site.root, site.courses[""], lesson, version, address)
+
+
 def write_block_page(
     site: SiteBuild, node: Node, lang: str, files: dict[str, bytes], folder: str
 ) -> None:
@@ -727,8 +740,7 @@ def write_block_page(
     body += pagers(site, node, lang, up)
     body += outline.add(deeper_section(site, node, lang, up) + see_section(block, lang))
     body += end
-    if node[0]:
-        body += source_note(site.courses[node[0]], block, node, lang)
+    body += closing_lines(site, node, lang, folder)
     sheet = Sheet(
         lang,
         heading,
@@ -1092,7 +1104,7 @@ def build(root: Path, out: Path, *, strict: bool = False) -> tuple[SiteBuild, in
     """
     courses = load_all(root)
     course = courses[""]
-    problems = catalogue_problems(courses) if strict else []
+    problems = catalogue_problems(courses) + repository_problems(root, course) if strict else []
     if problems:
         raise SystemExit("\n".join(problems))
     # Before the site is written: its own files must not count as changes.

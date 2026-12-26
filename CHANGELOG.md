@@ -7,6 +7,12 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- Every lesson page of a public course ends with "Report or suggest · Повідомити або запропонувати", which opens the
+  issue form `.github/ISSUE_TEMPLATE/lesson.yml` with the lesson, version and page filled in
+  (`B-261226-course-catalogue-and-feedback`, [for authors](template/docs/feedback.md)). `feedback_email` adds an e-mail
+  link. `check` now asks a public course for `site`, `title`, `description`, `licence` and a repository; a private course
+  is not asked.
+  **To do in an existing course:** `copier update`; in a public one set `visibility: public` and the four keys.
 - A block can list up to five extra materials, each with a reason and a time, and give the author's estimate for its
   exercises; its page then shows reading, practice and optional time apart, as ranges
   (`B-261226-course-extra-materials-and-honest-times`, [for authors](template/docs/materials.md)). `just materials`

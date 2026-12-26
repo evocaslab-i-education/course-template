@@ -9,6 +9,7 @@ from course_architecture import architecture
 from course_atlas import atlas
 from course_changes import change_problems
 from course_exercises import marking_problems, solution_problems
+from course_feedback import public_problems, repository_problems
 from course_map import (
     COMMIT,
     FORMAT,
@@ -327,6 +328,7 @@ def catalogue_problems(courses: Courses) -> list[str]:
     problems += block_problems(courses) + shared_problems(courses) + licence_problems(courses)
     problems += change_problems(course)
     problems += mark_problems(courses) + round_problems(courses) + shown_problems(course)
+    problems += public_problems(course)
     cycle = requires_cycle(courses)
     if cycle:
         problems.append(f"cyclic requires: {' -> '.join(cycle)}")
@@ -491,6 +493,13 @@ def check(root: Path) -> tuple[list[str], list[str]]:
     order = order_problems(courses)[1] + gap_warnings(courses)
     timeless, waiting = time_problems(root, courses)
     return (
-        catalogue_problems(courses) + unnamed + errors + timeless + refused + failed + stale,
+        catalogue_problems(courses)
+        + repository_problems(root, courses[""])
+        + unnamed
+        + errors
+        + timeless
+        + refused
+        + failed
+        + stale,
         order + nameless + warnings + waiting + avoided + undrawable + uncompared,
     )
