@@ -13,6 +13,7 @@ Usage:
     course.py agent-help                  commands, exit codes and the JSON shape, for an AI agent
     course.py fixes [--root DIR]          run the tests: every `(fix)` exercise must still fail one
     course.py samples [--root DIR]        run the lessons' samples, compare with the shown output
+    course.py answers [--root DIR]        warn about a shown code that solves an exercise
     course.py site [--root DIR] [--out D] static HTML in build/site, one tree per language
     course.py pack [BLOCK | --path ID]    study packs for an AI tutor, in build/packs
     course.py architecture [--check]      draw docs/architecture from its pictures.yaml
@@ -43,6 +44,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from course_agent import AGENT_HELP, check_json
+from course_answers import shown_answers
 from course_architecture import architecture
 from course_check import check
 from course_fixes import fix_problems
@@ -218,7 +220,13 @@ def run_materials(root: Path, *, update: bool) -> int:
 
 
 def run_code(args: Arguments) -> int:
-    """Run `fixes` or `samples`, the commands that start programs of the course."""
+    """Run `fixes`, `samples` or `answers`, the commands that start programs of the course."""
+    if args.command == "answers":
+        shown = shown_answers(args.root)
+        for line in [*shown.skipped, *(f"warning: {one}" for one in shown.warnings)]:
+            print(line, file=sys.stderr)
+        left = f"{len(shown.skipped)} blocks not tried, {len(shown.warnings)} warnings"
+        return report([], f"course answers: {shown.tried} exercises tried, {left}")
     if args.command == "fixes":
         broken, total = fix_problems(args.root)
         return report(broken, f"course fixes: {total} exercises, {len(broken)} errors")
@@ -270,6 +278,7 @@ def add_checks(add: Callable[..., argparse.ArgumentParser]) -> None:
     """Declare the commands that check one thing of the repo."""
     _ = add("fixes", help="run the tests of the `(fix)` exercises: one must fail")
     _ = add("samples", help="run the samples of the lessons, compare with the shown output")
+    _ = add("answers", help="warn about a code of a lesson or quiz that solves an exercise")
     drawing = add("architecture", help="draw docs/architecture")
     _ = drawing.add_argument(
         "--check", dest="compare", action="store_true", help="compare, write nothing"
@@ -399,12 +408,12 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def run_check(args: Arguments) -> int:
-    """Run `check`, `fixes`, `samples`, `materials` or `architecture`, or print `agent-help`."""
+    """Run `check`, a run of the course's code, `materials` or `architecture`, or print `agent-help`."""
     if args.command == "materials":
         return run_materials(args.root, update=args.update)
     if args.command == "architecture":
         return run_architecture(args.root, compare=args.compare)
-    if args.command in {"fixes", "samples"}:
+    if args.command in {"fixes", "samples", "answers"}:
         return run_code(args)
     if args.command == "agent-help":
         print(AGENT_HELP, end="")

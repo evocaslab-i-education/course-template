@@ -96,6 +96,9 @@ The warnings for readers (`tools/course_readers.py`) look at marks, not at sense
 function or number stands in the exercise section, however little is said there, and one told only in prose is
 reported although it is there. Whether a repository is open is not asked from the network.
 
+`course answers` finds a shown answer by running the exercise's own tests on it, so it is as good as those tests: a
+weak test lets a wrong code count as an answer. It is for Python exercises that are functions, and only warns.
+
 The site turns only `https`, `http`, `mailto` and relative addresses into links, and copies only code, data and
 raster images of a shared block (no HTML, SVG or JavaScript).
 

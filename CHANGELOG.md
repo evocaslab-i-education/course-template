@@ -13,6 +13,9 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
   neither it nor its `requires` teach (the optional `skill_signs` adds words). The format stays `course/1`.
   **To do in an existing course:** `copier update`, then read the warnings; nothing is refused. A course with words of
   its own for another language adds the `access` part to them.
+- `answers`: puts every code that a lesson or quiz of a block shows in the place of its Python exercises and runs their
+  tests; what passes is an answer that the learner can copy, and a warning. `just check` of a Python course runs it.
+  **To do in an existing course:** `copier update`, then `just answers`: change the sample or the exercise.
 - Words in backticks show as code in what a version changed.
 - A block that moves to a course in `uses` keeps its learners' marks: `moved: {<old block>: '<alias>:<block>'}` in
   `course.yaml`, or `<course>/<block>` for one that comes from there. The old name is added to `was`; no stored mark is

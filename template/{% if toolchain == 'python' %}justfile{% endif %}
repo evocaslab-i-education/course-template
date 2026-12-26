@@ -38,6 +38,7 @@ check:
     uv run pytest
     uv run --script tools/course.py fixes
     uv run --script tools/course.py samples
+    uv run --script tools/course.py answers
     uv run --script tools/course.py lock --check --skip-unreadable
     uv run --script tools/course.py site
 
@@ -48,6 +49,10 @@ docs:
 # Count the pages of the extra materials, report dead and changed links: just materials [--update].
 materials *args:
     uv run --script tools/course.py materials "$@"
+
+# Try what each lesson and quiz shows as the answer of its exercises; a hit is a warning.
+answers:
+    uv run --script tools/course.py answers
 
 # Run the samples of the lessons and compare what they print with the shown output.
 samples:

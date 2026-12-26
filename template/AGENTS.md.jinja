@@ -114,6 +114,9 @@ dev-flow: notes. The steps are in [docs/dev-flow.md](docs/dev-flow.md); the Atla
   more than `NotImplementedError`, except of an exercise to fix; a lesson's `pytest` command without `--runxfail` that
   runs exercises, because an unsolved one then ends as a yellow `xfailed`; a link to a repository of the course's
   owner without "public" or "private" beside it.
+- No sample and no quiz of a block is the answer of one of its Python exercises. `course.py answers` in `just check`
+  puts each shown code in the place of each exercise and runs the tests; a hit is a warning. It does not see a method,
+  an answer spread over several samples, or one that needs a changed name inside.
 - A sample that shows its output is run by `course.py samples` in `just check`, in every language: a `python` fence with
   a `text` fence right after it runs alone; a `bash` fence of `uv run python` or `cargo run` lines runs in the course
   folder. The output must be the same; a line `...` stands for any lines. For a sample that cannot run, or prints
