@@ -100,7 +100,8 @@ The host provides:
   "session": "…"}`: the token (`A-Z a-z 0-9 _ -`, up to 200 characters) for one learner in one course, the seconds it
   works, a name for this learner's log in this course and one for their sign-in, the same for every tab of it (same
   characters; no personal data, and neither may open anything). It **must** refuse a code whose challenge is not
-  the SHA-256 of the verifier.
+  the SHA-256 of the verifier. An optional `home`, the address of this course at the host (of the origin of `connect`,
+  else the site ignores it), becomes the link "Back to the course" under the done mark; a site made before it ignores it.
 - `GET <url>` with `Authorization: Bearer <token>` answers the learner's log in this course, `course-progress/2`.
 - `POST <url>` with the same header and a `course-progress/2` log of new events, up to 200 kB. The same event may come
   again: count it once, by `id`. An empty list only asks whether the token still works.
@@ -109,8 +110,10 @@ Answers that the site knows: `401` before `expires_in` is over means that the le
 log from the browser, or asks first when it holds unsent answers. `429` (with `Retry-After`) and `5xx` mean later; any
 other refusal stops the sending. Events are what the learner's browser says: treat them as untrusted, and not as a grade.
 
-What the browser keeps: a log per learner and course beside the common one. The common log is not sent, and answers of a
-live session do not get into it. A sign-out is seen only by an open page of the course, or when the learner comes back to
+What the browser keeps: a log per learner and course beside the common one. Answers of a live session do not get into the
+common log, and it is never sent unasked: it may be another person's. When it holds answers of this course (given after a
+sign-out, or before the first sign-in), a connected page asks whether they are the learner's. On a yes they move to the
+learner's log and are sent as any others; on a no they stay, and only new ones are asked about again. A sign-out is seen only by an open page of the course, or when the learner comes back to
 one; else the copy stays. When another learner connects, the logs of others stay apart, are not shown, and the page asks
 whether to keep or delete them.
 

@@ -231,7 +231,7 @@ def test_every_page_has_the_list_of_quizzes_for_the_weakest_blocks(tmp_path: Pat
     out = tmp_path / "site"
     _ = course_site.build_site(make(tmp_path), out)
     script = (out / "quizzed.en.js").read_text(encoding="utf-8")
-    assert json.loads(script.removeprefix("window.courseQuizzed = ").removesuffix(";\n")) == [
+    assert json.loads(script.splitlines()[0].removeprefix("window.courseQuizzed = ").removesuffix(";")) == [
         {
             "names": ["demo/one"],
             "title": "one EN",

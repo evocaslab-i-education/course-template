@@ -37,6 +37,8 @@ def test_every_page_can_export_and_import(tmp_path: Path) -> None:
         assert "course_live.js" not in page, f"{name}: loaded only when a learning system opened the site"
         assert page.index("course_progress.js") < page.index('course.js"'), name
         assert "data-live-about=" in page, name
+    names = (tmp_path / "site" / "quizzed.en.js").read_text(encoding="utf-8")
+    assert 'window.courseBlockNames = ["demo/one"];' in names, "which answers are of this course"
     page = (tmp_path / "site" / "blocks" / "one" / "uk.html").read_text(encoding="utf-8")
     assert "Мій поступ" in page
     assert "приватне вікно" in page

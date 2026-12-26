@@ -1135,7 +1135,7 @@ def build(root: Path, out: Path, *, strict: bool = False) -> tuple[SiteBuild, in
     for lang in course["languages"]:
         listed = blocks_script(site.nodes, lang)
         _ = inside(out, out / f"blocks.{lang}.js").write_text(listed, encoding="utf-8")
-        quizzed = quizzed_script(site.quizzes.get(lang, []))
+        quizzed = quizzed_script(site.quizzes.get(lang, []), sorted(site.blocks))
         _ = inside(out, out / f"quizzed.{lang}.js").write_text(quizzed, encoding="utf-8")
         script = search_script(site.found.get(lang, []))
         _ = inside(out, out / f"search.{lang}.js").write_text(script, encoding="utf-8")

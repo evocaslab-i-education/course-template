@@ -327,6 +327,89 @@ test("a sign-out keeps unsent answers until the learner decides", async () => {
   }
 });
 
+// Ann signs out, goes on in the same browser and signs in again.
+const afterSignOut = async () => {
+  const host = server();
+  host.codes.again = "ann";
+  const { home, page } = await opened(host);
+  host.signedOut = true;
+  await page.wake();
+  assert.strictEqual(page.state(), "ended");
+  page.store.mark("demo/alone", [], true);
+  page.store.add({ ...answer, q: "demo/alone#q" });
+  page.store.mark("other/course", [], true);
+  assert.deepStrictEqual(page.strays(), 0, "nobody to give them to");
+  host.signedOut = false;
+  host.signIn = "second";
+  return { host, home, page: (await opened(host, home, "again")).page };
+};
+const blocksOf = (events) => events.map((event) => event.block ?? event.q).sort();
+
+test("what was done after a sign-out is offered to the next sign-in, and goes to the account on a yes", async () => {
+  const { host, home, page } = await afterSignOut();
+  assert.strictEqual(page.strays(), 2, "those of this course only");
+  assert.deepStrictEqual(host.sent("ann"), [], "never unasked: it may be another person's");
+  assert.deepStrictEqual(page.store.events(), []);
+  await page.adoptStrays();
+  assert.deepStrictEqual(blocksOf(host.sent("ann")), ["demo/alone", "demo/alone#q"]);
+  assert.strictEqual(page.store.marks()(["demo/alone"]), true);
+  assert.strictEqual(page.strays(), 0);
+  assert.deepStrictEqual(blocksOf(home.open().store.events()), ["other/course"], "the next person does not see them");
+});
+
+test("offered answers wait in the learner's own log when there is no network", async () => {
+  const { host, home, page } = await afterSignOut();
+  host.offline = true;
+  await page.adoptStrays();
+  assert.strictEqual(page.state(), "waiting");
+  assert.strictEqual(page.unsent(), 2);
+  host.offline = false;
+  host.codes.third = "ann";
+  await opened(host, home, "third");
+  assert.deepStrictEqual(blocksOf(host.sent("ann")), ["demo/alone", "demo/alone#q"]);
+});
+
+test("a no leaves the answers where they are, and asks again only about new ones", async () => {
+  const { host, home, page } = await afterSignOut();
+  page.leaveStrays();
+  assert.strictEqual(page.strays(), 0);
+  host.codes.third = "ann";
+  host.codes.bob = "bob";
+  const plain = home.open();
+  assert.strictEqual(plain.store.events().length, 3, "nothing is deleted");
+  assert.strictEqual((await opened(host, home, "third")).page.strays(), 0);
+  plain.store.mark("demo/new", [], true);
+  assert.strictEqual((await opened(host, home, "bob")).page.strays(), 3, "somebody else is asked for themselves");
+  host.codes.fourth = "ann";
+  assert.strictEqual((await opened(host, home, "fourth")).page.strays(), 1);
+  assert.deepStrictEqual(host.sent("ann"), []);
+});
+
+test("answers under the names of a site's blocks are of its course, also from another course and from the first version", async () => {
+  const host = server();
+  const home = browser(host);
+  home.open().store.mark("shared/block", [], true);
+  home.storage.setItem("course-progress/1", JSON.stringify({ "demo/old": "done", "other/old": "done" }));
+  const page = home.open({ code: "good", blocks: ["demo/one", "demo/old", "shared/block"] });
+  await page.begin();
+  assert.strictEqual(page.strays(), 2);
+  await page.adoptStrays();
+  assert.deepStrictEqual(blocksOf(host.sent("ann")), ["demo/old", "shared/block"]);
+  assert.deepStrictEqual(blocksOf(home.open().store.events()), ["other/old"]);
+});
+
+test("nothing leaves the common log when the browser stores nothing more", async () => {
+  const { host, home, page } = await afterSignOut();
+  const { setItem } = home.storage;
+  home.storage.setItem = () => {
+    throw new Error("full");
+  };
+  await page.adoptStrays();
+  home.storage.setItem = setItem;
+  assert.deepStrictEqual(blocksOf(host.sent("ann")), ["demo/alone", "demo/alone#q"]);
+  assert.strictEqual(home.open().store.events().length, 3);
+});
+
 test("a sign-out clears a log that was sent, as soon as somebody looks at the page", async () => {
   const host = server();
   const { home, page } = await opened(host);
@@ -444,6 +527,41 @@ test("the end of the token's time keeps the log for the next opening", async () 
   host.signedOut = false;
   await opened(host, home, "again");
   assert.deepStrictEqual(host.sent("ann").map((event) => event.block), ["demo/late"]);
+});
+
+test("beside the done mark the page says where the mark is", () => {
+  const says = (done, state, unsent) => live.savedNote({ done, state, unsent });
+  assert.strictEqual(says(true, "on", 0), "saved");
+  assert.strictEqual(says(true, "on", 1), "", "on its way");
+  assert.strictEqual(says(true, "opening", 0), "");
+  assert.strictEqual(says(true, "waiting", 0), "saved", "only the question whether anything is new failed");
+  for (const state of ["waiting", "expired", "refused"]) assert.strictEqual(says(true, state, 2), "kept", state);
+  for (const state of ["ended", "none", "insecure"]) assert.strictEqual(says(true, state, 0), "kept", state);
+  for (const state of ["on", "waiting", "ended"]) assert.strictEqual(says(false, state, 0), "", state);
+});
+
+test("the way back is an address of the learning system itself, and optional", async () => {
+  const home = "https://lms.example.org/courses/1";
+  for (const [given, expected] of [
+    [home, home],
+    [undefined, null],
+    ["https://evil.example/", null],
+    ["javascript:alert(1)", null],
+    [7, null],
+  ]) {
+    const host = server();
+    const { request } = host;
+    host.request = async (address, options) => {
+      const reply = await request(address, options);
+      if (address !== `${API}/token`) return reply;
+      return new Response(JSON.stringify({ ...(await reply.json()), home: given }), { status: reply.status });
+    };
+    const { home: tab, page } = await opened(host);
+    assert.strictEqual(page.state(), "on");
+    assert.strictEqual(page.home(), expected);
+    const next = tab.open({ grant: page.handover().grant });
+    assert.strictEqual(next.home(), expected, "the next page has it too");
+  }
 });
 
 test("offline events go later, without duplicates", async () => {

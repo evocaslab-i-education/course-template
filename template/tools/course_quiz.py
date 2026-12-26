@@ -705,8 +705,11 @@ def old_names(placed: Placed) -> str:
     return f' data-was="{html.escape(" ".join(placed.was))}"' if placed.was else ""
 
 
-def quizzed_script(placed: list[Placed]) -> str:
-    """Return the quizzes of the site as a script, for the weakest blocks in the progress box."""
+def quizzed_script(placed: list[Placed], names: list[str]) -> str:
+    """Return the quizzes of the site as a script, for the weakest blocks in the progress box.
+
+    `names` are those that the progress of the site's blocks is kept under, for course_live.js.
+    """
     blocks = [
         {
             "names": [one.key, *one.was],
@@ -716,7 +719,10 @@ def quizzed_script(placed: list[Placed]) -> str:
         }
         for one in placed
     ]
-    return f"window.courseQuizzed = {json.dumps(blocks, ensure_ascii=False)};\n"
+    return (
+        f"window.courseQuizzed = {json.dumps(blocks, ensure_ascii=False)};\n"
+        f"window.courseBlockNames = {json.dumps(names, ensure_ascii=False)};\n"
+    )
 
 
 def warm_questions(quiz: Quiz) -> list[Question]:

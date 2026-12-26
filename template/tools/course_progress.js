@@ -241,6 +241,22 @@
         const good = settle({ format: FORMAT, events }, clock()).events;
         if (good.length) save(merge(current(), { format: FORMAT, events: good }));
       },
+      // Forget events that another log keeps now, also marks of the first version.
+      remove(ids) {
+        if (stored().raw !== null) return;
+        const gone = new Set(ids);
+        const events = current().events.filter((event) => !gone.has(event.id));
+        const marked = name ? null : get(OLD);
+        // The log first: without it the old marks are all there is.
+        if (!save({ ...current(), events }, false) || marked === null) return;
+        const rest = oldMarks(marked).events.filter((event) => !gone.has(event.id));
+        try {
+          if (rest.length) storage.setItem(OLD, JSON.stringify(Object.fromEntries(rest.map(({ block }) => [block, "done"]))));
+          else storage.removeItem(OLD);
+        } catch {
+          failed = true;
+        }
+      },
       // A log that cannot be read is exported as it is, or beside the answers given since.
       exportText() {
         const { raw } = stored();

@@ -51,6 +51,24 @@
     }
   };
 
+  // The page of this course at the learning system, when it names one of its own.
+  const homeOf = (address, connect) => {
+    try {
+      const { origin, protocol, href } = new URL(address);
+      return /^https?:$/.test(protocol) && origin === new URL(connect).origin ? href : null;
+    } catch {
+      return null;
+    }
+  };
+
+  // What to say beside the done mark: "saved" in the account, "kept" in this browser only, or nothing.
+  const savedNote = ({ done, state, unsent }) => {
+    if (!done || state === "opening") return "";
+    if (["ended", "none", "insecure"].includes(state)) return "kept";
+    if (!unsent) return "saved";
+    return state === "on" ? "" : "kept";
+  };
+
   // The page of this course that a link opens, or null. A link in a drawing is an SVG element, whose `href` is no text.
   const pageOf = (link, base, root) => {
     let there;
@@ -87,12 +105,14 @@
   const createSession = (env) => {
     const { course, storage, plain, named, early, request, digest, ask = () => false, go } = env;
     const { changed = () => {}, shown = () => {}, keep = () => {}, now = Date.now, later = setTimeout } = env;
-    const { consent = () => false } = env;
+    const { consent = () => false, blocks = [] } = env;
     let code = isName(env.code) && isName(env.verifier) ? env.code : null;
     let grant = isGrant(env.grant) ? env.grant : null;
     let verifier = null;
     let host = null;
     const lms = env.grant?.lms ?? env.lms ?? null;
+    // Stays after a sign-out: the way back is no secret.
+    let home = grant?.home ?? null;
     let state;
     let known = new Set();
     let running = null;
@@ -101,12 +121,16 @@
     // After a sign-out: the log that still holds unsent answers, and whether it was removed.
     let left = null;
     let removed = false;
+    // Whether the learner's log on the other side was asked for, so that nothing in it counts as a stray.
+    let compared = Boolean(grant);
 
     const nameOf = (log) => `${LOGS}${course}/${log}`;
     const sentKey = (log) => `course-live-sent/${course}/${log}`;
     const ownerKey = (log) => `course-live-owner/${course}/${log}`;
     // The person at this browser chose to keep the log of somebody else.
     const keptKey = (log) => `course-live-kept/${course}/${log}`;
+    // The strays that the learner of a log did not take, by id.
+    const refusedKey = (log) => `course-live-strays/${course}/${log}`;
 
     // Until the code is changed, answers are kept in memory: nobody knows yet whose they are.
     const opens = !grant && Boolean(code || env.connect);
@@ -119,10 +143,11 @@
       shown();
     };
 
-    const sentOf = (log) => {
-      const saved = quietly(() => JSON.parse(storage?.getItem(sentKey(log))), []);
+    const idsAt = (key) => {
+      const saved = quietly(() => JSON.parse(storage?.getItem(key)), []);
       return new Set(Array.isArray(saved) ? saved : []);
     };
+    const sentOf = (log) => idsAt(sentKey(log));
     const unsentOf = (log) => {
       const sent = sentOf(log);
       return named(nameOf(log)).events().filter((event) => !sent.has(event.id)).length;
@@ -130,7 +155,7 @@
 
     const forget = (log) => {
       named(nameOf(log)).clear();
-      for (const key of [sentKey(log), ownerKey(log), keptKey(log)]) quietly(() => storage?.removeItem(key));
+      for (const key of [sentKey(log), ownerKey(log), keptKey(log), refusedKey(log)]) quietly(() => storage?.removeItem(key));
     };
 
     // Logs in this browser that somebody has to decide about: those of other enrolments in this course, also one
@@ -141,6 +166,22 @@
       const logs = prefixes.flatMap((prefix) => keysOf(storage, prefix).map((key) => key.slice(prefix.length)));
       const undecided = (log) => log !== grant.log && quietly(() => storage?.getItem(keptKey(log))) === null;
       return [...new Set(logs)].filter(undecided);
+    };
+
+    // Answers of this course in the common log: given after a sign-out, or before the first sign-in. They may be of
+    // anybody at this browser, so the learner is asked, and nothing is sent or shown before a yes.
+    const ofCourse = ({ block, q }) => {
+      const name = typeof block === "string" ? block : typeof q === "string" ? q.split("#")[0] : "";
+      return name.startsWith(`${course}/`) || blocks.includes(name);
+    };
+    let refused = new Set();
+    const strays = () => {
+      if (!grant || !compared) return [];
+      const found = plain.events().filter(ofCourse);
+      if (!found.length) return found;
+      const mine = new Set(store.events().map((event) => event.id));
+      const not = idsAt(refusedKey(grant.log));
+      return found.filter(({ id }) => !mine.has(id) && !not.has(id) && !refused.has(id));
     };
 
     // The learner signed out, or may not take part any more. What the learning system has goes from this browser, so
@@ -347,7 +388,8 @@
         const got = reply.ok ? await reply.json() : {};
         const made = { token: got.token, until: now() + got.expires_in * 1000, log: got.log, session: got.session };
         if (!isGrant(made)) throw new Error("no token");
-        return host.lms ? { ...made, lms: host.lms } : made;
+        const home = homeOf(got.home, host.connect);
+        return { ...made, ...(home && { home }), ...(host.lms && { lms: host.lms }) };
       } catch {
         return null;
       }
@@ -360,6 +402,7 @@
       const made = await exchange();
       if (!made) return alone("none");
       grant = made;
+      home = grant.home ?? null;
       keep(grant);
       quietly(() => storage?.setItem(ownerKey(grant.log), grant.session));
       quietly(() => storage?.removeItem(keptKey(grant.log)));
@@ -367,6 +410,7 @@
       store.absorb(early.events());
       set("on");
       await fetchLog();
+      compared = true;
       if (grant) changed();
       return flush();
     };
@@ -379,6 +423,7 @@
       state: () => state,
       live: () => grant !== null,
       unsent: () => unsent().length,
+      home: () => home,
       removed: () => removed,
       begin,
       flush,
@@ -399,6 +444,25 @@
         left = null;
         shown();
       },
+      strays: () => strays().length,
+      // Move them to the learner's own log. The common one gives up only what that log really keeps.
+      async adoptStrays() {
+        const taken = strays();
+        if (!taken.length) return;
+        store.absorb(taken);
+        const kept = new Set(named(nameOf(grant.log)).events().map((event) => event.id));
+        plain.remove(taken.map((event) => event.id).filter((id) => kept.has(id)));
+        changed();
+        await flush();
+      },
+      leaveStrays() {
+        const ids = strays().map((event) => event.id);
+        if (!ids.length) return;
+        refused = new Set([...refused, ...ids]);
+        const key = refusedKey(grant.log);
+        quietly(() => storage?.setItem(key, JSON.stringify([...new Set([...idsAt(key), ...ids])])));
+        shown();
+      },
       dropOthers() {
         for (const log of others()) forget(log);
         removed ||= left !== null;
@@ -408,7 +472,7 @@
     };
   };
 
-  if (typeof module !== "undefined") module.exports = { createSession, instance, pageOf, withMarker };
+  if (typeof module !== "undefined") module.exports = { createSession, instance, pageOf, savedNote, withMarker };
   if (typeof document === "undefined") return;
 
   const root = new URL(".", document.currentScript.src).href;
@@ -429,34 +493,61 @@
     link.textContent = say.liveConnect;
     line.append(text, " ", link);
 
-    const question = document.createElement("div");
-    const asked = document.createElement("p");
-    question.setAttribute("role", "group");
-    question.setAttribute("aria-label", say.liveOthersName);
-    question.append(asked);
-    for (const [label, act] of [
-      [say.liveKeep, session.keepOthers],
-      [say.liveDelete, session.dropOthers],
-    ]) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "ui-chip";
-      button.textContent = label;
-      button.addEventListener("click", () => {
-        act();
-        // The question is gone: the focus goes to the box.
-        box.querySelector("summary").focus();
-      });
-      question.append(button, " ");
+    const ask = (name, ...choices) => {
+      const question = document.createElement("div");
+      const asked = document.createElement("p");
+      question.setAttribute("role", "group");
+      question.setAttribute("aria-label", name);
+      question.append(asked);
+      for (const [label, act] of choices) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "ui-chip";
+        button.textContent = label;
+        button.addEventListener("click", () => {
+          // The question goes away: the focus goes to the box.
+          box.querySelector("summary").focus();
+          void act();
+        });
+        question.append(button, " ");
+      }
+      question.hidden = true;
+      line.after(question);
+      return { question, asked };
+    };
+    const others = ask(say.liveOthersName, [say.liveKeep, session.keepOthers], [say.liveDelete, session.dropOthers]);
+    const strays = ask(say.liveStraysName, [say.liveAdopt, session.adoptStrays], [say.liveLeave, session.leaveStrays]);
+
+    // On the page of a block: whether its done mark is in the account, and the way back to the learning system.
+    const mark = document.getElementById("mark-done");
+    const saved = document.createElement("p");
+    saved.setAttribute("role", "status");
+    saved.className = "saved";
+    const back = document.createElement("a");
+    back.textContent = say.liveHome;
+    if (mark) {
+      const way = document.createElement("p");
+      way.append(back);
+      mark.after(saved, way);
     }
-    question.hidden = true;
-    line.after(question);
 
     // Written only on a change: it is read out, and a button in it may hold the focus.
     const write = (node, content) => {
       if (node.textContent !== content) node.textContent = content;
     };
+    const beside = () => {
+      if (!mark) return;
+      const done = mark.querySelector("input").checked;
+      const note = savedNote({ done, state: session.state(), unsent: session.unsent() });
+      write(saved, note === "saved" ? say.liveSaved : note === "kept" ? say.liveKept : "");
+      const home = session.home();
+      back.hidden = !home;
+      if (home) back.href = home;
+    };
+    // After course.js, which sets the box on the same events.
+    for (const event of ["change", "course-marked", "course-progress"]) document.addEventListener(event, beside);
     return () => {
+      beside();
       const state = session.state();
       for (const [node, before] of told) write(node, session.live() || state === "opening" ? say.liveAbout : before);
       const notes = {
@@ -470,8 +561,11 @@
       write(text, notes[state] ?? "");
       link.hidden = !["expired", "ended", "none"].includes(state);
       const { logs, unsent } = session.others();
-      question.hidden = !logs;
-      if (logs) write(asked, (session.live() ? say.liveOthers : say.liveLeft).replace("{count}", String(unsent)));
+      others.question.hidden = !logs;
+      if (logs) write(others.asked, (session.live() ? say.liveOthers : say.liveLeft).replace("{count}", String(unsent)));
+      const count = session.strays();
+      strays.question.hidden = !count;
+      if (count) write(strays.asked, say.liveStrays.replace("{count}", String(count)));
     };
   };
 
@@ -493,6 +587,7 @@
           logs.shown();
         },
         course: document.body.dataset.course,
+        blocks: window.courseBlockNames,
         code: mine ? found.value : null,
         verifier: mine ? asked.verifier : null,
         connect: connects,

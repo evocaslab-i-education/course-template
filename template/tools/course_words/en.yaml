@@ -254,12 +254,21 @@ progress:
   live-waiting: 'Not sent yet: {count}. They are kept here and go by themselves when the connection is back.'
   live-expired: Sending has stopped after a while, for safety. New answers are kept here until you connect
     again.
-  live-ended: You are signed out of the learning system. What you do now is kept only here.
+  live-ended: You are signed out of the learning system. What you do now is kept here. When you connect again, the
+    page offers to add it to your account.
   live-removed: Your answers in this course were removed from this browser.
   live-none: This page has no access to the learning system, so what you do now is kept only here.
   live-insecure: This page cannot connect to the learning system safely, because its address does not start
     with https. What you do now is kept only here.
   live-connect: Connect to the learning system
+  live-saved: Saved to your account.
+  live-kept: Kept in this browser, not in your account yet.
+  live-home: Back to the course in the learning system
+  live-strays-name: Answers given without signing in
+  live-strays: 'Answers and marks in this course that were made in this browser without signing in: {count}. Are they
+    yours?'
+  live-adopt: Yes, add them to my account
+  live-leave: No, leave them here
   live-ask: 'Send your marks and answers in this course to {origin}?'
   live-others-name: Answers left in this browser
   live-others: 'Answers of another account in this course are still in this browser (not sent: {count}). They

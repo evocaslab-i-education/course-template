@@ -7,6 +7,13 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- Marks and answers made after a sign-out, or before the first sign-in, are no longer left behind: a page that a learning
+  system opened asks whether they are the learner's, and on a yes adds them to the account. Nothing is sent unasked, and
+  a no deletes nothing. Under "This block is done" such a page now says "Saved to your account" or "Kept in this browser,
+  not in your account yet", and links back to the course when the learning system names its address (optional `home`,
+  [docs/tree-format.md](docs/tree-format.md)). The log format and `course-live/1` stay: any learning system works with
+  any site, older or newer. **To do in an existing course:** `copier update`; a word file of your own needs the new
+  `progress.live-*` lines.
 - A block that moves to a course in `uses` keeps its learners' marks: `moved: {<old block>: '<alias>:<block>'}` in
   `course.yaml`, or `<course>/<block>` for one that comes from there. The old name is added to `was`; no stored mark is
   rewritten. The format stays `course/1` ([decision](docs/decisions/D-261226-moved-blocks.md)).
