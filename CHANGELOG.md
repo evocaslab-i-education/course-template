@@ -7,6 +7,10 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- `check` refuses a block or course name that `origin/main` has and `course.yaml` lost, because learners' marks are kept
+  under it. A renamed one goes to `aliases`; a removed one to the new optional `retired: [<name>]` of the course, whose
+  names are never used again. The format stays `course/1`.
+  **To do in an existing course:** `copier update`; a branch that removes a block names it in `retired`.
 - Every lesson page of a public course ends with "Report or suggest · Повідомити або запропонувати", which opens the
   issue form `.github/ISSUE_TEMPLATE/lesson.yml` with the lesson, version and page filled in
   (`B-261226-course-catalogue-and-feedback`, [for authors](template/docs/feedback.md)). `feedback_email` adds an e-mail

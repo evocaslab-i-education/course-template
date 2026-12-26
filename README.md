@@ -73,6 +73,11 @@ whole blocks, so they take no `?` and no `#`.
 Host, organisation, repo and commit stand only in `uses`. When a repo is renamed, change that line and run
 `just lock`. A renamed block or course keeps its old name in `aliases`; an id is never used again.
 
+Learners' marks are kept under these names, so `course check` compares `course.yaml` with the commit where the branch
+left `origin/main` and refuses a name that is gone. Add it to `aliases`, or to the course's `retired: [<name>]` when its
+progress may be lost. The check reads only the git history that is already here: without `origin/main` it compares
+nothing, and it does not know names that were gone from `origin/main` earlier.
+
 ## What the check can prove
 
 `course check` reads only the course folder. It refuses a lock whose digest does not match its content, so an edit by

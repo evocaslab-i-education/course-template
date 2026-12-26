@@ -209,6 +209,8 @@ class Course(TypedDict):
     version: NotRequired[str]
     # Old names of a renamed course.
     aliases: NotRequired[list[str]]
+    # Names of blocks that are gone, with the progress kept under them: course_names.py checks it.
+    retired: NotRequired[list[str]]
     visibility: NotRequired[str]
     licence: NotRequired[str]
     authors: NotRequired[str]

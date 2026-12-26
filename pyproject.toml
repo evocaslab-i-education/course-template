@@ -52,6 +52,7 @@ bypass-selection = true
 "template/tools/course_time.py" = "course_time.py"
 "template/tools/course_mcp.py" = "course_mcp.py"
 "template/tools/course_mcp_tools.py" = "course_mcp_tools.py"
+"template/tools/course_names.py" = "course_names.py"
 "template/tools/course_offline.py" = "course_offline.py"
 "template/tools/course_optional.py" = "course_optional.py"
 "template/tools/course_pictures.css" = "course_pictures.css"

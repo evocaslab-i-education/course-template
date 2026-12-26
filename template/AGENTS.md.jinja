@@ -130,7 +130,9 @@ dev-flow: notes. The steps are in [docs/dev-flow.md](docs/dev-flow.md); the Atla
   `explainer` or `skill`; `<course>` is the `course:` key. Short forms: `<block>` here, `<alias>:<block>` in `uses`.
   It never holds a host, organisation, repo, branch or path: those stand only in `uses`, so a repo rename changes
   one line (then `just lock`).
-- A renamed block or course keeps its old name in `aliases`; an id is never used again.
+- A renamed block or course keeps its old name in `aliases`; an id is never used again. A removed block goes to
+  `retired: [<id>]` of the course, which gives up its learners' marks: ask the author first. `just course` refuses a
+  name that `origin/main` has and `course.yaml` lost.
 - `see:` of a block lists links by that form (`ref`, `title`, `url`); a link is private unless it says
   `visibility: public`, and a public course may hold only public ones.
 - `licence` and `authors` in `course.yaml` are those of the texts; `just course` refuses a shared text whose licence

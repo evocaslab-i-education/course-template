@@ -36,6 +36,7 @@ from course_map import (
 )
 from course_markdown import QUIZ_FILE
 from course_materials import materials_problems, read_numbers, untimed
+from course_names import name_problems
 from course_optional import mark_problems, order_problems
 from course_pictures import PICTURES_FILE, drawing_problems, picture_problems
 from course_quiz import quiz_problems, quiz_warnings
@@ -494,6 +495,7 @@ def check(root: Path) -> tuple[list[str], list[str]]:
     timeless, waiting = time_problems(root, courses)
     return (
         catalogue_problems(courses)
+        + name_problems(root, courses[""])
         + repository_problems(root, courses[""])
         + unnamed
         + errors
