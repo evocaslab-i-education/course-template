@@ -159,7 +159,7 @@ def test_a_course_of_one_language_has_no_switch(root: Path) -> None:
     [
         ("  see: See also\n", "", "tools/course_words/zz.yaml: no site.see"),
         ("  see: See also\n", "  see: See also\n  seen: x\n", "zz.yaml: unknown site.seen"),
-        ("Step {number}", "Step", "zz.yaml: tree.step needs the places {number}"),
+        ("Level {number}", "Level", "zz.yaml: tree.step needs the places {number}"),
         ("See also", "See {also}", "zz.yaml: site.see needs the places none"),
         ("tree:\n", "wood:\n", "zz.yaml: unknown part wood"),
     ],

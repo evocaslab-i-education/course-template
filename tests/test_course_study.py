@@ -658,7 +658,7 @@ def test_the_tree_page_is_a_list_that_needs_no_script(root: Path) -> None:
     _ = course_site.build_site(root, out)
     page = (out / "tree.en.html").read_text(encoding="utf-8")
     visible = page.partition('<div id="tree"')[2]
-    assert '<h2>Step 1</h2>\n<ul class="blocks"><li class="ui-card" id="block-one" data-block="demo/one" data-needs="">' in visible
+    assert '<h2>Level 1</h2>\n<ul class="blocks"><li class="ui-card" id="block-one" data-block="demo/one" data-needs="">' in visible
     assert '<li class="ui-card" id="block-two" data-block="demo/second" data-needs="demo/one">' in visible
     assert '<a class="title" href="blocks/two/en.html">two EN</a>' in visible
     assert 'Needs: <a href="blocks/one/en.html">one EN</a>' in visible
@@ -674,8 +674,8 @@ def test_the_tree_page_is_a_list_that_needs_no_script(root: Path) -> None:
 @pytest.mark.parametrize(
     ("lang", "start", "words"),
     [
-        ("en", "Start here", ["Done", "Available", "Locked: do the needed blocks first"]),
-        ("uk", "Почніть тут", ["Пройдено", "Доступний", "Закритий: спершу пройдіть потрібні блоки"]),
+        ("en", "Start here", ["Done", "Available", "Locked: do the needed steps first"]),
+        ("uk", "Почніть тут", ["Пройдено", "Доступний", "Закритий: спершу пройдіть потрібні кроки"]),
     ],
 )
 def test_the_tree_page_explains_its_marks_and_says_where_to_start(

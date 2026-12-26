@@ -101,7 +101,7 @@ def test_a_block_page_shows_what_it_needs_and_opens_without_a_script(out: Path) 
     assert '<a href="../../tree.en.html#block-b0">Show it in the tree</a>' in here
     assert '<a href="../../blocks/last/en.html">last EN</a>' in opens
     ends = part(page_of(out, "b0"), '<section id="opens"', "</section>")
-    assert "<h2>What this block opens</h2>" in ends
+    assert "<h2>What this step opens</h2>" in ends
     assert 'data-now="You can now start"' in ends
     assert 'Also needs: <a href="../../blocks/b1/en.html">b1 EN</a>' in ends
 
@@ -114,7 +114,7 @@ def test_the_map_names_a_few_blocks_and_the_list_at_the_end_all(out: Path) -> No
     assert '<a href="#opens">All of them, 2 more</a>' in around
     assert part(page, '<section id="opens"', "</section>").count("<li data-block=") == 5
     assert '<section id="opens"' not in page_of(out, "last")
-    assert "No further block." in page_of(out, "last")
+    assert "No further step." in page_of(out, "last")
 
 
 def test_the_page_of_a_raised_block_holds_its_versions(out: Path) -> None:
@@ -122,7 +122,7 @@ def test_the_page_of_a_raised_block_holds_its_versions(out: Path) -> None:
     box = part(page, '<section id="updated"', "</section>")
     assert re.findall(r'<li data-version="(\d)" hidden>', box) == ["3", "2"]
     assert "New &lt;here&gt;." in box
-    assert "The block stays done." in box
+    assert "The step stays done." in box
     history = part(page, '<details class="history">', "</details>")
     assert history.index("Version 3") < history.index("Version 2")
     assert "repeat this part" in history

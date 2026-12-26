@@ -82,6 +82,9 @@
     return address.startsWith(root) && /(?:\/|\.html)$/.test(address) ? there.href : null;
   };
 
+  // The key of the progress of the first version of the site.
+  const FIRST = "course-progress/1";
+
   // A storage that throws (full, turned off) only loses what it would have kept.
   const quietly = (work, otherwise = null) => {
     try {
@@ -174,6 +177,15 @@
       const name = typeof block === "string" ? block : typeof q === "string" ? q.split("#")[0] : "";
       return name.startsWith(`${course}/`) || blocks.includes(name);
     };
+    // The marks of the first version have their block as id, see oldMarks in course_progress.js.
+    const dropOld = (moved) =>
+      quietly(() => {
+        const old = JSON.parse(storage.getItem(FIRST) ?? "null");
+        if (!old) return;
+        const rest = Object.entries(old).filter(([block]) => !moved.has(`v1.${block}`));
+        if (rest.length) storage.setItem(FIRST, JSON.stringify(Object.fromEntries(rest)));
+        else storage.removeItem(FIRST);
+      });
     let refused = new Set();
     const strays = () => {
       if (!grant || !compared) return [];
@@ -451,7 +463,9 @@
         if (!taken.length) return;
         store.absorb(taken);
         const kept = new Set(named(nameOf(grant.log)).events().map((event) => event.id));
-        plain.remove(taken.map((event) => event.id).filter((id) => kept.has(id)));
+        const moved = new Set(taken.map((event) => event.id).filter((id) => kept.has(id)));
+        // The log first: without it the marks of the first version are all there is.
+        if (plain.remove(moved)) dropOld(moved);
         changed();
         await flush();
       },
@@ -522,7 +536,6 @@
     const mark = document.getElementById("mark-done");
     const saved = document.createElement("p");
     saved.setAttribute("role", "status");
-    saved.className = "saved";
     const back = document.createElement("a");
     back.textContent = say.liveHome;
     if (mark) {

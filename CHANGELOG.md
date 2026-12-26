@@ -7,6 +7,11 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- The site calls a block a step (Ukrainian: «крок»), as the learning system does. Only the words that a learner reads
+  changed; files, keys, addresses and the progress format still say `block`, and so do the study packs, which are written
+  for a tutor. What was called a step before has another name: a level in the technology tree, a part in an example shown
+  part by part. **To do in an existing course:** `copier update`; look for "block" in your own texts that speak of the
+  site.
 - After the quiz of a block the page says that the quiz alone does not finish the block, with a link to the done mark.
   The list of exercises says that they need a computer, and under `course.py serve` it shows why the last check of each
   failed, as the terminal does. The reason is kept in `build/course-check.json` on the learner's computer, never in the
@@ -14,7 +19,7 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
   `copier update`; a word file of your own needs `quiz.finish_block`.
 - Marks and answers made after a sign-out, or before the first sign-in, are no longer left behind: a page that a learning
   system opened asks whether they are the learner's, and on a yes adds them to the account. Nothing is sent unasked, and
-  a no deletes nothing. Under "This block is done" such a page now says "Saved to your account" or "Kept in this browser,
+  a no deletes nothing. Under "This step is done" such a page now says "Saved to your account" or "Kept in this browser,
   not in your account yet", and links back to the course when the learning system names its address (optional `home`,
   [docs/tree-format.md](docs/tree-format.md)). The log format and `course-live/1` stay: any learning system works with
   any site, older or newer. **To do in an existing course:** `copier update`; a word file of your own needs the new

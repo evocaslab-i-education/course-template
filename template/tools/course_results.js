@@ -49,7 +49,7 @@
       const reason = reasonOf(why, names, row.dataset.n, state);
       let told = row.querySelector(".why");
       if (!told && reason) {
-        told = document.createElement("p");
+        told = document.createElement("pre");
         told.className = "why";
         row.append(told);
       }

@@ -182,7 +182,7 @@ def test_what_a_block_needs_stands_in_its_map_and_not_in_a_box(out: Path) -> Non
     around = around[: around.index("</nav>")]
     needs, opens = around.split('<div class="here">')
     assert '<a href="../../blocks/one/en.html">one EN</a>' in needs
-    assert "No further block." in opens
+    assert "No further step." in opens
     assert 'class="need"' not in page
     assert "<blockquote" not in page
 

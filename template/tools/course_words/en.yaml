@@ -6,7 +6,7 @@ language:
   name: English
 block:
   need: '**You need first:**'
-  nothing: nothing, you can start this block right away.
+  nothing: nothing, you can start this step right away.
 pack:
   pack: Study pack
   intro: Give this file to an AI tutor, or read it yourself. It holds one block of a course;
@@ -87,9 +87,9 @@ notes:
 home:
   start: Start
   continue: 'Continue: {block}'
-  finished: 'Every block of this path is done.'
+  finished: 'Every step of this path is done.'
   done_of: '{done} of {all} done'
-  blocks: 'Blocks: {count}'
+  blocks: 'Steps: {count}'
   minutes: '{count} min'
   hours: '{count} h'
   total: 'about {time}'
@@ -119,21 +119,21 @@ site:
   skip: To the text
   crumbs: You are here
   contents: On this page
-  place: 'Block {number} of {all}: {path}'
+  place: 'Step {number} of {all}: {path}'
   previous: Previous
   next: Next
   output: Output
   copy_code: Copy
   not_copied: 'Not copied: select the text'
   ai: Study with an AI tutor
-  pack: The study pack is one file with this block and rules for the tutor; its exercises are
+  pack: The study pack is one file with this step and rules for the tutor; its exercises are
     left unsolved as far as the tool can check. Give it to any model, also a local one.
   size: '{characters} characters, about {tokens} tokens (estimate).'
   download: Download the study pack
   copy: Copy the study pack
   copied: Copied.
   failed: 'The browser did not allow the copy: use the download link.'
-  done: This block is done
+  done: This step is done
   self-check: Self-check
   hints: Hints for the exercises
   deeper: Go deeper (optional)
@@ -142,8 +142,8 @@ site:
   again: 'You used this topic in {block}. New here: {adds}'
   tree: Technology tree
   packs: Study packs for an AI tutor
-  search: Search the blocks
-  found: 'Blocks found: {count}'
+  search: Search the steps
+  found: 'Steps found: {count}'
   none: Nothing found.
   offline: Download the course to read without a network (zip, unpack it and open index.html)
   languages: Language
@@ -151,7 +151,7 @@ site:
   light: Light
   dark: Dark
   system: System
-  source: 'Shared block: {source}, commit {commit}. Authors: {authors}. Licence: {licence}. Text unchanged.'
+  source: 'Shared step: {source}, commit {commit}. Authors: {authors}. Licence: {licence}. Text unchanged.'
   see: See also
   report: Report or suggest
   by_mail: By e-mail
@@ -188,7 +188,7 @@ quiz:
   many: Choose every correct answer.
   none: Choose an answer first.
   score: 'Right: {right} of {all}'
-  learned: You have learned this block.
+  learned: You have learned this step.
   review: 'Learned, review due.'
   line: 'Line {number}:'
   typed: Type what the code prints
@@ -211,9 +211,9 @@ quiz:
   first: Write your answer first.
   know-about: Know this already?
   know: Go to the quiz
-  finish_block: 'The quiz alone does not finish the block. Done with the rest too? Mark it at the end of the page.'
-  proving: 'Every answer right at the first try marks this block done.'
-  proved: Every answer was right at the first try. This block is now marked done.
+  finish_block: 'The quiz alone does not finish the step. Done with the rest too? Mark it at the end of the page.'
+  proving: 'Every answer right at the first try marks this step done.'
+  proved: Every answer was right at the first try. This step is now marked done.
   unproved: Not every answer was right at the first try. Nothing was marked.
 warm:
   warm: Warm-up
@@ -226,7 +226,7 @@ due:
   done: 'Done today: {done}. Still waiting: {count}.'
   more: Go on with more
   limit: Questions a day
-  noscript: The review needs JavaScript. Every quiz is on the page of its block.
+  noscript: The review needs JavaScript. Every quiz is on the page of its step.
 progress:
   progress: My progress
   about: 'Your progress is kept in this browser; nothing is sent. The export file is your real copy: a
@@ -246,8 +246,8 @@ progress:
     screen, or export your progress.
   offer: Export your progress now, so that it is not lost.
   cleared: Cleared. Importing an older file brings its entries back.
-  weak: Your weakest blocks
-  weak-rule: 'A block stands here when you answered at least 3 of its quiz questions and some were not right
+  weak: Your weakest steps
+  weak-rule: 'A step stands here when you answered at least 3 of its quiz questions and some were not right
     the last time. The first answer of a day counts.'
   missed: 'not right the last time: {count} of {all}'
   live-about: 'The learning system that you opened this course from gets your marks and answers in this
@@ -283,12 +283,12 @@ progress:
   live-cleared: Your marks are taken back. Your answers stay in the learning system.
 tree:
   tree: Technology tree
-  intro: 'What opens what: a block becomes available when all the blocks it needs are done. This is
+  intro: 'What opens what: a step becomes available when all the steps it needs are done. This is
     advice, every page opens.'
   private: Your progress stays in this browser; nothing is sent.
-  no_script: Marking blocks as done needs JavaScript. The list works without it.
+  no_script: Marking steps as done needs JavaScript. The list works without it.
   drawing: Drawing of the tree; the list below says the same
-  step: Step {number}
+  step: Level {number}
   start: Start here
   needs: Needs
   gives: Gives
@@ -296,7 +296,7 @@ tree:
   mark: Done
   done: Done
   available: Available
-  locked: 'Locked: do the needed blocks first'
+  locked: 'Locked: do the needed steps first'
   reset: Clear my progress
   sure: Clear the progress of every course in this browser?
   count: 'Done: {done} of {all}'
@@ -304,33 +304,33 @@ tree:
   optional: Optional
   when: Open it when
   note: optional
-  choose: 'Choose a block in the drawing, or "Show the way" in the list: its path lights up.'
+  choose: 'Choose a step in the drawing, or "Show the way" in the list: its path lights up.'
   way: Show the way
-  way_title: The way to this block
+  way_title: The way to this step
   way_none: Nothing is missing.
   on_way: 'On the way: {number}'
   way_done: 'Needed, done'
   way_after: Opens after it
   opens: Opens
-  open: Open the block
+  open: Open the step
   close: Close
 around:
-  around: What stands before and after this block
+  around: What stands before and after this step
   needs: You need first
-  here: This block
+  here: This step
   opens: It opens
   nothing: Nothing, you can start right away.
-  end: No further block.
+  end: No further step.
   more: 'All of them, {count} more'
   tree: Show it in the tree
-  opened: What this block opens
+  opened: What this step opens
   now: You can now start
   also: Also needs
   still: 'Still needs: {blocks}'
   later: Later
 news:
   news: What is new
-  intro: 'What changed in the blocks of this course, the newest first. A mark "done" stays, whatever changes.'
+  intro: 'What changed in the steps of this course, the newest first. A mark "done" stays, whatever changes.'
   fix: Fix
   fix_do: nothing to do
   added: Added
@@ -338,12 +338,12 @@ news:
   changed: Changed
   changed_do: repeat this part
   version: 'Version {number}'
-  history: Versions of this block
+  history: Versions of this step
   updated: Updated since you finished it
   badge: Updated
-  kept: The block stays done.
+  kept: The step stays done.
   seen: I have seen this
-  count: 'Blocks you finished that changed since then: {count}'
+  count: 'Steps you finished that changed since then: {count}'
   all: See what changed
 tutor:
   ask: Ask the local model
@@ -401,8 +401,8 @@ run:
 steps:
   back: Back
   next: Next
-  step: Step
-  position: 'Step {number} of {all}'
+  step: Part
+  position: 'Part {number} of {all}'
   line: 'Line {number}'
   stack: Stack
   heap: Heap

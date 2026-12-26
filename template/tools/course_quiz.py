@@ -665,7 +665,7 @@ def question_item(
 def said(say: dict[str, str]) -> str:
     """Return the words that the script shows, as attributes."""
     # These stand in the page itself.
-    written = {"quiz", "answer", "know", "know-about"}
+    written = {"quiz", "answer", "know", "know-about", "finish_block"}
     return " ".join(
         f'data-{name}="{html.escape(say[name])}"' for name in say if name not in written
     )
@@ -762,7 +762,8 @@ def quiz_section(placed: Placed, lang: str, render: Renderers) -> str:
     return (
         f'<section id="quiz" data-quiz="{html.escape(key)}"{old_names(placed)}{fixed}'
         f" {said(say)}>\n"
-        f'<h2>{say["quiz"]}</h2>\n<ol class="questions">\n{items}\n</ol>\n</section>\n'
+        f'<h2>{say["quiz"]}</h2>\n<ol class="questions">\n{items}\n</ol>\n'
+        f'<p><a href="#mark-done">{say["finish_block"]}</a></p>\n</section>\n'
     )
 
 
