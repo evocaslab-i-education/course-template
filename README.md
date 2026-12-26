@@ -17,10 +17,10 @@ uv tool install rust-just
 
 ## Quick start
 
-Replace `<owner>` with the GitHub account that holds this repository.
+copier asks for the course's name, title, language of the examples (Python or Rust) and GitHub owner.
 
 ```bash
-uvx copier copy gh:<owner>/course-template my-course
+uvx copier copy gh:evocaslab-i-education/course-template my-course
 cd my-course
 git init
 uv lock        # Python courses; for Rust: cargo generate-lockfile
@@ -89,15 +89,14 @@ raster images of a shared block (no HTML, SVG or JavaScript).
 The tool is also a command, built from the same files, at the commit you name:
 
 ```bash
-uvx --from "git+https://github.com/<owner>/course-template@<commit>" course check
+uvx --from "git+https://github.com/evocaslab-i-education/course-template@<commit>" course check
 ```
 
-Name a commit, also for a local clone: `uvx --from "git+file:///path/to/course-template@<commit>"`. A plain folder
+Name a full commit SHA, also for a local clone: `uvx --from "git+file:///path/to/course-template@<commit>"`. A plain folder
 (`--from .`) is for work on the tool itself; its `cache-keys` in `pyproject.toml` make uv rebuild after an edit.
 
-While this repo is private, that works only where git can sign in to it (a developer's machine, not a course's CI), so
-courses keep the rendered `tools/course.py`: it is pinned by `_commit` in `.copier-answers.yml` and moves with
-`uvx copier update`. Once this repo is public, the recipes and hooks can call the command and the copy goes.
+A course's own recipes and hooks still use the rendered copy, `tools/course.py`: it is pinned by `_commit` in
+`.copier-answers.yml` and moves with `uvx copier update` ([why](docs/decisions/D-261224-rendered-tool.md)).
 
 ## Working on the template
 
