@@ -22,7 +22,7 @@ Usage:
     course.py mcp [--setup --lang uk]     tools for an AI client, MCP over stdio
     course.py pin ALIAS COMMIT            move a `uses` source to a commit
     course.py lock [--check]              write course.lock.json from the pins, or compare
-    course.py links                       open the public `see` links without signing in
+    course.py links                       open the public courses and `see` links without signing in
     course.py materials [--update]        count the materials' pages, report dead and changed links
     course.py changelog TAG [SINCE]       the release section from the commits' `changelog:` lines
     course.py roadmap check FILE          a roadmap over several courses (`roadmap/1`)
@@ -47,6 +47,7 @@ from course_agent import AGENT_HELP, check_json
 from course_answers import shown_answers
 from course_architecture import architecture
 from course_check import check
+from course_feedback import repository
 from course_fixes import fix_problems
 from course_map import LOCK_NAME, load, load_all
 from course_markdown import QUIZ_FILE
@@ -62,7 +63,7 @@ from course_run import work
 from course_samples import run_samples
 from course_serve import DEFAULT_PORT, serve
 from course_site import build_site
-from course_sources import dead_links, git_bytes, lock_is_current, pin, write_lock
+from course_sources import dead_courses, dead_links, git_bytes, lock_is_current, pin, write_lock
 from course_study import Wanted, local_files, write_packs
 from course_tutor import DEFAULT_URL, Tutor, model_address
 
@@ -287,7 +288,7 @@ def add_checks(add: Callable[..., argparse.ArgumentParser]) -> None:
 
 def add_link_commands(add: Callable[..., argparse.ArgumentParser]) -> None:
     """Declare the commands that open links: `links` and `materials`."""
-    _ = add("links", help="open the public `see` links without signing in")
+    _ = add("links", help="open the public courses and `see` links without signing in")
     parser = add("materials", help="count the materials' pages, report dead and changed links")
     _ = parser.add_argument(
         "--update", action="store_true", help="take the new numbers of the changed pages"
@@ -402,9 +403,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "lock":
         return run_lock(args.root, compare=args.compare, skip_unreadable=args.skip_unreadable)
     if args.command == "links":
-        dead = dead_links(load(args.root))
-        return report(dead, f"course links: {len(dead)} errors")
+        return run_links(args.root)
     return run_check(args)
+
+
+def run_links(root: Path) -> int:
+    """Open what the course calls public, as a visitor: the only check that asks the network."""
+    courses = load_all(root)
+    dead = dead_courses(courses, repository(root, courses[""])) + dead_links(courses[""])
+    return report(dead, f"course links: {len(dead)} errors")
 
 
 def run_check(args: Arguments) -> int:

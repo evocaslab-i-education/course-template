@@ -40,6 +40,7 @@ bypass-selection = true
 "template/tools/course_atlas.py" = "course_atlas.py"
 "template/tools/course_changes.py" = "course_changes.py"
 "template/tools/course_check.py" = "course_check.py"
+"template/tools/course_closed.py" = "course_closed.py"
 "template/tools/course_definitions.py" = "course_definitions.py"
 "template/tools/course_exercises.py" = "course_exercises.py"
 "template/tools/course_feedback.py" = "course_feedback.py"

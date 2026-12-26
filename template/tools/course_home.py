@@ -10,6 +10,7 @@ import html
 from typing import NamedTuple
 
 from course_changes import news_card, updated_badge
+from course_closed import block_anchor
 from course_look import icon
 from course_map import words
 from course_offline import ARCHIVE
@@ -58,7 +59,7 @@ def card_item(card: Card, number: int, lang: str) -> str:
     return (
         f'<li class="ui-card" data-block="{html.escape(card.key)}"{card.was}>'
         f'<span class="number" aria-hidden="true">{number}</span>'
-        f'<h3><a href="{html.escape(card.url)}">{html.escape(card.title)}</a></h3>'
+        f"<h3>{block_anchor(card.title, card.url, lang)}</h3>"
         f'{note}{meta}<span class="ui-badge state" hidden></span>{updated_badge(lang)}</li>'
     )
 
@@ -98,7 +99,7 @@ def hero(title: str, description: str, routes: list[Route], lang: str) -> str:
     """Return the head of the page: the name, the promise and one thing to do."""
     say = words("home", lang)
     lead = f'<p class="lead">{html.escape(description)}</p>\n' if description else ""
-    first = [card.url for route in routes for card in route.cards][:1]
+    first = [card.url for route in routes for card in route.cards if card.url][:1]
     go = "".join(
         f'<p><a id="go" class="button" href="{html.escape(url)}">{say["start"]}</a></p>\n'
         for url in first

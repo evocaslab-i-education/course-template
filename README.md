@@ -79,6 +79,10 @@ progress may be lost. A block that became a block of a course in `uses` goes to 
 old marks then count for the new block ([why](docs/decisions/D-261226-moved-blocks.md)). The check reads only the git history that is already here: without `origin/main` it compares
 nothing, and it does not know names that were gone from `origin/main` earlier.
 
+A course declares every block that it builds on, also of a course that is not public yet. Such a block is shown by its
+title and "not public yet", with no link and none of its text, until the used course says `visibility: public` at the pin
+([why](docs/decisions/D-261226-needs-without-links.md)).
+
 ## What the check can prove
 
 `course check` reads only the course folder. It refuses a lock whose digest does not match its content, so an edit by
@@ -86,6 +90,9 @@ hand is found. It cannot prove that the lock tells the truth about a source: som
 digest too. `course lock --check` compares the lock with the sources at their pins; `just check` runs it with
 `--skip-unreadable`, which warns about a repository this machine cannot read. A repository
 that can be read but has no such commit is an error.
+
+`check` and the build believe `visibility: public`; neither asks the network. `course links` does: it opens every course
+declared public, this one and those in `uses`, as a visitor who is not signed in, and fails on a `404`.
 
 `course samples` runs what a lesson shows with its output (`python`, and `bash` with `uv run python` or `cargo run`) and
 compares the two, in every language. It starts programs of the course, so it is not a part of `check`; `just check`

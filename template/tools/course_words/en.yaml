@@ -78,6 +78,7 @@ kinds:
   deeper: Go deeper
 # The beginnings of words that say beside a link who can open a repository.
 access:
+  not_yet: not public yet
   closed: private | closed | not public
   open: public | open to everybody
 # The first bold words of a paragraph or a quote that make it a note of a kind.

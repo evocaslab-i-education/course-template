@@ -26,6 +26,7 @@ from course_map import (
     closure,
     find_block,
     identities,
+    is_closed,
     label,
     load_all,
     need_box,
@@ -131,11 +132,6 @@ def uses_problems(courses: Courses) -> list[str]:
                     f"{where}uses {alias}: {LOCK_NAME} has no {target}; run `course.py lock`"
                 )
                 continue
-            public = course.get("visibility") == "public"
-            if public and courses[target].get("visibility") != "public":
-                problems.append(
-                    f"{where}uses {alias}: a public course uses {repo}, which is not marked public"
-                )
             name = courses[target]["course"]
             if names.setdefault(name, repo) != repo:
                 problems.append(f"{repo} and {names[name]} are both named {name}")
@@ -185,6 +181,8 @@ def licence_problems(courses: Courses) -> list[str]:
         return [f"course.yaml: unknown licence {own} (known: {', '.join(sorted(LICENCE_MIX))})"]
     problems: list[str] = []
     for node in closure(courses, all_refs(course)):
+        if is_closed(courses, node):
+            continue
         block = cast("Block", find_block(courses, node))
         licence = block.get("licence") or courses[node[0]].get("licence", "")
         if licence not in LICENCE_MIX[own]:

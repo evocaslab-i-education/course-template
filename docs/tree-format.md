@@ -29,7 +29,9 @@ A sample: [tests/vectors/tree.json](../tests/vectors/tree.json), which a test co
 | `skills` | skill id to its name per language |
 | `nodes` | every block of the course and all they require, also from other courses; a block comes after those it requires |
 
-`title` and `url` hold one entry per language of the course; the same languages in every node.
+`title` and `url` hold one entry per language of the course; the same languages in every node. One exception: `url` is
+`{}` for a block of a course that is not public yet. Show its title without a link. The block stays in `nodes`,
+`requires` and `paths`, and gets its addresses when the other course becomes public and the pin moves.
 
 A build without `--strict` leaves a block of a linked course that it cannot read out of `paths`, without a message. A
 host that needs every block of a path builds with `--strict`, which fails instead.
@@ -57,7 +59,7 @@ a clean checkout and refuses `null`.
 | `importance` | `core` or `optional` |
 | `needed_by` | for an optional block: `block` (node id) and `when` (a sentence per language) |
 | `provides` | skill ids |
-| `url` | per language: the page, relative to the root of the site, or an `https:` address when the site has no page |
+| `url` | per language: the page, relative to the root of the site, or an `https:` address when the site has no page; `{}` for a block of a course that is not public yet |
 
 `kind` says what a learner who finished the block does about a change: `fix` nothing, `added` have a look, `changed`
 repeat that part. A block of another course may have a raised `version` and no entry for it.

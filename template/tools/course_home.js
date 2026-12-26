@@ -61,7 +61,9 @@
     const go = document.getElementById("go");
     if (cards.length && go) {
       const ready = cards.filter((card) => done(namesOf(card))).length;
-      const next = cards.find((card) => !done(namesOf(card)));
+      // A block of a course that is not public yet has no page to go to.
+      const pages = cards.filter((card) => card.querySelector("a[href]"));
+      const next = pages.find((card) => !done(namesOf(card)));
       const link = (next ?? cards[0]).querySelector("a");
       const begunHere = ready || cards.some((card) => card.dataset.state !== "new");
       go.href = link.href;
@@ -73,7 +75,7 @@
       bar.max = cards.length;
       bar.value = ready;
       const count = say.doneOf.replace("{done}", String(ready)).replace("{all}", String(cards.length));
-      standing.querySelector("span").textContent = next ? count : say.finished;
+      standing.querySelector("span").textContent = ready < cards.length ? count : say.finished;
     }
     showToday(events, weakest);
   };

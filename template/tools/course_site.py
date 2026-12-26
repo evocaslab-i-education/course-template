@@ -15,6 +15,7 @@ from typing import NamedTuple, cast
 from course_around import around_parts, blocks_script, news_body, node_of
 from course_atlas import atlas, atlas_drawing
 from course_check import catalogue_problems
+from course_closed import block_anchor
 from course_exercises import exercises
 from course_feedback import report_line, repository_problems
 from course_home import Card, Home, Route, duration, home_body
@@ -39,6 +40,7 @@ from course_map import (
     closure,
     course_title,
     find_block,
+    is_closed,
     label,
     load_all,
     parse_ref,
@@ -272,7 +274,7 @@ def shared_texts(
     unreachable: set[str] = set()
     for node in closure(courses, all_refs(courses[""])):
         key = node[0]
-        if not key or key in unreachable:
+        if not key or key in unreachable or is_closed(courses, node):
             continue
         repository = fetch(key)
         if repository is None:
@@ -822,7 +824,12 @@ def pagers(site: SiteBuild, node: Node, lang: str, up: str) -> str:
 
 
 def block_url(site: SiteBuild, node: Node, lang: str) -> str:
-    """Return the page of a block from the root of the site, or its source when it has none."""
+    """Return the page of a block from the root of the site, or its source when it has none.
+
+    Empty for a block of a course that is not public yet.
+    """
+    if is_closed(site.courses, node):
+        return ""
     if not node[0]:
         return f"blocks/{node[1]}/{lang}.html"
     address = text_url(*node, lang)
@@ -833,7 +840,7 @@ def block_link(site: SiteBuild, node: Node, lang: str, up: str) -> str:
     """Return a link to a block with its title."""
     title = cast("Block", find_block(site.courses, node))["title"].get(lang, node[1])
     url = block_url(site, node, lang)
-    return anchor(url if url.startswith("https:") else up + url, title)
+    return block_anchor(title, url if not url or url.startswith("https:") else up + url, lang)
 
 
 def link_list(site: SiteBuild, found: list[tuple[Node, str]], lang: str, up: str) -> str:
@@ -1111,7 +1118,8 @@ def build(root: Path, out: Path, *, strict: bool = False) -> tuple[SiteBuild, in
     commit = head_commit(root)
     prepare(root, out)
     texts = shared_texts(courses, out, strict=strict)
-    wanted = [node for node in closure(courses, all_refs(course)) if node[0]]
+    reached = closure(courses, all_refs(course))
+    wanted = [node for node in reached if node[0] and not is_closed(courses, node)]
     if strict and any((node, lang) not in texts for node in wanted for lang in course["languages"]):
         message = "site: a shared block has no text (see the warnings)"
         raise SystemExit(message)

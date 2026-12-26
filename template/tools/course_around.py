@@ -10,6 +10,7 @@ import json
 from typing import TYPE_CHECKING
 
 from course_changes import change_text, history_section, kind_badge, updated_box
+from course_closed import block_anchor
 from course_map import words
 from course_optional import OPTIONAL
 from course_tree import was_data
@@ -29,7 +30,7 @@ def blocks_script(nodes: list[TreeNode], lang: str) -> str:
         {
             "names": [node["progress"], *node["was"]],
             "title": node["title"][lang],
-            "url": node["url"][lang],
+            "url": node["url"].get(lang, ""),
             "needs": [names[other] for other in node["requires"]],
             "version": node["version"],
             "changes": [
@@ -58,9 +59,9 @@ def opened(nodes: list[TreeNode], node: TreeNode) -> list[TreeNode]:
 
 def link(node: TreeNode, lang: str, up: str) -> str:
     """Return a link to a block from a page that stands `up` from the root of the site."""
-    url = node["url"][lang]
-    address = url if url.startswith("https:") else up + url
-    return f'<a href="{html.escape(address)}">{html.escape(node["title"][lang])}</a>'
+    url = node["url"].get(lang, "")
+    address = url if not url or url.startswith("https:") else up + url
+    return block_anchor(node["title"][lang], address, lang)
 
 
 def item(node: TreeNode, lang: str, up: str, more: str = "") -> str:
@@ -148,8 +149,7 @@ def news_body(nodes: list[TreeNode], lang: str) -> str:
         item = (
             f'<li class="ui-card" data-block="{html.escape(node["progress"])}"'
             f' data-version="{change["version"]}">'
-            f'<h3><a href="{html.escape(node["url"][lang])}">{html.escape(node["title"][lang])}</a>'
-            f"</h3>\n<p>{change_text(change, lang)}</p>\n"
+            f"<h3>{link(node, lang, '')}</h3>\n<p>{change_text(change, lang)}</p>\n"
             f'<p class="ui-card__meta">{version} {kind_badge(change["kind"], lang)}'
             f' <span class="ui-badge updated" hidden>{say["updated"]}</span></p></li>'
         )

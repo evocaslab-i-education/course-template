@@ -28,6 +28,7 @@ from course_map import (
     Node,
     all_refs,
     find_block,
+    is_closed,
     label,
     ref_problem,
     resolve,
@@ -280,7 +281,8 @@ def needs_lines(root: Path, courses: Courses, node: Node, lang: str) -> list[str
         if target is None:
             continue
         block = cast("Block", find_block(courses, target))
-        text = (block_files(root, target) or {}).get(f"{lang}.md", b"").decode("utf-8")
+        files = None if is_closed(courses, target) else block_files(root, target)
+        text = (files or {}).get(f"{lang}.md", b"").decode("utf-8")
         line = first_sentence(summary(text)) or ", ".join(
             skill_titles(courses[target[0]], block, lang)
         )
@@ -315,7 +317,7 @@ def pack_text(root: Path, courses: Courses, node: Node, lang: str) -> str | None
 
     Outside the markers stand only the tool's own words, checked names and the check command.
     """
-    files = block_files(root, node)
+    files = None if is_closed(courses, node) else block_files(root, node)
     if files is None or f"{lang}.md" not in files:
         return None
     problems = marking_problems(files) + solution_problems(files)
@@ -379,6 +381,8 @@ def index_text(
         if node in done:
             text = done[node].text
             cells = f"[{name}]({pack_name(courses, node)}) | {len(text)} | {estimated_tokens(text)}"
+        elif is_closed(courses, node):
+            cells = f"{name} ({words('access', lang)['not_yet']}) | | "
         else:
             shown = f"[{name}]({text_url(*node, lang)})" if node[0] else name
             cells = f"{shown} ({say['no_access']}) | | "

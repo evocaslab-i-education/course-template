@@ -140,6 +140,10 @@ dev-flow: notes. The steps are in [docs/dev-flow.md](docs/dev-flow.md); the Atla
 - A block of another course is used, never copied: `uses:` in `course.yaml` (alias, repo, full commit), then
   `<alias>:<block>` in `requires` and paths. `just pin <alias> <commit>` moves the pin, the lock and the boxes; read
   the compare link it prints first. Never edit `course.lock.json` by hand: the check refuses it.
+- Declare every block of another course that a text builds on, also when that course is not public yet. Only
+  `visibility: public` in its own `course.yaml` at the pin makes it public here. Until then the box, the site and the
+  packs show its title and "not public yet", with no link and none of its text; `just pin` to a public commit brings
+  the links. `course.py links` (online, not in `just check`) fails when a course declared public does not open.
 - One written form names everything:
   `<kind>:[[<publisher>/]<course>/]<id>[@<version>][?lang=..&variant=..][#<anchor>]`, kind `block`, `practice`,
   `explainer` or `skill`; `<course>` is the `course:` key. Short forms: `<block>` here, `<alias>:<block>` in `uses`.

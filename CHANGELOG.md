@@ -7,6 +7,15 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- A course may use blocks of a course that is not public yet, also when it is public itself. The box, the site and the
+  packs show the title and "not public yet" («ще не публічний») without a link, and nothing else of the other course;
+  the lock keeps only the blocks that are used. Only `visibility: public` in the used course's `course.yaml` at the pin
+  makes it public. In `tree.json` the `url` of such a block is `{}`; the format stays `course-tree/1`.
+  `course.py links` now also opens every course declared public and fails when one does not open; `check` and the build
+  do not ask the network ([decision](docs/decisions/D-261226-needs-without-links.md)).
+  **To do in an existing course:** `copier update`. With `uses`: a used course that is public says
+  `visibility: public`; move the pin to that commit (`just pin`), else its texts and links leave the site. Then run
+  `just lock`. A course with words of its own for another language adds `not_yet` to their `access` part.
 - `check` warns about four things that second readers found in course after course: the task of an exercise is not on
   the page of a language; an exercise that is not solved, or solved wrong, ends as a yellow `xfailed`; a link to a
   repository of the course's owner does not say whether everybody can open it; the code of a block uses a skill that

@@ -13,7 +13,7 @@ import course_map
 import course_roadmap
 import course_site
 import course_sources
-from test_course_links import SHARED_HEAD, block, commit, manifest, write_course
+from test_course_links import SHARED_HEAD, TEXTS_HEAD, block, commit, manifest, write_course
 
 QUIZ = """format: quiz/1
 questions:
@@ -306,7 +306,7 @@ def test_the_site_of_a_course_escapes_its_address(tmp_path: Path) -> None:
 def using(remotes: Path, name: str, blocks: str, repo: str, pin: str, path: str) -> str:
     """Publish a course that shows a block of another one, with its lock; return its commit."""
     root = remotes / f"acme/{name}.git"
-    head = f"{SHARED_HEAD}uses:\n  other: {{repo: {repo}, commit: {pin}}}\n"
+    head = f"{TEXTS_HEAD}uses:\n  other: {{repo: {repo}, commit: {pin}}}\n"
     paths = f"\n  - {{id: all, title: {{uk: A, en: A}}, blocks: [other:{path}]}}"
     write_course(root, manifest(name, blocks, paths, head))
     lock = course_sources.lock_text(course_map.load(root))
