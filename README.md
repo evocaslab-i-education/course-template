@@ -38,6 +38,7 @@ there breaks `copier update` for everyone else. Later, `uvx copier update` bring
 | --- | --- |
 | structure check, site, changelog | `tools/course.py` (`just course`, `just site`, `just changelog <tag>`) |
 | words that texts for learners avoid | `tools/course_terms.yaml`: `check` warns with the better word; `terms` in `course.yaml` adds (`add`) or allows one with a reason (`allow`) |
+| extra materials with a reason, and three times of a block (reading, practice, optional) | `materials` and `time` of a block, `just materials`, [for authors](template/docs/materials.md) |
 | per-unit versions, slots and variants | `version`, `slot`, `variant` of a block in `course.yaml` |
 | blocks of another course at a pinned commit | `uses` in `course.yaml`, `<alias>:<block>`, `course.lock.json` (`just lock`, `just pin`) |
 | links to practices, explainers and AI skills | `see` of a block; a public course may hold only public links |

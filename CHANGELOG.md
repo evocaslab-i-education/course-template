@@ -7,6 +7,13 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- A block can list up to five extra materials, each with a reason and a time, and give the author's estimate for its
+  exercises; its page then shows reading, practice and optional time apart, as ranges
+  (`B-261226-course-extra-materials-and-honest-times`, [for authors](template/docs/materials.md)). `just materials`
+  counts the linked pages (numbers only, in `materials.lock.json`) and reports dead and changed links. `minutes` keeps
+  its meaning and the format stays `course/1`.
+  **To do in an existing course:** `copier update`; nothing else until a block gets `materials` or `time`. A course
+  with words of its own for another language adds the `materials` part to them.
 - A course hosted elsewhere can be connected to a learning system (`B-261225-course-tool-for-external-hosting`):
   `tree.json` names `author` and `version`, and a link with `#lms-connect&lms=<origin>` sends progress to that
   instance after the learner agrees. **To do in an existing course:** `copier update`.

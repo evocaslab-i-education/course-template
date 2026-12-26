@@ -46,6 +46,7 @@ from course_map import (
     words,
 )
 from course_markdown import QUIZ_FILE, study_items
+from course_materials import block_times, materials_section, read_numbers, time_lines
 from course_offline import Found, found_page, search_script, zip_site
 from course_optional import deeper
 from course_pictures import PICTURES_FILE, parse_pictures, with_pictures
@@ -666,6 +667,12 @@ def done_box(course: Course, block: Block, lang: str) -> str:
     )
 
 
+def extra_materials(site: SiteBuild, block: Block, lang: str) -> str:
+    """Return the materials of a block, or an empty string."""
+    numbers = read_numbers(site.root)[0]
+    return materials_section(block, lang, numbers, site.courses[""]["languages"])
+
+
 def write_block_page(
     site: SiteBuild, node: Node, lang: str, files: dict[str, bytes], folder: str
 ) -> None:
@@ -688,14 +695,16 @@ def write_block_page(
     own = node_of(site.nodes, progress_key(site.courses[node[0]], block))
     need, rest = without_need(rest, lang)
     # The map names what the block needs; the line is for a block that the tree does not show.
-    head = title + close + place_lines(site, node, lang, "" if own else need)
+    head = title + close + place_lines(site, node, lang, "" if own else need, text)
     top, opens, end = around_parts(site.nodes, own, lang, up)
     body = (know_box(lang) if placed else "") + again_note(site, node, lang, up) + warm
     # The warm-up is a box too.
     lesson = few_boxes(marked_notes(framed_code(rest, lang), lang), 1 if warm else 2)
     lesson = pictured(site, node, lang, files, lesson)
     body += outline.add(lesson) + outline.keep(explained)
-    body += outline.add(enough_section(site, node, lang, up))
+    body += outline.add(extra_materials(site, block, lang)) + outline.add(
+        enough_section(site, node, lang, up)
+    )
     if placed:
         site.quizzes.setdefault(lang, []).append(placed)
         body += outline.keep(quiz_section(placed, lang, RENDER))
@@ -754,7 +763,7 @@ def places(site: SiteBuild, node: Node, lang: str) -> list[tuple[str, str, int, 
     return found
 
 
-def place_lines(site: SiteBuild, node: Node, lang: str, need: str) -> str:
+def place_lines(site: SiteBuild, node: Node, lang: str, need: str, text: str) -> str:
     """Return where a block stands in its paths, its time and what it needs (HTML).
 
     Only the first path shows; the script shows the one that the learner chose on the first page.
@@ -767,8 +776,14 @@ def place_lines(site: SiteBuild, node: Node, lang: str, need: str) -> str:
         + "</span>"
         for at, (name, title, place, nodes) in enumerate(places(site, node, lang))
     ]
-    minutes = cast("Block", find_block(site.courses, node)).get("minutes")
-    if minutes:
+    block = cast("Block", find_block(site.courses, node))
+    languages = site.courses[""]["languages"]
+    times = block_times(block, text, lang, read_numbers(site.root)[0], languages)
+    minutes = block.get("minutes")
+    if times:
+        # The three times say more than the one number, which the first page still adds up.
+        lines += time_lines(times, lang)
+    elif minutes:
         lines.append(f"<span>{duration(minutes, lang)}</span>")
     if need:
         lines.append(f'<span class="need">{need}</span>')

@@ -53,7 +53,7 @@ repos:
         name: course.yaml, the blocks and the paths agree
         entry: uv run --script tools/course.py check
         language: system
-        files: ^(course\.yaml|course\.lock\.json|blocks/.*|tools/course.*)$
+        files: ^(course\.yaml|course\.lock\.json|materials\.lock\.json|blocks/.*|tools/course.*)$
         pass_filenames: false
 
     -   id: ruff-check

@@ -171,6 +171,9 @@ class Block(TypedDict):
     needed_by: NotRequired[list[Moment]]
     # How long the block takes a learner, about.
     minutes: NotRequired[int]
+    # Extra materials and the author's time estimates: course_materials.py reads and checks them.
+    materials: NotRequired[object]
+    time: NotRequired[object]
     # A topic that comes back: the block that taught enough to use it, and what this one adds.
     deepens: NotRequired[Round]
     # Old names of a renamed block: they still resolve, and no other block may take them.
@@ -291,10 +294,11 @@ def parse_course(text: str) -> Course:
     """
     course = cast("Course", yaml.safe_load(text))
     for block in listed(cast("object", course), "blocks"):
-        for entry in listed(block, "changes"):
-            values = cast("dict[str, object]", entry) if isinstance(entry, dict) else {}
-            if type(values.get("date")) is date:
-                values["date"] = str(values["date"])
+        for part, key in (("changes", "date"), ("materials", "checked")):
+            for entry in listed(block, part):
+                values = cast("dict[str, object]", entry) if isinstance(entry, dict) else {}
+                if type(values.get(key)) is date:
+                    values[key] = str(values[key])
     return course
 
 

@@ -50,6 +50,8 @@ Every block can be finished without AI: the text, the examples, exercises with t
 `just serve` opens the course on your machine, where a model (Ollama) comments on open answers; it is a draft and
 gives no grade. What you type is not saved. It goes to the model address that the command and the page show,
 always an address of this machine; if a tunnel or a proxy forwards that port, your answer goes where it leads.
+`just materials` counts the pages of the extra materials and reports dead or changed links
+([docs/materials.md](docs/materials.md)).
 `just mcp --setup` adds the blocks, hints and questions to an AI client ([docs/mcp.md](docs/mcp.md)).
 For an AI tutor, also a small local model, `just pack <block> --lang en` writes one Markdown file with the block and
 rules for the tutor; its exercises are left unsolved as far as the tool can check. `just pack --path standard` writes one file per block and an index. Each page of

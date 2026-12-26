@@ -152,6 +152,20 @@ site:
   practice: практика
   explainer: пояснення
   skill: навичка для ШІ
+materials:
+  materials: Додаткові матеріали
+  needed: Потрібні
+  optional: За бажанням
+  read: прочитати
+  watch: переглянути
+  do: зробити
+  lookup: для довідки
+  language: 'мовою {name}'
+  range: '{low}–{high} хв'
+  up_to: 'до {high} хв'
+  time_read: 'Читання: {time}'
+  time_practise: 'Практика: {time}'
+  time_optional: 'За бажанням: {time}'
 quiz:
   quiz: Тест
   answer: Відповідь і пояснення
