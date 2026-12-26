@@ -41,6 +41,18 @@ dev-flow: notes. The steps are in [docs/dev-flow.md](docs/dev-flow.md); the Atla
 - A block starts with `# <title>`, a blank line and the "you need first" box that links its `requires`.
 - Blocks stand alone: a block never refers to another block's code or example files.
 - Every example runs and has a test.
+- A command that writes, moves, deletes, commits, resets or shares a folder must do no harm when the learner stands in
+  the wrong folder, the line before it failed, or the name is taken. A pasted block goes on after an error.
+  - End the block after `mkdir` and `cd` with `pwd`. Then a sentence: go on only if the path ends in the practice name,
+    otherwise what to do. Only then, in a new block, the commands that change something.
+  - Give practice things a name nobody has (`conflict-demo`, not `test`), and say what to do if it exists: usually
+    take another name. Never let an exercise write `.env`, `README.md` or a key without that check.
+  - Before `git reset --hard`, `git restore` or `git clean`: `git status` must be clean and the copy branch must exist.
+    Before a delete of the original (a file, a volume, a database): the copy was opened once.
+  - `cp`, `>` and `git config --global` replace without asking: say so, or show the old value first. A question such as
+    `Overwrite (y/n)?` gets its answer in the text.
+  - A practice server or container listens on `127.0.0.1` only. Remove by name, never with `prune`.
+  - Try it in a throw-away folder: run the block twice, and once with the `cd` mistyped.
 - `requires` names only what the text or its exercises really use; the reading order stands in `paths`. The site draws
   the technology tree from it. A path keeps that order.
 - Atlas draws that tree once `tools/course_atlas.json` pins a release: the site build downloads the program, checks its

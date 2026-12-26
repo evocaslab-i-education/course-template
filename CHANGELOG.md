@@ -7,6 +7,9 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- The content rules in `AGENTS.md` of a course say how to write a command that changes something, so that it does no
+  harm in a wrong folder: a `pwd` check first, practice names of its own, a clean `git status` before a reset.
+  **To do in an existing course:** `copier update`, then read the commands of your lessons once with that rule.
 - Every lesson page of a public course ends with "Report or suggest · Повідомити або запропонувати", which opens the
   issue form `.github/ISSUE_TEMPLATE/lesson.yml` with the lesson, version and page filled in
   (`B-261226-course-catalogue-and-feedback`, [for authors](template/docs/feedback.md)). `feedback_email` adds an e-mail
