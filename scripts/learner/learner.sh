@@ -28,12 +28,13 @@ expect() {
   esac
 }
 # Run a command as in a new terminal window: nothing of this process's environment, only what the shell reads itself.
-# Terminal on macOS opens a login shell; a terminal on Ubuntu does not.
+# Terminal on macOS opens a login shell; a terminal on Ubuntu does not. The runner has a Python that a learner has
+# not, so uv is told to download one.
 terminal() {
   if [ "$system" = Darwin ]; then
-    env -i HOME="$home" USER="$USER" LOGNAME="$USER" TERM=xterm-256color LANG=uk_UA.UTF-8 /bin/zsh -lic "$1" 2>&1
+    env -i HOME="$home" USER="$USER" LOGNAME="$USER" TERM=xterm-256color UV_PYTHON_PREFERENCE=only-managed LANG=uk_UA.UTF-8 /bin/zsh -lic "$1" 2>&1
   else
-    env -i HOME="$home" USER="$USER" LOGNAME="$USER" TERM=xterm-256color LANG=C.UTF-8 \
+    env -i HOME="$home" USER="$USER" LOGNAME="$USER" TERM=xterm-256color UV_PYTHON_PREFERENCE=only-managed LANG=C.UTF-8 \
       PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin bash -ic "$1" 2>&1
   fi
 }

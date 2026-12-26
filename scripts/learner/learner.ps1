@@ -39,11 +39,39 @@ function Terminal([string]$command) {
   $env:Path = $old
   return $out
 }
+# Run a command in a console window of its own and read what the window shows: a program writes there in another way
+# than into a pipe, and a learner sees only the window.
+function Window([string]$command) {
+  $shown = Join-Path $script:work "window.txt"
+  $file = Join-Path $script:work "window.ps1"
+  $text = @"
+`$raw = `$Host.UI.RawUI
+`$raw.BufferSize = New-Object Management.Automation.Host.Size 150, 900
+$command
+`$area = New-Object Management.Automation.Host.Rectangle 0, 0, 149, `$raw.CursorPosition.Y
+`$cells = `$raw.GetBufferContents(`$area)
+`$lines = for (`$y = 0; `$y -lt `$cells.GetLength(0); `$y++) {
+  (-join (0..149 | ForEach-Object { `$cells[`$y, `$_].Character })).TrimEnd()
+}
+[IO.File]::WriteAllLines('$shown', [string[]]`$lines)
+"@
+  [IO.File]::WriteAllText($file, $text, (New-Object System.Text.UTF8Encoding $true))
+  $old = $env:Path
+  $env:Path = $script:aliases.TrimStart(";") + ";" + $env:Path
+  Start-Process powershell.exe -Wait -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$file`""
+  $env:Path = $old
+  if (Test-Path $shown) { return [IO.File]::ReadAllText($shown) } else { return "no window" }
+}
 function ReceivedBytes { (Get-NetAdapterStatistics | Measure-Object ReceivedBytes -Maximum).Maximum }
 function FreeBytes([string]$path) { (Get-PSDrive $path.Substring(0, 1)).Free }
 function MB($bytes) { "$([math]::Round($bytes / 1MB)) MB" }
 
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
+# The runner has a Python that a learner has not: uv downloads one.
+$env:UV_PYTHON_PREFERENCE = "only-managed"
+# pytest prints longer lines when it sees a CI.
+$env:CI = $null
+$env:GITHUB_ACTIONS = $null
 Add-Summary "### Windows, home ``$(if ($LearnerHome) { $LearnerHome } else { $env:USERPROFILE })``, PowerShell $($PSVersionTable.PSVersion)`n`n| Step | Result |`n| --- | --- |"
 Row "uv before" (Terminal 'if (Get-Command uv -ErrorAction SilentlyContinue) { "present" } else { "none" }').Trim()
 
@@ -95,7 +123,10 @@ $wrong = Inside $test
 Write-Host $wrong
 Expect "test, wrong answer" "2 failed" $wrong
 $why = -join [char[]](0x0427, 0x043E, 0x043C, 0x0443)
-Expect "test explains in Ukrainian" "${why}:" $wrong
+$window = Window "cd `"$course`"; $test"
+Write-Host $window
+Expect "test explains in Ukrainian, in a window" "${why}:" $window
+Row "the same into a pipe" $(if ($wrong.Contains("${why}:")) { "readable" } else { "codes such as \u0427 (Python uses the old code page there)" })
 
 $file = Join-Path $course $exercise
 [IO.File]::WriteAllText($file, [IO.File]::ReadAllText($file).Replace("typed * 8", "int(typed) * 8"), $utf8)
