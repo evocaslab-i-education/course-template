@@ -1,12 +1,12 @@
 """Shared courses: reading them with git at their pins, the lock, and moving a pin."""
 
+import http.client
 import io
 import json
 import os
 import subprocess
 import sys
 import tarfile
-import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path, PurePosixPath
@@ -52,6 +52,34 @@ def git_bytes(folder: Path, *arguments: str) -> bytes | None:
     return result.stdout if result.returncode == 0 else None
 
 
+def cached(key: str) -> Path | None:
+    """Return a bare repository that holds `<repo>@<commit>` already; nothing is fetched."""
+    repo, _, commit = key.partition("@")
+    if not REPO.match(repo) or not COMMIT.match(commit):
+        return None
+    folder = cache_folder(repo)
+    if folder.is_dir() and git_bytes(folder, "cat-file", "-e", f"{commit}^{{commit}}") is not None:
+        return folder
+    return None
+
+
+def cache_folder(repo: str) -> Path:
+    """Return the place of a repository in the cache."""
+    cache = os.environ.get("COURSE_CACHE") or str(Path.home() / ".cache" / "course-tool")
+    return Path(cache) / f"{repo}.git"
+
+
+def denied(key: str, repository: Path) -> str | None:
+    """Return why a course that the lock calls public is not, by its own words at the pin."""
+    repo, _, commit = key.partition("@")
+    text = git_bytes(repository, "show", f"{commit}:course.yaml")
+    course = cast("object", parse_course(text.decode("utf-8"))) if text is not None else None
+    said = cast("dict[str, object]", course).get("visibility") if isinstance(course, dict) else None
+    if said == "public":
+        return None
+    return f"{repo}: the lock says public, its course.yaml at {commit[:12]} does not"
+
+
 def fetch(key: str) -> Path | None:
     """Return a bare repository that holds `<repo>@<commit>`, cached or fetched.
 
@@ -61,9 +89,8 @@ def fetch(key: str) -> Path | None:
     repo, _, commit = key.partition("@")
     if not REPO.match(repo) or not COMMIT.match(commit):
         return None
-    cache = os.environ.get("COURSE_CACHE") or str(Path.home() / ".cache" / "course-tool")
-    folder = Path(cache) / f"{repo}.git"
-    if folder.is_dir() and git_bytes(folder, "cat-file", "-e", f"{commit}^{{commit}}") is not None:
+    folder = cache_folder(repo)
+    if cached(key):
         return folder
     try:
         folder.mkdir(parents=True, exist_ok=True)
@@ -269,7 +296,7 @@ def dead_address(url: str) -> str | None:
             urllib.request.urlopen(request, timeout=20),  # noqa: S310 - https only
         ) as answer:
             final = answer.url
-    except (urllib.error.URLError, TimeoutError) as error:
+    except (OSError, http.client.HTTPException) as error:  # a cut answer is not an OSError
         return f"{url}: {error}"
     # A sign-in page answers 200 on another host.
     if urllib.parse.urlsplit(final).hostname != urllib.parse.urlsplit(url).hostname:

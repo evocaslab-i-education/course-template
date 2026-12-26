@@ -22,6 +22,7 @@ Usage:
     course.py mcp [--setup --lang uk]     tools for an AI client, MCP over stdio
     course.py pin ALIAS COMMIT            move a `uses` source to a commit
     course.py lock [--check]              write course.lock.json from the pins, or compare
+    course.py public [--online]           what is declared public agrees with its pin, and opens
     course.py links                       open the public courses and `see` links without signing in
     course.py materials [--update]        count the materials' pages, report dead and changed links
     course.py changelog TAG [SINCE]       the release section from the commits' `changelog:` lines
@@ -53,6 +54,7 @@ from course_map import LOCK_NAME, load, load_all
 from course_markdown import QUIZ_FILE
 from course_mcp import serve_mcp, setup_text
 from course_measure import measure
+from course_public import public_claims
 from course_quiz import draft
 from course_roadmap import build as build_roadmap
 from course_roadmap import check as check_roadmap
@@ -136,6 +138,7 @@ class Arguments(argparse.Namespace):
     saved: bool = False
     action: str = ""
     update: bool = False
+    online: bool = False
     file: Path = Path()
 
 
@@ -287,7 +290,11 @@ def add_checks(add: Callable[..., argparse.ArgumentParser]) -> None:
 
 
 def add_link_commands(add: Callable[..., argparse.ArgumentParser]) -> None:
-    """Declare the commands that open links: `links` and `materials`."""
+    """Declare the commands that open links: `public`, `links` and `materials`."""
+    claims = add("public", help="compare what is declared public with the pins")
+    _ = claims.add_argument(
+        "--online", action="store_true", help="also open each one as a visitor (before a deploy)"
+    )
     _ = add("links", help="open the public courses and `see` links without signing in")
     parser = add("materials", help="count the materials' pages, report dead and changed links")
     _ = parser.add_argument(
@@ -402,9 +409,19 @@ def main(argv: list[str] | None = None) -> int:
         return run_tool(args)
     if args.command == "lock":
         return run_lock(args.root, compare=args.compare, skip_unreadable=args.skip_unreadable)
-    if args.command == "links":
-        return run_links(args.root)
+    if args.command in {"links", "public"}:
+        links = args.command == "links"
+        return run_links(args.root) if links else run_public(args.root, online=args.online)
     return run_check(args)
+
+
+def run_public(root: Path, *, online: bool) -> int:
+    """Check what the course and its lock call public; say what is not proven."""
+    found = public_claims(root, online=online)
+    for line in found.unproven:
+        print(f"not proven: {line}", file=sys.stderr)
+    counts = f"{found.declared} declared public, {len(found.problems)} errors"
+    return report(found.problems, f"course public: {counts}, {len(found.unproven)} not proven")
 
 
 def run_links(root: Path) -> int:

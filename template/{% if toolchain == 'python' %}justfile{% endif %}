@@ -40,6 +40,7 @@ check:
     uv run --script tools/course.py samples
     uv run --script tools/course.py answers
     uv run --script tools/course.py lock --check --skip-unreadable
+    uv run --script tools/course.py public
     uv run --script tools/course.py site
 
 # Lint the Markdown files.

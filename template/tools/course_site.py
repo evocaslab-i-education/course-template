@@ -67,7 +67,7 @@ from course_quiz import (
     warm_section,
 )
 from course_rounds import earlier, later
-from course_sources import archive_files, fetch, git_bytes
+from course_sources import archive_files, denied, fetch, git_bytes
 from course_steps import STEPS_FILE, parse_explainer, steps_script, steps_section
 from course_study import (
     STUDY_FILES,
@@ -285,6 +285,9 @@ def shared_texts(
                 file=sys.stderr,
             )
             continue
+        # Offline and here, because a text that is out does not come back.
+        if problem := denied(key, repository):
+            raise SystemExit(problem)
         target = inside(out, out / shared_folder(courses, node))
         refused = copy_shared_files(archive_files(repository, node), target)
         if refused:
