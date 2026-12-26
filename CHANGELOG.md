@@ -7,6 +7,11 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- Russian is a language of the tool: `tools/course_words/ru.yaml`, the reading time, and code under a heading such as
+  "Решение" is refused. A course's `terms` take phrases of any language with a word file (`avoid_ru`). "Report or
+  suggest" stands in the languages of the course, no longer always in English and Ukrainian. The search finds «ё» as «е».
+  **To do in an existing course:** `copier update`; nothing changes for a course in `uk` and `en`. To add Russian: `ru` in
+  `languages`, then what `just course` names. A course with a `ru.yaml` of its own takes the one of the template.
 - A course may use blocks of a course that is not public yet, also when it is public itself. The box, the site and the
   packs show the title and "not public yet" («ще не публічний») without a link, and nothing else of the other course;
   the lock keeps only the blocks that are used. Only `visibility: public` in the used course's `course.yaml` at the pin

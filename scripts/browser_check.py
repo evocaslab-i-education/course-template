@@ -65,17 +65,26 @@ SECOND = """  - id: two-right
 """
 
 
+LANGUAGES = ("uk", "en", "ru")
+
+
+def with_russian(text: str) -> str:
+    """Give each text of a course file a Russian one: the Ukrainian words again, only the length matters."""
+    text = text.replace("languages: [uk, en]", "languages: [uk, en, ru]")
+    return re.sub(r"""\buk: ("[^"]*"|'[^']*'|[^,}\n"']+)""", r"uk: \1, ru: \1", text)
+
+
 def build(work: Path) -> Path:
-    """Write the demo course and its site."""
+    """Write the demo course in three languages and its site."""
     course = work / "course"
     shutil.rmtree(course, ignore_errors=True)
-    write_course(course, manifest("demo", block("one") + block("two", "one")))
-    for lang in ("uk", "en"):
+    write_course(course, with_russian(manifest("demo", block("one") + block("two", "one"))))
+    for lang in LANGUAGES:
         file = course / "blocks" / "one" / f"{lang}.md"
         _ = file.write_text(file.read_text("utf-8") + "\n## Part\n\nText.\n", "utf-8")
-    _ = (course / "blocks" / "one" / "quiz.yaml").write_text(QUIZ + SECOND, "utf-8")
+    _ = (course / "blocks" / "one" / "quiz.yaml").write_text(with_russian(QUIZ + SECOND), "utf-8")
     _ = (course / "blocks" / "two" / "quiz.yaml").write_text(
-        "format: quiz/1\nshuffle: false\nquestions:\n" + KINDS, "utf-8"
+        with_russian("format: quiz/1\nshuffle: false\nquestions:\n" + KINDS), "utf-8"
     )
     out = work / "site"
     _ = course_site.build_site(course, out)
@@ -750,9 +759,9 @@ def updated(browser: Browser, work: Path, errors: list[str]) -> None:
 
 
 def looks(browser: Browser, base: str, work: Path, errors: list[str]) -> None:
-    """Light and dark, both languages, a screen of 320 px: nothing scrolls sideways."""
+    """Light and dark, every language, a screen of 320 px: nothing scrolls sideways."""
     for scheme in ("light", "dark"):
-        for lang in ("en", "uk"):
+        for lang in LANGUAGES:
             context = browser.new_context(
                 color_scheme=scheme, viewport={"width": 320, "height": 800}
             )
@@ -1125,7 +1134,7 @@ def main() -> None:
         updated(browser, work, errors)
         print("updated since it was finished: ok")
         looks(browser, base, work, errors)
-        print("320 px, light and dark, en and uk: ok")
+        print("320 px, light and dark, every language: ok")
         answer_log(browser, base, work, errors)
         print("export, two imports, a bad file, clear: ok")
         old_marks(browser, base, errors)

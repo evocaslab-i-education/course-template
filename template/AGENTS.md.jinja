@@ -35,8 +35,8 @@ dev-flow: notes. The steps are in [docs/dev-flow.md](docs/dev-flow.md); the Atla
 - Teaching text exists in Ukrainian (`uk.md`, the default) and English (`en.md`), kept in sync in the same commit.
   Code, identifiers, comments and file names are English.
 - A new language is one entry in `languages` (its ISO 639-1 code: `uk`, not `ua`), the texts and titles in it, and
-  `tools/course_words/<code>.yaml` with the tool's own words; `just course` names what is missing. The label on the
-  switch (`UA`) stands in that file.
+  `tools/course_words/<code>.yaml` with the tool's own words (`uk`, `en` and `ru` are there); `just course` names what
+  is missing. The label on the switch (`UA`) stands in that file. A course may also have one language only.
 - `skills` in `course.yaml` names each skill of `provides` in every language; learners see the name, not the id.
   `skill_signs: {<skill>: [JOIN, git clone]}` adds the words in code that show a skill (words in capitals of its name
   count by themselves): `check` warns when the code of a block uses one that neither it nor its `requires` teach.

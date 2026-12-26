@@ -2,7 +2,7 @@
 
 The rates stand here and nowhere else. Only the first is measured: Brysbaert, "How many words do we
 read per minute?" (2019): adults read English non-fiction silently at about 238 words a minute.
-Everything else is OUR OWN GUESS, not measured: technical text, Ukrainian and code lines.
+Everything else is OUR OWN GUESS, not measured: technical text, Ukrainian, Russian and code lines.
 """
 
 from __future__ import annotations
@@ -14,8 +14,9 @@ from typing import NamedTuple
 PROSE_WPM = 238
 # Guess: a lesson or a manual is read slower than prose.
 TECHNICAL_FACTOR = 0.6
-# Guess: the same for Ukrainian, whose words are longer. Another language counts as English.
-LANGUAGE_FACTORS = {"en": 1.0, "uk": 0.85}
+# Guess: the same for Ukrainian and Russian, whose words are longer. Another language counts as
+# English.
+LANGUAGE_FACTORS = {"en": 1.0, "uk": 0.85, "ru": 0.85}
 # Guess: lines of code a minute, read with understanding.
 CODE_LINES_PER_MINUTE = 12
 

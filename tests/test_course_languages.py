@@ -183,7 +183,7 @@ def test_a_language_without_a_word_file_is_named_and_shown_in_english(root: Path
 
 def test_the_word_files_of_the_tool_are_complete() -> None:
     languages = [file.stem for file in course_map.WORDS.glob("*.yaml")]
-    assert sorted(languages) == ["en", "uk"]
+    assert sorted(languages) == ["en", "ru", "uk"]
     assert [problem for lang in languages for problem in course_map.word_problems(lang)] == []
 
 

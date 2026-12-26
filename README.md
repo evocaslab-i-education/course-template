@@ -43,7 +43,7 @@ there breaks `copier update` for everyone else. Later, `uvx copier update` bring
 | per-unit versions, slots and variants | `version`, `slot`, `variant` of a block in `course.yaml` |
 | blocks of another course at a pinned commit | `uses` in `course.yaml`, `<alias>:<block>`, `course.lock.json` (`just lock`, `just pin`) |
 | links to practices, explainers and AI skills | `see` of a block; a public course may hold only public links |
-| more languages | an entry in `languages`, the texts, `tools/course_words/<code>.yaml`, names of skills in `skills` |
+| more languages, or only one | an entry in `languages`, the texts, `tools/course_words/<code>.yaml` (`uk`, `en` and `ru` are there), names of skills in `skills` |
 | a roadmap: one goal over several courses | `course roadmap check\|lock\|site <file>`, [format](docs/roadmap-format.md) |
 | gate and CI | `just check`, `.github/workflows/check.yml` |
 | the picture of the architecture page | `docs/architecture/pictures.yaml`, drawn to `<id>.svg` by `tools/course.py architecture`; `check` refuses an old one |

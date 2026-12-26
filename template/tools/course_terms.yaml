@@ -1,5 +1,5 @@
 # The words of texts for learners: what `check` asks to write differently (course_terms.py).
-# term: what is meant. uk, en: what to write. avoid_uk, avoid_en: phrases, matched as whole words in
+# term: what is meant. uk, en, ru: what to write. avoid_uk, avoid_en, avoid_ru: phrases, matched as whole words in
 # any case; a word that ends in `*` also matches its longer forms. why: the reason.
 # A course adds entries, or allows one phrase with a reason, under `terms` in its course.yaml.
 # Add a phrase only when it is wrong nearly everywhere: a warning that is often false is not read.

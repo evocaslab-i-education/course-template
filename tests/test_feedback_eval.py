@@ -17,6 +17,20 @@ def test_the_set_has_80_answers_and_points_in_both_languages() -> None:
     assert all(answer and task.points and all(task.points) for _, _, _, task, answer in cases)
 
 
+def test_a_third_language_of_the_set_is_asked_too() -> None:
+    def with_a_third(value: object) -> object:
+        if isinstance(value, list):
+            return [with_a_third(item) for item in value]
+        if not isinstance(value, dict):
+            return value
+        third = {"ru": value["uk"]} if "uk" in value else {}
+        return {key: with_a_third(item) for key, item in value.items()} | third
+
+    cases = feedback_eval.cases(with_a_third(feedback_eval.read_set()))
+    assert len(cases) == 120
+    assert {lang for _, lang, *_ in cases} == {"en", "uk", "ru"}
+
+
 def test_the_sheet_has_every_answer_and_no_label() -> None:
     labels = yaml.safe_load((feedback_eval.FOLDER / "labels.yaml").read_text(encoding="utf-8"))["labels"]
     assert set(labels) == {case for case, *_ in feedback_eval.cases(feedback_eval.read_set())}
