@@ -1,8 +1,9 @@
 """Names that progress is kept under: none vanishes from course.yaml without a word.
 
 A learner's marks hang on `<course>/<slot>` (the slot is the id when none is written) and on the old
-names in `aliases`. The check compares course.yaml with the commit where this branch left
-`origin/main`. It reads only what git already has here; with nothing to compare it says nothing.
+names in `aliases` and `moved`. The check compares course.yaml with the commit where this branch
+left `origin/main`. It reads only what git already has here; with nothing to compare it says
+nothing.
 """
 
 from __future__ import annotations
@@ -10,7 +11,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, cast
 
 import yaml
-from course_map import SLUG, Course, parse_course
+from course_map import SLUG, Course, Courses, moved_names, parse_course
+from course_moved import lost_moves, moved_problems
 from course_sources import git_bytes
 
 if TYPE_CHECKING:
@@ -19,6 +21,7 @@ if TYPE_CHECKING:
 MAIN = "origin/main"
 GONE = (
     "gone from course.yaml; add it to the `aliases` of the block that took its place, "
+    "to `moved` of the course if another course has it now, "
     "or to `retired` of the course if its progress may be lost"
 )
 
@@ -70,9 +73,10 @@ def earlier(root: Path) -> Course | None:
 def vanished(old: Course, course: Course) -> list[str]:
     """Return the names of an older course.yaml that this one no longer knows."""
     kept, ids = kept_names(course), {block["id"] for block in course["blocks"]}
+    kept |= moved_names(course).keys()
     retired = {name for name in retired_names(course) if isinstance(name, str)}
     before = {name for name in retired_names(old) if isinstance(name, str)}
-    marks = kept_names(old) | before
+    marks = kept_names(old) | before | {name for name in moved_names(old) if "/" not in name}
     problems: list[str] = []
     for name in sorted((marks | {block["id"] for block in old["blocks"]}) - kept - retired):
         if name not in ids:
@@ -90,14 +94,17 @@ def vanished(old: Course, course: Course) -> list[str]:
     return problems
 
 
-def name_problems(root: Path, course: Course) -> list[str]:
-    """Return what is wrong in `retired`, and the names that this branch lost."""
-    problems = retired_problems(course)
+def name_problems(root: Path, courses: Courses) -> list[str]:
+    """Return what is wrong in `retired` and `moved`, and the names that this branch lost."""
+    course = courses[""]
+    used = kept_names(course) | {block["id"] for block in course["blocks"]}
+    retired = {name for name in retired_names(course) if isinstance(name, str)}
+    problems = retired_problems(course) + moved_problems(courses, used, retired)
     old = earlier(root)
     if old is None:
         return problems
     try:
-        return problems + vanished(old, course)
+        return problems + vanished(old, course) + lost_moves(old, courses)
     except (KeyError, TypeError, AttributeError):
         # The old file was no course map: nothing to compare with.
         return problems

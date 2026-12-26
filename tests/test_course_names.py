@@ -41,6 +41,7 @@ REST = block("two", more=", aliases: [second]") + block("three", more=", slot: t
 def gone(name: str) -> str:
     return (
         f"{name}: gone from course.yaml; add it to the `aliases` of the block that took its place, "
+        "to `moved` of the course if another course has it now, "
         "or to `retired` of the course if its progress may be lost"
     )
 

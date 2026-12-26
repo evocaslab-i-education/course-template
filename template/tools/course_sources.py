@@ -132,6 +132,7 @@ def read_source(key: str, *, linked: bool = False) -> Course:
         "authors",
         "uses",
         "skills",
+        "moved",
         "blocks",
     }
     return cast(

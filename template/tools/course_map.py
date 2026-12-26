@@ -17,6 +17,9 @@ FORMAT = "course/1"
 WORDS = Path(__file__).with_name("course_words")
 PLACE = re.compile(r"\{[a-z]+\}")
 SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*\Z")
+# The two sides of an entry of `moved`.
+MOVED_NAME = re.compile(r"(?:[a-z0-9]+(?:-[a-z0-9]+)*/)?[a-z0-9]+(?:-[a-z0-9]+)*")
+MOVED_TO = re.compile(r"(?:[a-z0-9]+(?:-[a-z0-9]+)*:)?[a-z0-9]+(?:-[a-z0-9]+)*")
 LOCK_NAME = "course.lock.json"
 LOCK_VERSION = 2
 REPO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+\Z")
@@ -211,6 +214,8 @@ class Course(TypedDict):
     aliases: NotRequired[list[str]]
     # Names of blocks that are gone, with the progress kept under them: course_names.py checks it.
     retired: NotRequired[list[str]]
+    # Old names of progress and the block where it counts now: course_moved.py checks it.
+    moved: NotRequired[dict[str, str]]
     visibility: NotRequired[str]
     licence: NotRequired[str]
     authors: NotRequired[str]
@@ -310,6 +315,19 @@ def parse_course(text: str) -> Course:
 def load(root: Path) -> Course:
     """Read course.yaml."""
     return parse_course((root / "course.yaml").read_text(encoding="utf-8"))
+
+
+def moved_names(course: Course) -> dict[str, str]:
+    """Return the well-formed entries of `moved`: `<block>` or `<course>/<block>` to a block."""
+    entries = cast("object", course.get("moved", {}))
+    if not isinstance(entries, dict):
+        return {}
+    return {
+        old: target
+        for old, target in cast("dict[object, object]", entries).items()
+        if isinstance(old, str) and MOVED_NAME.fullmatch(old)
+        if isinstance(target, str) and MOVED_TO.fullmatch(target)
+    }
 
 
 def source_key(source: Source) -> str:

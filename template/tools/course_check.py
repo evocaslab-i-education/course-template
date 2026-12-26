@@ -495,7 +495,7 @@ def check(root: Path) -> tuple[list[str], list[str]]:
     timeless, waiting = time_problems(root, courses)
     return (
         catalogue_problems(courses)
-        + name_problems(root, courses[""])
+        + name_problems(root, courses)
         + repository_problems(root, courses[""])
         + unnamed
         + errors

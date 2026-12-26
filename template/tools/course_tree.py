@@ -23,6 +23,7 @@ from course_map import (
     closure,
     find_block,
     identities,
+    moved_names,
     resolve,
     skill_titles,
     words,
@@ -130,6 +131,27 @@ def old_keys(course: Course, block: Block) -> list[str]:
     return [key for key in keys if key != progress_key(course, block)]
 
 
+def was_keys(courses: Courses, node: Node) -> list[str]:
+    """Return every earlier name of a block's progress: of a rename, and of a move (`moved`).
+
+    A course in `uses` gives up only names of its own; it cannot claim those of a third one.
+    """
+    course, block = courses[node[0]], cast("Block", find_block(courses, node))
+    now, keys = progress_key(course, block), old_keys(course, block)
+    for key, source in courses.items():
+        for old, target in moved_names(source).items():
+            foreign = "/" in old
+            found = None if key and foreign else resolve(courses, key, target)
+            if found is None:
+                continue
+            there = cast("Block", find_block(courses, found))
+            if progress_key(courses[found[0]], there) != now:
+                continue
+            names = [source["course"], *source.get("aliases", [])]
+            keys += [old] if foreign else [f"{name}/{old}" for name in names]
+    return [key for key in dict.fromkeys(keys) if key != now]
+
+
 def steps(requires: dict[str, list[str]]) -> dict[str, int]:
     """Return the step of each block: 1 without requirements, else one more than the last needed."""
     found: dict[str, int] = {}
@@ -218,7 +240,7 @@ def tree_data(courses: Courses, url: Callable[[Node, str], str], commit: str | N
             {
                 "id": name,
                 "progress": progress_key(course, block),
-                "was": old_keys(course, block),
+                "was": was_keys(courses, node),
                 "course": course["course"],
                 "title": {lang: block["title"].get(lang, block["id"]) for lang in languages},
                 "kind": block["kind"],

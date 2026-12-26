@@ -75,7 +75,8 @@ Host, organisation, repo and commit stand only in `uses`. When a repo is renamed
 
 Learners' marks are kept under these names, so `course check` compares `course.yaml` with the commit where the branch
 left `origin/main` and refuses a name that is gone. Add it to `aliases`, or to the course's `retired: [<name>]` when its
-progress may be lost. The check reads only the git history that is already here: without `origin/main` it compares
+progress may be lost. A block that became a block of a course in `uses` goes to `moved: {<name>: '<alias>:<block>'}`: its
+old marks then count for the new block ([why](docs/decisions/D-261226-moved-blocks.md)). The check reads only the git history that is already here: without `origin/main` it compares
 nothing, and it does not know names that were gone from `origin/main` earlier.
 
 ## What the check can prove

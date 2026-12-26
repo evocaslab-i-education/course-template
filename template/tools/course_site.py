@@ -78,11 +78,11 @@ from course_tree import (
     About,
     TreeNode,
     drawing,
-    old_keys,
     progress_key,
     tree_body,
     tree_data,
     was_data,
+    was_keys,
 )
 from markdown_it import MarkdownIt
 
@@ -556,7 +556,7 @@ def placed_quiz(
     return Placed(
         quiz,
         progress_key(course, block),
-        old_keys(course, block),
+        was_keys(site.courses, node),
         block["title"].get(lang, block["id"]),
         f"{folder}/{lang}.html",
     )
@@ -612,7 +612,7 @@ def warm_up(site: SiteBuild, node: Node, lang: str, up: str) -> tuple[str, list[
     placed = Placed(
         quiz,
         progress_key(course, block),
-        old_keys(course, block),
+        was_keys(site.courses, target),
         "",
         block_url(site, target, lang),
     )
@@ -653,15 +653,16 @@ def exercise_box(site: SiteBuild, node: Node, lang: str, files: dict[str, bytes]
     return (
         f"<h2>{say['exercises']}</h2>\n"
         f'<div id="exercises" data-block="{html.escape(progress_key(course, block))}"'
-        f"{was_data(old_keys(course, block))} {told}>\n"
+        f"{was_data(was_keys(site.courses, node))} {told}>\n"
         f"<p>{html.escape(how)}</p>\n<ol>{''.join(rows)}</ol>\n</div>\n"
         f'<script src="{up}course_results.js" defer></script>\n'
     )
 
 
-def done_box(course: Course, block: Block, lang: str) -> str:
+def done_box(courses: Courses, node: Node, lang: str) -> str:
     """Return the box that marks a block done; the script shows it."""
-    key, was = html.escape(progress_key(course, block)), was_data(old_keys(course, block))
+    block = cast("Block", find_block(courses, node))
+    key, was = html.escape(progress_key(courses[node[0]], block)), was_data(was_keys(courses, node))
     return (
         f'<p id="mark-done" data-block="{key}"{was} hidden><label><input type="checkbox">'
         f" {words('site', lang)['done']}</label></p>\n"
@@ -725,7 +726,7 @@ def write_block_page(
     if asked:
         body += scripts(up, asked)
     source = site.courses[node[0]]
-    site.blocks.update([progress_key(source, block), *old_keys(source, block)])
+    site.blocks.update([progress_key(source, block), *was_keys(site.courses, node)])
     body += outline.add(
         exercise_box(site, node, lang, files, up)
         + framed_code(study_section(files, lang), lang, "study")
@@ -736,7 +737,7 @@ def write_block_page(
     if pack is not None:
         body += pack_box(pack, node[1], lang)
         _ = inside(target, target / f"pack.{lang}.md").write_text(pack, encoding="utf-8")
-    body += done_box(source, block, lang) + outline.keep(opens)
+    body += done_box(site.courses, node, lang) + outline.keep(opens)
     body += pagers(site, node, lang, up)
     body += outline.add(deeper_section(site, node, lang, up) + see_section(block, lang))
     body += end
@@ -987,7 +988,7 @@ def card(site: SiteBuild, node: Node, lang: str) -> Card:
         block_title(site.courses, node, lang),
         block_url(site, node, lang),
         progress_key(course, block),
-        was_data(old_keys(course, block)),
+        was_data(was_keys(site.courses, node)),
         site.notes.get((node, lang), ""),
         [block_title(site.courses, need, lang) for need in needs if need],
         block.get("minutes", 0),

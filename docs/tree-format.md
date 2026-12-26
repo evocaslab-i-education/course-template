@@ -44,7 +44,7 @@ a clean checkout and refuses `null`.
 | --- | --- |
 | `id` | the name of the block in this file: `<block>`, or `<course>:<block>` from another course |
 | `progress` | the name that progress is kept under, `<course>/<slot>`; the same in every course that uses the block |
-| `was` | earlier `progress` names (renames): a done mark or an answer under one of them still counts |
+| `was` | earlier `progress` names (renames, and moves from another course): a done mark or an answer under one of them still counts |
 | `course` | the course that the block comes from |
 | `title` | per language |
 | `kind` | `lesson`, `practice`, `setup` or `reference` |

@@ -7,6 +7,11 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- A block that moves to a course in `uses` keeps its learners' marks: `moved: {<old block>: '<alias>:<block>'}` in
+  `course.yaml`, or `<course>/<block>` for one that comes from there. The old name is added to `was`; no stored mark is
+  rewritten. The format stays `course/1` ([decision](docs/decisions/D-261226-moved-blocks.md)).
+  **To do in an existing course:** `copier update`; an entry in `moved` for each block that goes to another course. A
+  course that uses one with `moved` runs `just lock` once.
 - `check` refuses a block or course name that `origin/main` has and `course.yaml` lost, because learners' marks are kept
   under it. A renamed one goes to `aliases`; a removed one to the new optional `retired: [<name>]` of the course, whose
   names are never used again. The format stays `course/1`.

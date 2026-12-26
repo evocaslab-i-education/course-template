@@ -22,7 +22,7 @@ from course_map import words
 from course_markdown import study_items
 from course_mcp_tools import LOCK, Course, RefusedError, locked
 from course_study import HINTS, local_files
-from course_tree import old_keys, progress_key
+from course_tree import progress_key, was_keys
 
 if TYPE_CHECKING:
     from course_map import Block
@@ -195,7 +195,7 @@ class Work:
     def names(self, target: Target) -> set[str]:
         """Return the names its events may have, also from before a rename."""
         data = self.course.course
-        keys = [progress_key(data, target.block), *old_keys(data, target.block)]
+        keys = [progress_key(data, target.block), *was_keys({"": data}, ("", target.block["id"]))]
         return {f"{key}#exercise-{target.item.number}" for key in keys}
 
     def events(self) -> list[dict[str, object]]:
