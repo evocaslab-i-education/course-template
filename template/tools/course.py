@@ -21,6 +21,7 @@ Usage:
     course.py pin ALIAS COMMIT            move a `uses` source to a commit
     course.py lock [--check]              write course.lock.json from the pins, or compare
     course.py links                       open the public `see` links without signing in
+    course.py materials [--update]        count the materials' pages, report dead and changed links
     course.py changelog TAG [SINCE]       the release section from the commits' `changelog:` lines
     course.py roadmap check FILE          a roadmap over several courses (`roadmap/1`)
     course.py roadmap lock FILE [--check] write the lock beside it, or compare
@@ -47,6 +48,7 @@ from course_fixes import fix_problems
 from course_map import LOCK_NAME, load, load_all
 from course_markdown import QUIZ_FILE
 from course_mcp import serve_mcp, setup_text
+from course_measure import measure
 from course_quiz import draft
 from course_roadmap import build as build_roadmap
 from course_roadmap import check as check_roadmap
@@ -128,6 +130,7 @@ class Arguments(argparse.Namespace):
     exercise: str = ""
     saved: bool = False
     action: str = ""
+    update: bool = False
     file: Path = Path()
 
 
@@ -203,6 +206,15 @@ def run_lock(root: Path, *, compare: bool, skip_unreadable: bool) -> int:
     return 0
 
 
+def run_materials(root: Path, *, update: bool) -> int:
+    """Count the materials and report their links."""
+    found = measure(root, update=update)
+    for note in found.notes:
+        print(f"warning: {note}", file=sys.stderr)
+    line = f"course materials: {found.links} links, {found.filled} counted"
+    return report(found.problems, f"{line}, {len(found.problems)} errors")
+
+
 def run_architecture(root: Path, *, compare: bool) -> int:
     """Draw the pictures of the architecture page, or compare them."""
     errors, warnings = architecture(root, compare=compare)
@@ -246,6 +258,15 @@ def add_checks(add: Callable[..., argparse.ArgumentParser]) -> None:
     drawing = add("architecture", help="draw docs/architecture")
     _ = drawing.add_argument(
         "--check", dest="compare", action="store_true", help="compare, write nothing"
+    )
+
+
+def add_link_commands(add: Callable[..., argparse.ArgumentParser]) -> None:
+    """Declare the commands that open links: `links` and `materials`."""
+    _ = add("links", help="open the public `see` links without signing in")
+    parser = add("materials", help="count the materials' pages, report dead and changed links")
+    _ = parser.add_argument(
+        "--update", action="store_true", help="take the new numbers of the changed pages"
     )
 
 
@@ -335,7 +356,7 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="with --check: warn about a source without access and compare the others",
     )
-    _ = commands.add_parser("links", help="open the public `see` links without signing in")
+    add_link_commands(commands.add_parser)
     log = commands.add_parser("changelog", help="print a release section")
     _ = log.add_argument("tag")
     _ = log.add_argument("since", nargs="?", default="")
@@ -363,7 +384,9 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def run_check(args: Arguments) -> int:
-    """Run `check`, as lines or as JSON, `fixes` or `architecture`, or print `agent-help`."""
+    """Run `check`, `fixes`, `materials` or `architecture`, or print `agent-help`."""
+    if args.command == "materials":
+        return run_materials(args.root, update=args.update)
     if args.command == "architecture":
         return run_architecture(args.root, compare=args.compare)
     if args.command == "fixes":

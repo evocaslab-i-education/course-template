@@ -155,6 +155,20 @@ site:
   practice: practice
   explainer: explainer
   skill: AI skill
+materials:
+  materials: Extra materials
+  needed: Needed
+  optional: Optional
+  read: read
+  watch: watch
+  do: do
+  lookup: look up
+  language: 'in {name}'
+  range: '{low} to {high} min'
+  up_to: 'up to {high} min'
+  time_read: 'Reading: {time}'
+  time_practise: 'Practice: {time}'
+  time_optional: 'Optional: {time}'
 quiz:
   quiz: Quiz
   answer: Answer and explanations

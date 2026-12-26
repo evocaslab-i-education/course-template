@@ -34,6 +34,7 @@ from course_map import (
     word_problems,
 )
 from course_markdown import QUIZ_FILE
+from course_materials import materials_problems, read_numbers, untimed
 from course_optional import mark_problems, order_problems
 from course_pictures import PICTURES_FILE, drawing_problems, picture_problems
 from course_quiz import quiz_problems, quiz_warnings
@@ -231,6 +232,7 @@ def shared_problems(courses: Courses) -> list[str]:
             if (problem := ref_problem(courses, ref, node[0]))
         ]
         problems += see_problems(courses[""], block, name) + minutes_problems(block, name)
+        problems += materials_problems(block, name, courses[""]["languages"])
     return problems
 
 
@@ -269,6 +271,7 @@ def block_problems(courses: Courses) -> list[str]:
             if (problem := ref_problem(courses, ref))
         ]
         problems += see_problems(course, block, name)
+        problems += materials_problems(block, name, course["languages"])
         place = (block.get("slot", name), block.get("variant", ""))
         if place in places:
             problems.append(f"{name}: same slot and variant as {places[place]}")
@@ -441,6 +444,23 @@ def file_problems(root: Path, courses: Courses) -> tuple[list[str], list[str]]:
     return errors, warnings
 
 
+def time_problems(root: Path, courses: Courses) -> tuple[list[str], list[str]]:
+    """Return (errors, warnings) about materials without a time.
+
+    A shared block cannot be edited here, so it only warns; `just materials` counts its pages too.
+    """
+    languages = courses[""]["languages"]
+    numbers, errors = read_numbers(root)
+    for block in courses[""]["blocks"]:
+        errors += untimed(block, block["id"], numbers, languages)
+    warnings: list[str] = []
+    for node in closure(courses, all_refs(courses[""])):
+        if node[0]:
+            block = cast("Block", find_block(courses, node))
+            warnings += untimed(block, label(courses, node), numbers, languages)
+    return errors, warnings
+
+
 def undrawn(root: Path, course: Course) -> tuple[list[str], list[str]]:
     """Return (errors, warnings) of drawing the pictures; without any it needs no Atlas."""
     found = [
@@ -469,7 +489,8 @@ def check(root: Path) -> tuple[list[str], list[str]]:
     failed, undrawable = undrawn(root, courses[""])
     stale, uncompared = architecture(root, compare=True)
     order = order_problems(courses)[1] + gap_warnings(courses)
+    timeless, waiting = time_problems(root, courses)
     return (
-        catalogue_problems(courses) + unnamed + errors + refused + failed + stale,
-        order + nameless + warnings + avoided + undrawable + uncompared,
+        catalogue_problems(courses) + unnamed + errors + timeless + refused + failed + stale,
+        order + nameless + warnings + waiting + avoided + undrawable + uncompared,
     )
