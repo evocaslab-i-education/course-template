@@ -41,7 +41,9 @@ received_kb() {
   if [ "$system" = Darwin ]; then
     netstat -ibn | awk '$3 ~ /^<Link/ && $1 !~ /^lo/ { sum += $(NF-4) } END { printf "%d\n", sum / 1024 }'
   else
-    awk -F'[: ]+' 'NR > 2 { sub(/^ +/, ""); if ($1 != "lo") sum += $2 } END { printf "%d\n", sum / 1024 }' /proc/net/dev
+    # Only the interface of the default route: a cloud machine shows the same traffic on two.
+    awk '$2 == "00000000" { print $1; exit }' /proc/net/route |
+      xargs -I{} cat /sys/class/net/{}/statistics/rx_bytes | awk '{ printf "%d\n", $1 / 1024 }'
   fi
 }
 free_kb() { df -Pk "$home" | awk 'NR == 2 { print $4 }'; }

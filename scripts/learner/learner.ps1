@@ -10,6 +10,8 @@ $ErrorActionPreference = "Continue"
 $Zip = (Resolve-Path $Zip).Path
 $messages = Join-Path (Get-Location) "messages.txt"
 $script:bad = 0
+$script:aliases = ""
+$script:work = (Get-Location).Path
 $utf8 = New-Object System.Text.UTF8Encoding $false
 $exercise = "blocks\intro\ex_tickets_exercise.py"
 $test = "uv run pytest --runxfail blocks/intro/test_ex_tickets_exercise.py"
@@ -29,39 +31,21 @@ function Expect([string]$name, [string]$text, [string]$output) {
 # Run a command as in a new window: PATH comes from the registry, as Windows gives it to a new program.
 function Terminal([string]$command) {
   $old = $env:Path
-  $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
-  $prepared = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $command"
-  $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($prepared))
-  # Text output, so that an error looks as in a window and not as CLIXML.
-  $out = (& powershell.exe -NoProfile -OutputFormat Text -EncodedCommand $encoded 2>&1 | Out-String)
+  $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User") + $script:aliases
+  # From a file with a BOM and through cmd: errors arrive as the text of a window, and Cyrillic paths survive.
+  $file = Join-Path $script:work "command.ps1"
+  [IO.File]::WriteAllText($file, "[Console]::OutputEncoding = [Text.Encoding]::UTF8`n$command`n", (New-Object System.Text.UTF8Encoding $true))
+  $out = (& cmd.exe /d /c "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$file`" 2>&1" | Out-String)
   $env:Path = $old
   return $out
 }
-function ReceivedBytes { (Get-NetAdapterStatistics | Measure-Object ReceivedBytes -Sum).Sum }
+function ReceivedBytes { (Get-NetAdapterStatistics | Measure-Object ReceivedBytes -Maximum).Maximum }
 function FreeBytes([string]$path) { (Get-PSDrive $path.Substring(0, 1)).Free }
 function MB($bytes) { "$([math]::Round($bytes / 1MB)) MB" }
 
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
-if ($LearnerHome) {
-  foreach ($part in "Downloads", "AppData\Local\Temp", "AppData\Roaming") {
-    New-Item -ItemType Directory -Force (Join-Path $LearnerHome $part) | Out-Null
-  }
-  $env:USERPROFILE = $LearnerHome
-  $env:LOCALAPPDATA = Join-Path $LearnerHome "AppData\Local"
-  $env:APPDATA = Join-Path $LearnerHome "AppData\Roaming"
-  $env:TEMP = Join-Path $env:LOCALAPPDATA "Temp"
-  $env:TMP = $env:TEMP
-}
-$downloads = Join-Path $env:USERPROFILE "Downloads"
-New-Item -ItemType Directory -Force $downloads | Out-Null
-
-Add-Summary "### Windows, home ``$env:USERPROFILE``, PowerShell $($PSVersionTable.PSVersion)`n`n| Step | Result |`n| --- | --- |"
+Add-Summary "### Windows, home ``$(if ($LearnerHome) { $LearnerHome } else { $env:USERPROFILE })``, PowerShell $($PSVersionTable.PSVersion)`n`n| Step | Result |`n| --- | --- |"
 Row "uv before" (Terminal 'if (Get-Command uv -ErrorAction SilentlyContinue) { "present" } else { "none" }').Trim()
-
-# "Extract All" in the Explorer makes a folder with the archive's name, and the course folder lies inside it.
-Expand-Archive -Path $Zip -DestinationPath (Join-Path $downloads "sample-course-main")
-$course = Join-Path $downloads "sample-course-main\sample-course-main"
-Expect "unpacked, one folder inside another" "course.yaml" ((Get-ChildItem $course).Name -join " ")
 
 $down0 = ReceivedBytes; $free0 = FreeBytes $env:USERPROFILE
 $installed = Terminal "winget install --id astral-sh.uv -e --accept-source-agreements --accept-package-agreements --disable-interactivity"
@@ -75,6 +59,27 @@ if (-not $version.Contains("uv 0.")) {
   Write-Host (Terminal "irm https://astral.sh/uv/install.ps1 | iex")
   Expect "second way: the official script" "uv 0." (Terminal "uv --version")
 }
+
+# winget works only in the real profile, so a made-up home starts here: uv, its cache and the course are in it.
+$script:aliases = ";" + (Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Links")
+if ($LearnerHome) {
+  foreach ($part in "Downloads", "AppData\Local\Temp", "AppData\Roaming") {
+    New-Item -ItemType Directory -Force (Join-Path $LearnerHome $part) | Out-Null
+  }
+  $env:USERPROFILE = $LearnerHome
+  $env:LOCALAPPDATA = Join-Path $LearnerHome "AppData\Local"
+  $env:APPDATA = Join-Path $LearnerHome "AppData\Roaming"
+  $env:TEMP = Join-Path $env:LOCALAPPDATA "Temp"
+  $env:TMP = $env:TEMP
+}
+$downloads = Join-Path $env:USERPROFILE "Downloads"
+New-Item -ItemType Directory -Force $downloads | Out-Null
+
+# "Extract All" in the Explorer makes a folder with the archive's name, and the course folder lies inside it.
+Expand-Archive -Path $Zip -DestinationPath (Join-Path $downloads "sample-course-main")
+$course = Join-Path $downloads "sample-course-main\sample-course-main"
+Expect "unpacked, one folder inside another" "course.yaml" ((Get-ChildItem $course).Name -join " ")
+
 Write-Host (Terminal "Get-Command uv | Format-List Source; uv cache dir; uv python dir")
 Expect "wrong folder" "No such file or directory" (Terminal "cd ~; uv run python $exercise")
 Expect "wrong folder: uv sync" 'No `pyproject.toml` found' (Terminal "cd ~; uv sync")
