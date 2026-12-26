@@ -31,6 +31,7 @@ Commands (all take --root DIR before the command, default: the current folder):
   site [--out D] [--strict] static pages in build/site
   pack [BLOCK | --path ID]  study packs for an AI tutor, in build/packs
   fixes                     run the tests: every `(fix)` exercise must still fail one
+  samples                   run the lessons' samples, compare with the shown output
   architecture [--check]    docs/architecture/*.svg from its pictures.yaml
   quiz --draft BLOCK        quiz.yaml from a block's self-check, with gaps to fill
   serve [--model NAME]      the site here, feedback from a local model (draft; runs on)

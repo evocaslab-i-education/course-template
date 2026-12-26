@@ -81,6 +81,11 @@ digest too. `course lock --check` compares the lock with the sources at their pi
 `--skip-unreadable`, which warns about a repository this machine cannot read. A repository
 that can be read but has no such commit is an error.
 
+`course samples` runs what a lesson shows with its output (`python`, and `bash` with `uv run python` or `cargo run`) and
+compares the two, in every language. It starts programs of the course, so it is not a part of `check`; `just check`
+runs both. It does not look at samples in other languages, and a wrong output with `not-run: <why>` on its fence stays
+unseen, so the reasons are printed.
+
 The site turns only `https`, `http`, `mailto` and relative addresses into links, and copies only code, data and
 raster images of a shared block (no HTML, SVG or JavaScript).
 

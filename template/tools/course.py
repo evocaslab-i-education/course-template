@@ -12,6 +12,7 @@ Usage:
     course.py hint [EXERCISE | --saved]   one more hint of an exercise, never its solution
     course.py agent-help                  commands, exit codes and the JSON shape, for an AI agent
     course.py fixes [--root DIR]          run the tests: every `(fix)` exercise must still fail one
+    course.py samples [--root DIR]        run the lessons' samples, compare with the shown output
     course.py site [--root DIR] [--out D] static HTML in build/site, one tree per language
     course.py pack [BLOCK | --path ID]    study packs for an AI tutor, in build/packs
     course.py architecture [--check]      draw docs/architecture from its pictures.yaml
@@ -56,6 +57,7 @@ from course_roadmap import lock_file
 from course_roadmap import lock_is_current as roadmap_lock_is_current
 from course_roadmap import write_lock as write_roadmap_lock
 from course_run import work
+from course_samples import run_samples
 from course_serve import DEFAULT_PORT, serve
 from course_site import build_site
 from course_sources import dead_links, git_bytes, lock_is_current, pin, write_lock
@@ -215,6 +217,18 @@ def run_materials(root: Path, *, update: bool) -> int:
     return report(found.problems, f"{line}, {len(found.problems)} errors")
 
 
+def run_code(args: Arguments) -> int:
+    """Run `fixes` or `samples`, the commands that start programs of the course."""
+    if args.command == "fixes":
+        broken, total = fix_problems(args.root)
+        return report(broken, f"course fixes: {total} exercises, {len(broken)} errors")
+    found = run_samples(args.root)
+    for line in found.skipped:
+        print(line, file=sys.stderr)
+    counts = f"{found.ran} run, {len(found.skipped)} not run, {len(found.problems)} errors"
+    return report(found.problems, f"course samples: {counts}")
+
+
 def run_architecture(root: Path, *, compare: bool) -> int:
     """Draw the pictures of the architecture page, or compare them."""
     errors, warnings = architecture(root, compare=compare)
@@ -255,6 +269,7 @@ def run_draft(root: Path, name: str) -> int:
 def add_checks(add: Callable[..., argparse.ArgumentParser]) -> None:
     """Declare the commands that check one thing of the repo."""
     _ = add("fixes", help="run the tests of the `(fix)` exercises: one must fail")
+    _ = add("samples", help="run the samples of the lessons, compare with the shown output")
     drawing = add("architecture", help="draw docs/architecture")
     _ = drawing.add_argument(
         "--check", dest="compare", action="store_true", help="compare, write nothing"
@@ -384,14 +399,13 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def run_check(args: Arguments) -> int:
-    """Run `check`, `fixes`, `materials` or `architecture`, or print `agent-help`."""
+    """Run `check`, `fixes`, `samples`, `materials` or `architecture`, or print `agent-help`."""
     if args.command == "materials":
         return run_materials(args.root, update=args.update)
     if args.command == "architecture":
         return run_architecture(args.root, compare=args.compare)
-    if args.command == "fixes":
-        broken, total = fix_problems(args.root)
-        return report(broken, f"course fixes: {total} exercises, {len(broken)} errors")
+    if args.command in {"fixes", "samples"}:
+        return run_code(args)
     if args.command == "agent-help":
         print(AGENT_HELP, end="")
         return 0
