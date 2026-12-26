@@ -25,6 +25,7 @@ from urllib.parse import unquote, urlsplit
 
 from course_map import words
 from course_mcp_tools import Course, RefusedError
+from course_run import reasons
 from course_site import build, served
 from course_tutor import Address, Call, Point, Task, Tutor, TutorError, feedback, local_model
 
@@ -133,13 +134,16 @@ class Handler(BaseHTTPRequestHandler):
         }
 
     def results(self) -> bytes:
-        """Return the exercise results of the progress file, and where the course lies."""
+        """Return the exercise results of the progress file, why some failed, and where the course is."""
         try:
             events = cast("list[dict[str, object]]", Course(self.server.root).events()["events"])
         except (RefusedError, OSError):
             events = []
         kept = [event for event in events if event.get("type") == "exercise"]
-        return json.dumps({"root": self.server.root.as_posix(), "events": kept}).encode()
+        why = reasons(self.server.root)
+        return json.dumps(
+            {"root": self.server.root.as_posix(), "events": kept, "why": why}
+        ).encode()
 
     def file(self) -> tuple[int, bytes, str]:
         """Return the file of the site that the request names."""

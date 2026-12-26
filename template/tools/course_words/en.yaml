@@ -109,9 +109,10 @@ site:
   exercises: Exercises
   exercise_open: not checked yet
   exercise_passed: passed
-  exercise_failed: the last check failed
-  exercise_how: 'Check one from your editor, or run: uv run --script {command}. With `course.py serve` the result
-    shows here by itself; elsewhere, import build/course-progress.json.'
+  exercise_failed: the last check failed; run it again to see why
+  exercise_how: 'Exercises need a computer with a copy of this course; on a phone, read on and come back to them.
+    Check one from your editor, or run: uv run --script {command}. With `course.py serve` the result shows here by
+    itself; elsewhere, import build/course-progress.json.'
   open_vscode: Open in VS Code
   open_zed: Open in Zed
   menu: Menu
@@ -210,6 +211,7 @@ quiz:
   first: Write your answer first.
   know-about: Know this already?
   know: Go to the quiz
+  finish_block: 'The quiz alone does not finish the block. Done with the rest too? Mark it at the end of the page.'
   proving: 'Every answer right at the first try marks this block done.'
   proved: Every answer was right at the first try. This block is now marked done.
   unproved: Not every answer was right at the first try. Nothing was marked.

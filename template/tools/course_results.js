@@ -14,13 +14,20 @@
     return found;
   };
 
+  // Why the last check of an exercise failed, from `course.py serve` on this machine; else nothing.
+  const reasonOf = (why, names, number, state) => {
+    if (state !== "wrong") return "";
+    const found = names.map((name) => why?.[`${name}#exercise-${number}`]).find((text) => typeof text === "string");
+    return found ?? "";
+  };
+
   // The link that opens a file at a line, for an editor that has such links.
   const opener = (editor, root, file, line) => {
     const path = `${root.replaceAll("\\", "/").replace(/^(?!\/)/, "/")}/${file}`;
     return `${editor}://file${encodeURI(path).replaceAll("#", "%23").replaceAll("?", "%3F")}:${line}`;
   };
 
-  if (typeof module !== "undefined") module.exports = { states, opener };
+  if (typeof module !== "undefined") module.exports = { reasonOf, states, opener };
   if (typeof document === "undefined") return;
 
   const box = document.getElementById("exercises");
@@ -30,6 +37,8 @@
   const names = [say.block, ...(say.was ?? "").split(" ").filter(Boolean)];
   const rows = [...box.querySelectorAll("li[data-n]")];
 
+  let why;
+
   const show = () => {
     const found = states(progress.events(), names);
     for (const row of rows) {
@@ -37,6 +46,17 @@
       const text = state === "right" ? say.passed : state === "wrong" ? say.failed : say.open;
       const place = row.querySelector(".state");
       if (place.textContent !== text) place.textContent = text;
+      const reason = reasonOf(why, names, row.dataset.n, state);
+      let told = row.querySelector(".why");
+      if (!told && reason) {
+        told = document.createElement("p");
+        told.className = "why";
+        row.append(told);
+      }
+      if (told) {
+        told.textContent = reason;
+        told.hidden = !reason;
+      }
     }
   };
 
@@ -57,12 +77,14 @@
     try {
       const answer = await fetch(address, { cache: "no-store" });
       if (!answer.ok) return;
-      const { root, events } = await answer.json();
+      const { root, events, why: given } = await answer.json();
       editors(root);
+      why = given;
       // Only new events are saved and sent.
       const known = new Set(progress.events().map((event) => event.id));
       const fresh = events.filter((event) => !known.has(event.id));
       if (fresh.length) progress.absorb(fresh);
+      show();
     } catch {
       // The server was stopped: the page keeps what it has.
     }

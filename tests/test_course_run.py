@@ -237,6 +237,8 @@ def test_rust_output_gives_file_and_line(tmp_path: Path) -> None:
 def test_a_passed_exercise_is_on_the_served_page(
     root: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    # Both fail, then the first one passes: its reason goes.
+    assert run(root, capsys, "check", "one")[0] == 1
     _ = (root / "blocks" / "one" / "ex_numbers.py").write_text(SOLVED_FIRST, "utf-8")
     assert run(root, capsys, "check", "one/1")[0] == 0
     tutor = course_tutor.Tutor(course_tutor.model_address("http://127.0.0.1:9/v1"), "", 1)
@@ -257,5 +259,22 @@ def test_a_passed_exercise_is_on_the_served_page(
     assert "../../course_results.js" in page
     assert served["root"] == root.resolve().as_posix()
     assert [(event["q"], event["result"]) for event in served["events"]] == [
-        ("demo/one#exercise-1", "right")
+        ("demo/one#exercise-1", "wrong"),
+        ("demo/one#exercise-2", "wrong"),
+        ("demo/one#exercise-1", "right"),
     ]
+    assert list(served["why"]) == ["demo/one#exercise-2"]
+    assert served["why"]["demo/one#exercise-2"].startswith("blocks/one/ex_numbers.py:")
+    assert "NotImplementedError" in served["why"]["demo/one#exercise-2"]
+    assert not any("why" in event for event in served["events"]), "the learner's code stays on this computer"
+
+
+def test_a_damaged_list_of_reasons_is_no_error(root: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (root / "build").mkdir(exist_ok=True)
+    for damaged in ("[", "[]", '{"demo/one#exercise-1": 7}'):
+        _ = (root / course_run.REASONS).write_text(damaged, "utf-8")
+        assert course_run.reasons(root) == {}
+        status, out = run(root, capsys, "check", "one/1")
+        assert status == 1
+        assert "NotImplementedError" in out
+        assert list(course_run.reasons(root)) == ["demo/one#exercise-1"]

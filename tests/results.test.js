@@ -5,7 +5,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const path = require("node:path");
-const { states, opener } = require(path.join(__dirname, "..", "template", "tools", "course_results.js"));
+const { reasonOf, states, opener } = require(path.join(__dirname, "..", "template", "tools", "course_results.js"));
 
 const event = (q, result) => ({ type: "exercise", q, result });
 
@@ -18,6 +18,15 @@ test("the last result of an exercise counts, under the old name of its block too
     { type: "hint", q: "c/one#exercise-4", n: 1 },
   ];
   assert.deepStrictEqual([...states(events, ["c/one", "c/old"])], [["1", "right"], ["2", "wrong"]]);
+});
+
+test("a reason stands only beside an exercise that did not pass", () => {
+  const why = { "c/one#exercise-2": "x.py:3: assert 0 == 4", "c/one#exercise-1": "old", "c/one#exercise-3": 7 };
+  assert.strictEqual(reasonOf(why, ["c/old", "c/one"], "2", "wrong"), "x.py:3: assert 0 == 4");
+  assert.strictEqual(reasonOf(why, ["c/one"], "1", "right"), "");
+  assert.strictEqual(reasonOf(why, ["c/one"], "3", "wrong"), "", "no text");
+  assert.strictEqual(reasonOf(why, ["c/one"], "4", "wrong"), "");
+  assert.strictEqual(reasonOf(undefined, ["c/one"], "2", "wrong"), "", "an older course.py serve");
 });
 
 test("a link to an editor keeps a path with spaces and signs", () => {

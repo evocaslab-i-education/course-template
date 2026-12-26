@@ -9,6 +9,7 @@ never one that holds a solution.
 
 from __future__ import annotations
 
+import json
 import re
 import secrets
 import time
@@ -31,6 +32,9 @@ TOOL = "uv run --script tools/course.py"
 # How much newer than course.yaml a file must be to count as saved by the learner, not by git.
 EDITED = 5.0
 LONGEST_MESSAGE = 200
+# Where each exercise that did not pass stopped, for the pages of `course.py serve`. It holds the learner's code, so
+# it stays on this computer: no part of the progress file, which a learning system may get.
+REASONS = "build/course-check.json"
 PASSED = {
     ".py": re.compile(r"^PASSED \S*::test_exercise_(\d+)(?!\d)", re.MULTILINE),
     ".rs": re.compile(r"^test (?:\S*::)?exercise_(\d+)(?!\d).*\.\.\. ok$", re.MULTILINE),
@@ -53,6 +57,11 @@ class Failure(NamedTuple):
     file: str
     line: int
     message: str
+
+    def told(self) -> str:
+        """Return one line; one that starts `file:line:` is a link in an editor's terminal."""
+        message = self.message.strip()[:LONGEST_MESSAGE]
+        return f"{self.file}:{self.line}: {message}" if self.file else message
 
 
 class Target(NamedTuple):
@@ -121,6 +130,18 @@ def broken(root: Path, suffix: str, output: str) -> Failure:
             return Failure(path.as_posix(), line, errors[-1] if errors else "cannot be read")
     lines = [line for line in output.splitlines() if line.strip()]
     return Failure("", 0, "the tests did not run: " + (lines[-1] if lines else "no output"))
+
+
+def reasons(root: Path) -> dict[str, str]:
+    """Return why the last check of each exercise failed, by its name; none when that cannot be read."""
+    try:
+        found = cast("object", json.loads(Course(root).inside(REASONS).read_bytes()))
+    except (RefusedError, OSError, ValueError, RecursionError):
+        return {}
+    if not isinstance(found, dict):
+        return {}
+    known = cast("dict[str, object]", found)
+    return {name: why for name, why in known.items() if isinstance(why, str)}
 
 
 @final
@@ -192,6 +213,10 @@ class Work:
         first = self.following(every)
         return self.some([first] if first else every[:1], "")
 
+    def name(self, target: Target) -> str:
+        """Return the name of its events."""
+        return f"{progress_key(self.course.course, target.block)}#exercise-{target.item.number}"
+
     def names(self, target: Target) -> set[str]:
         """Return the names its events may have, also from before a rename."""
         data = self.course.course
@@ -229,7 +254,7 @@ class Work:
         """Add an event, unless the same result is the last one of today."""
         now = datetime.now(UTC)
         day = now.astimezone().date().isoformat()
-        name = f"{progress_key(self.course.course, target.block)}#exercise-{target.item.number}"
+        name = self.name(target)
         try:
             self.course.inside("build").mkdir(exist_ok=True)
             with locked(self.course.inside(LOCK)):
@@ -255,6 +280,24 @@ class Work:
                 self.course.save(log)
         except (RefusedError, OSError) as error:
             self.unsaved = str(error)
+
+    def explain(self, results: list[tuple[Target, bool, Failure | None]]) -> None:
+        """Keep why each exercise failed, and forget it for one that passed."""
+        kept = reasons(self.root)
+        for target, _, failure in results:
+            for name in self.names(target):
+                _ = kept.pop(name, None)
+            if failure is not None:
+                kept[self.name(target)] = failure.told()
+        try:
+            path = self.course.inside(REASONS)
+            path.parent.mkdir(exist_ok=True)
+            new = path.with_name(f".{path.name}.{secrets.token_hex(8)}")
+            _ = new.write_text(json.dumps(kept, ensure_ascii=False) + "\n", encoding="utf-8")
+            _ = new.replace(path)
+        except (RefusedError, OSError):
+            # The terminal says why too.
+            return
 
     def hints(self, target: Target) -> int:
         """Return how many hints an exercise has."""
@@ -316,18 +359,15 @@ class Work:
         """Check the exercises; return the exit status and the lines to print."""
         lines: list[str] = []
         first: Target | None = None
-        for target, ok, failure in self.outputs(targets):
+        results = self.outputs(targets)
+        self.explain(results)
+        for target, ok, failure in results:
             self.record(target, "exercise", result="right" if ok else "wrong")
             lines.append(f"{self.title(target)}: {self.say['passed' if ok else 'failed']}")
             if failure is None:
                 continue
             first = first or target
-            message = failure.message.strip()[:LONGEST_MESSAGE]
-            # A line that starts `file:line:` is a link in an editor's terminal.
-            if failure.file:
-                lines.append(f"{failure.file}:{failure.line}: {message}")
-            else:
-                lines.append(message)
+            lines.append(failure.told())
             if failure.file != target.file:
                 yours = self.say["yours"].format(name=target.item.name)
                 lines.append(f"{target.file}:{target.line}: {yours}")

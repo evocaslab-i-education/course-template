@@ -174,6 +174,13 @@
         again.addEventListener("click", () => run().focus());
         const box = element("div", "", { class: "run ui-card" });
         box.append(score, ...(proving ? [prove(right === tried.size)] : []), again);
+        // The quiz of a block page: the learner still marks the block, further down.
+        const mark = section.id === "quiz" && !due ? document.getElementById("mark-done") : null;
+        if (mark && window.courseProgress && !window.courseProgress.marks()([say.quiz, ...was])) {
+          const way = element("p");
+          way.append(element("a", say.finish_block, { href: "#mark-done" }));
+          box.append(way);
+        }
         const rest = due ? planned() : null;
         if (rest && !rest.turns.length && rest.waiting) box.append(...pause(rest));
         const offer = window.courseProgress?.offer();

@@ -219,6 +219,8 @@ def test_a_block_with_a_quiz_offers_to_take_it_first(tmp_path: Path) -> None:
     assert "Go to the quiz</button>" in page
     # The run itself says what a right answer to everything does.
     assert "Every answer right at the first try marks this block done." in page
+    assert 'data-finish_block="The quiz alone does not finish' in page
+    assert 'id="mark-done"' in page, "where that line leads"
     assert page.index("</h1>") < page.index('id="know"') < page.index('<section id="quiz"')
     assert page.count('<section id="quiz"') == 1
     assert 'data-proved="' in page
