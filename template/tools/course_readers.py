@@ -39,7 +39,14 @@ SPAN = re.compile(r"`([^`\n]+)`")
 ITEM = re.compile(r"^ {0,3}(\d+)[.)]\s", re.MULTILINE)
 TEST = re.compile(r"test_exercise_(\d+)(?!\d)")
 CAPITALS = re.compile(r"\b[A-Z]{4,}\b")
+WORD = re.compile(r"\w+")
 GITHUB = re.compile(r"github\.com[/:]([A-Za-z0-9-]+)/([A-Za-z0-9._-]*[A-Za-z0-9_-])")
+
+
+def matches(pattern: re.Pattern[str], text: str) -> list[str]:
+    """Return each match of a pattern: its first group, or all of it without groups."""
+    at = min(pattern.groups, 1)
+    return [match[at] for match in pattern.finditer(text)]
 
 
 def fences(text: str) -> list[str]:
@@ -71,20 +78,20 @@ def code_words(files: dict[str, bytes], item: Exercise) -> set[str]:
         word
         for node in ast.walk(ast.parse(files[item.file]))
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name == item.name
-        for word in SPAN.findall(ast.get_docstring(node) or "")
+        for word in matches(SPAN, ast.get_docstring(node) or "")
     }
 
 
 def untold(files: dict[str, bytes], found: list[Exercise], text: str, lang: str) -> list[int]:
     """Return the exercises whose task is not on the page of a language."""
     part = exercise_parts(text, lang)
-    told = {int(number) for number in ITEM.findall(part)}
+    told = {int(number) for number in matches(ITEM, part)}
     calls = "|".join(re.escape(one.strip()) for one in words("kinds", lang)["exercise"].split("|"))
     # `Exercise 1`, `Exercises 1 and 2`.
     called = re.finditer(rf"\b(?:{calls})\s+(\d+)(?:\s*(?:,|\w+)\s*(\d+))?", part)
-    told |= {int(number) for match in called for number in match.groups() if number}
-    spans = set(SPAN.findall(part))
-    named = {word for span in spans for word in re.findall(r"\w+", span)}
+    told |= {int(number) for match in called for number in (match[1], match[2]) if number}
+    spans = set(matches(SPAN, part))
+    named = {word for span in spans for word in matches(WORD, span)}
     # The only task of a block needs no name and no number.
     if len(found) == 1 and code_words(files, found[0]) & spans:
         return []
@@ -161,18 +168,18 @@ def yellow(
             str(number) for number, takes in sorted(tests.items()) if takes and number not in fix
         ]
         if wide:
-            warnings.append(
-                f"{block}/{name}: a wrong answer to exercise {', '.join(wide)} ends as `xfailed`: "
-                "mark it `xfail(raises=NotImplementedError)`"
-            )
-    for lang, text in texts.items() if marked else []:
+            ends = f"a wrong answer to exercise {', '.join(wide)} ends as `xfailed`"
+            way_out = "mark it `xfail(raises=NotImplementedError)`"
+            warnings.append(f"{block}/{name}: {ends}: {way_out}")
+    if not marked:
+        return warnings
+    for lang, text in texts.items():
         lines = [line.strip() for code in fences(text) for line in code.splitlines()]
         shown = [line for line in dict.fromkeys(lines) if yellow_command(line, block, marked)]
         if shown:
-            warnings.append(
-                f"{block}/{lang}.md: `{'`, `'.join(shown)}` shows an exercise that is not solved "
-                "as `xfailed`: add `--runxfail`, or use `course.py check`"
-            )
+            ends = f"`{'`, `'.join(shown)}` shows an exercise that is not solved as `xfailed`"
+            way_out = "add `--runxfail`, or use `course.py check`"
+            warnings.append(f"{block}/{lang}.md: {ends}: {way_out}")
     return warnings
 
 
@@ -190,7 +197,10 @@ def unclear_links(root: Path, courses: Courses, block: str, texts: dict[str, str
         stems = "|".join(re.escape(one.strip()) for one in "|".join(said.values()).split("|"))
         unclear: list[str] = []
         for paragraph in re.split(r"\n\s*\n", text):
-            links = [f"{of}/{name.removesuffix('.git')}" for of, name in GITHUB.findall(paragraph)]
+            links = [
+                f"{found[1]}/{found[2].removesuffix('.git')}"
+                for found in GITHUB.finditer(paragraph)
+            ]
             # The words of an address say nothing to the reader.
             prose = re.sub(r"https?://[^\s)>`]+", "", paragraph)
             if links and not re.search(rf"\b(?:{stems})", prose, re.IGNORECASE):
@@ -201,9 +211,10 @@ def unclear_links(root: Path, courses: Courses, block: str, texts: dict[str, str
                     and link.lower() != here
                     and (link not in used or used[link].get("visibility") != "public")
                 ]
+        silent = "does not say whether everybody can open it"
+        way_out = 'write "public" or "private" beside it'
         warnings += [
-            f"{block}/{lang}.md: the link to {link} does not say whether everybody can open it: "
-            'write "public" or "private" beside it'
+            f"{block}/{lang}.md: the link to {link} {silent}: {way_out}"
             for link in dict.fromkeys(unclear)
         ]
     return warnings
@@ -213,7 +224,7 @@ def signs(course: Course) -> tuple[dict[str, set[str]], list[str]]:
     """Return the words in code that show a skill, and what is wrong in `skill_signs`."""
     named = course.get("skills", {})
     found = {
-        skill: {word for title in titles.values() for word in CAPITALS.findall(title)}
+        skill: {word for title in titles.values() for word in matches(CAPITALS, title)}
         for skill, titles in named.items()
     }
     given = cast("object", course.get("skill_signs", {}))
@@ -247,10 +258,9 @@ def early_skills(courses: Courses, block: str, code: str, known: dict[str, set[s
             teachers = [
                 other["id"] for other in courses[""]["blocks"] if skill in other["provides"]
             ]
-            warnings.append(
-                f"{block}: its code uses `{'`, `'.join(used)}`, the skill {skill} of the block "
-                f"{', '.join(teachers)}, which it does not require"
-            )
+            uses = f"its code uses `{'`, `'.join(used)}`"
+            taught_by = f"the skill {skill} of the block {', '.join(teachers)}"
+            warnings.append(f"{block}: {uses}, {taught_by}, which it does not require")
     return warnings
 
 
@@ -270,10 +280,8 @@ def reader_warnings(root: Path, courses: Courses) -> list[str]:
         for lang, text in texts.items():
             numbers = untold(files, found, text, lang)
             if numbers:
-                warnings.append(
-                    f"{block}/{lang}.md: the task of exercise {', '.join(map(str, numbers))} "
-                    "is not on the page, only in the code"
-                )
+                task = f"the task of exercise {', '.join(map(str, numbers))}"
+                warnings.append(f"{block}/{lang}.md: {task} is not on the page, only in the code")
         warnings += yellow(block, files, found, texts)
         warnings += unclear_links(root, courses, block, texts)
         code = [part for text in texts.values() for part in fences(text)]
