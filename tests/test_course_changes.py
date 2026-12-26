@@ -9,6 +9,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "template" / "tools"))
 
+import course_changes
 import course_check
 import course_map
 import course_site
@@ -28,6 +29,18 @@ def raised(version: int, *entries: str) -> str:
 def errors_of(root: Path, more: str) -> list[str]:
     write_course(root, manifest("demo", block("one", more=more)))
     return [e for e in course_check.check(root)[0] if "version" in e or "changes" in e]
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("Use `uv run <x>`, then `b`.", "Use <code>uv run &lt;x&gt;</code>, then <code>b</code>."),
+        ("One ` alone <b>.", "One ` alone &lt;b&gt;."),
+    ],
+)
+def test_code_in_the_text_of_a_change_is_shown_as_code(text: str, shown: str) -> None:
+    change: course_map.Change = {"version": 2, "date": "2026-12-10", "kind": "fix", "text": {"en": text}}
+    assert course_changes.change_text(change, "en") == shown
 
 
 @pytest.mark.parametrize(

@@ -46,7 +46,7 @@ from course_map import (
     text_url,
     words,
 )
-from course_markdown import QUIZ_FILE, study_items
+from course_markdown import QUIZ_FILE, sentence_html, study_items
 from course_materials import block_times, materials_section, read_numbers, time_lines
 from course_offline import Found, found_page, search_script, zip_site
 from course_optional import deeper
@@ -840,8 +840,7 @@ def link_list(site: SiteBuild, found: list[tuple[Node, str]], lang: str, up: str
     """Return a list of blocks, each with a sentence."""
     items: list[str] = []
     for other, text in found:
-        sentence = re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(text))
-        items.append(f"<li>{block_link(site, other, lang, up)}: {sentence}</li>")
+        items.append(f"<li>{block_link(site, other, lang, up)}: {sentence_html(text)}</li>")
     return f"<ul>{''.join(items)}</ul>\n"
 
 
