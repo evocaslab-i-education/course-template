@@ -107,6 +107,11 @@ dev-flow: notes. The steps are in [docs/dev-flow.md](docs/dev-flow.md); the Atla
   marked as expected to fail, so the gate stays green: `@pytest.mark.xfail(raises=AssertionError)` (Python),
   `#[ignore = "exercise"]` (Rust). `course.py fixes` in `just check` runs them all the same and refuses an exercise
   with no failing test, so a published solution is found. A learner who solved one sees it refused there.
+- A sample that shows its output is run by `course.py samples` in `just check`, in every language: a `python` fence with
+  a `text` fence right after it runs alone; a `bash` fence of `uv run python` or `cargo run` lines runs in the course
+  folder. The output must be the same; a line `...` stands for any lines. For a sample that cannot run, or prints
+  another time or id each time, say why on the fence: ```` ```text not-run: the ids are random ````. Never use it for an
+  output that is wrong. A `cargo run` without `-p` is about the learner's own project and is left out by itself.
 - A topic that comes back in rounds gets less help each time:
   - round 1: predict and complete (`output` questions; `Exercise <n> (complete).`);
   - round 2: fix or change, then write (`line` questions; `Exercise <n> (fix).`, then an exercise to write);

@@ -23,6 +23,7 @@ check:
     uvx prek@0.5.12 run --all-files
     cargo test --workspace --locked
     uv run --script tools/course.py fixes
+    uv run --script tools/course.py samples
     uv run --script tools/course.py lock --check --skip-unreadable
     uv run --script tools/course.py site
 
@@ -33,6 +34,10 @@ docs:
 # Count the pages of the extra materials, report dead and changed links: just materials [--update].
 materials *args:
     uv run --script tools/course.py materials "$@"
+
+# Run the samples of the lessons and compare what they print with the shown output.
+samples:
+    uv run --script tools/course.py samples
 
 # Check course.yaml, the blocks and the paths.
 course:
