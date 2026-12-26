@@ -39,6 +39,7 @@ there breaks `copier update` for everyone else. Later, `uvx copier update` bring
 | structure check, site, changelog | `tools/course.py` (`just course`, `just site`, `just changelog <tag>`) |
 | words that texts for learners avoid | `tools/course_terms.yaml`: `check` warns with the better word; `terms` in `course.yaml` adds (`add`) or allows one with a reason (`allow`) |
 | extra materials with a reason, and three times of a block (reading, practice, optional) | `materials` and `time` of a block, `just materials`, [for authors](template/docs/materials.md) |
+| a reason for each refused answer, and recorded wrong answers | the mark `why` on a test, `mistakes.yaml` of a block, `just mistakes`, [for authors](template/docs/exercises.md) |
 | per-unit versions, slots and variants | `version`, `slot`, `variant` of a block in `course.yaml` |
 | blocks of another course at a pinned commit | `uses` in `course.yaml`, `<alias>:<block>`, `course.lock.json` (`just lock`, `just pin`) |
 | links to practices, explainers and AI skills | `see` of a block; a public course may hold only public links |
@@ -105,6 +106,10 @@ reported although it is there. Whether a repository is open is not asked from th
 
 `course answers` finds a shown answer by running the exercise's own tests on it, so it is as good as those tests: a
 weak test lets a wrong code count as an answer. It is for Python exercises that are functions, and only warns.
+
+`course mistakes` puts the wrong answers of each `mistakes.yaml` in place and warns about one that passes or is refused
+without a reason in a language of the course ([for authors](template/docs/exercises.md)). A reason that is not the mark
+`why` is known only by its letters and length, not by its sense.
 
 The site turns only `https`, `http`, `mailto` and relative addresses into links, and copies only code, data and
 raster images of a shared block (no HTML, SVG or JavaScript).

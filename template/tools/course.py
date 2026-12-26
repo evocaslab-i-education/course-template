@@ -14,6 +14,7 @@ Usage:
     course.py fixes [--root DIR]          run the tests: every `(fix)` exercise must still fail one
     course.py samples [--root DIR]        run the lessons' samples, compare with the shown output
     course.py answers [--root DIR]        warn about a shown code that solves an exercise
+    course.py mistakes [--right FILE]     warn about a wrong answer that passes or gets no reason
     course.py site [--root DIR] [--out D] static HTML in build/site, one tree per language
     course.py pack [BLOCK | --path ID]    study packs for an AI tutor, in build/packs
     course.py architecture [--check]      draw docs/architecture from its pictures.yaml
@@ -53,6 +54,7 @@ from course_map import LOCK_NAME, load, load_all
 from course_markdown import QUIZ_FILE
 from course_mcp import serve_mcp, setup_text
 from course_measure import measure
+from course_mistakes import mistakes, right_answers
 from course_quiz import draft
 from course_roadmap import build as build_roadmap
 from course_roadmap import check as check_roadmap
@@ -137,6 +139,7 @@ class Arguments(argparse.Namespace):
     action: str = ""
     update: bool = False
     file: Path = Path()
+    right: Path | None = None
 
 
 def add_exercise(parser: argparse.ArgumentParser) -> None:
@@ -221,7 +224,13 @@ def run_materials(root: Path, *, update: bool) -> int:
 
 
 def run_code(args: Arguments) -> int:
-    """Run `fixes`, `samples` or `answers`, the commands that start programs of the course."""
+    """Run `fixes`, `samples`, `answers` or `mistakes`, which start programs of the course."""
+    if args.command == "mistakes":
+        tried = right_answers(args.root, args.right) if args.right else mistakes(args.root)
+        for warning in tried.warnings:
+            print(f"warning: {warning}", file=sys.stderr)
+        counts = f"{tried.answers} answers tried, {len(tried.warnings)} warnings"
+        return report([], f"course mistakes: {counts}")
     if args.command == "answers":
         shown = shown_answers(args.root)
         for line in [*shown.skipped, *(f"warning: {one}" for one in shown.warnings)]:
@@ -280,6 +289,10 @@ def add_checks(add: Callable[..., argparse.ArgumentParser]) -> None:
     _ = add("fixes", help="run the tests of the `(fix)` exercises: one must fail")
     _ = add("samples", help="run the samples of the lessons, compare with the shown output")
     _ = add("answers", help="warn about a code of a lesson or quiz that solves an exercise")
+    wrong = add("mistakes", help="warn about a wrong answer that passes or gets no reason")
+    _ = wrong.add_argument(
+        "--right", type=Path, metavar="FILE", help="try right answers instead: all must pass"
+    )
     drawing = add("architecture", help="draw docs/architecture")
     _ = drawing.add_argument(
         "--check", dest="compare", action="store_true", help="compare, write nothing"
@@ -415,12 +428,12 @@ def run_links(root: Path) -> int:
 
 
 def run_check(args: Arguments) -> int:
-    """Run `check`, a run of the course's code, `materials` or `architecture`, or print `agent-help`."""
+    """Run `check`, the course's code, `materials` or `architecture`, or print `agent-help`."""
     if args.command == "materials":
         return run_materials(args.root, update=args.update)
     if args.command == "architecture":
         return run_architecture(args.root, compare=args.compare)
-    if args.command in {"fixes", "samples", "answers"}:
+    if args.command in {"fixes", "samples", "answers", "mistakes"}:
         return run_code(args)
     if args.command == "agent-help":
         print(AGENT_HELP, end="")

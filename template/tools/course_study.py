@@ -15,6 +15,7 @@ from typing import NamedTuple, cast
 
 from course_exercises import (
     CODE_SUFFIXES,
+    MISTAKES_FILE,
     exercise_tests,
     exercises,
     marking_problems,
@@ -299,7 +300,8 @@ def code_groups(files: dict[str, bytes]) -> tuple[dict[str, list[str]], list[str
     for name, content in files.items():
         suffix = PurePosixPath(name).suffix
         # The text of the pack says the pictures in words.
-        if suffix == ".md" or name in {QUIZ_FILE, PICTURES_FILE}:
+        # The wrong answers of mistakes.yaml give an exercise away.
+        if suffix == ".md" or name in {QUIZ_FILE, PICTURES_FILE, MISTAKES_FILE}:
             continue
         odd = not SHELL_PATH.fullmatch(name)
         # An explainer holds the answers of its questions and means nothing without its pictures.

@@ -378,6 +378,7 @@ run:
   exercise: '{block}, вправа {number} ({name})'
   passed: пройдено
   failed: не пройдено
+  why: Чому
   yours: 'ваш код тут, у {name}'
   write: напишіть свій код тут
   then: 'Потім перевірте: {tool} check {exercise}'

@@ -25,6 +25,14 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 - `answers`: puts every code that a lesson or quiz of a block shows in the place of its Python exercises and runs their
   tests; what passes is an answer that the learner can copy, and a warning. `just check` of a Python course runs it.
   **To do in an existing course:** `copier update`, then `just answers`: change the sample or the exercise.
+- A test of an exercise says why it fails in every language, by the mark `why(uk=..., en=...)`: the course's `conftest.py`
+  loads it from `tools/course_why.py`, so a block copied to another course keeps its reasons. `course.py check` shows the
+  reason in the learner's language. `mistakes.yaml` (`mistakes/1`) of a block records wrong answers, and the new
+  `mistakes` warns when an exercise has fewer than two, or one passes or is refused without a reason; `just check` of a
+  Python course runs it.
+  **To do in an existing course:** `copier update`; a `conftest.py` of your own keeps its lines, gets
+  `pytest_plugins = ["course_why"]` and loses its own mark `why`. Then `just mistakes`. A course with words of its own for
+  another language adds `run.why`.
 - Words in backticks show as code in what a version changed.
 - A block that moves to a course in `uses` keeps its learners' marks: `moved: {<old block>: '<alias>:<block>'}` in
   `course.yaml`, or `<course>/<block>` for one that comes from there. The old name is added to `was`; no stored mark is

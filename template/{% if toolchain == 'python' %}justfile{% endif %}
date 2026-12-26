@@ -39,6 +39,7 @@ check:
     uv run --script tools/course.py fixes
     uv run --script tools/course.py samples
     uv run --script tools/course.py answers
+    uv run --script tools/course.py mistakes
     uv run --script tools/course.py lock --check --skip-unreadable
     uv run --script tools/course.py site
 
@@ -53,6 +54,10 @@ materials *args:
 # Try what each lesson and quiz shows as the answer of its exercises; a hit is a warning.
 answers:
     uv run --script tools/course.py answers
+
+# Try the wrong answers of each mistakes.yaml; one that passes or gets no reason is a warning (--right FILE: the reverse).
+mistakes *args:
+    uv run --script tools/course.py mistakes "$@"
 
 # Run the samples of the lessons and compare what they print with the shown output.
 samples:

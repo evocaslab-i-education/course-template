@@ -37,7 +37,8 @@ PASSED = {
 }
 # One failed test in what pytest (`--tb=short`) and cargo print.
 SECTION = {
-    ".py": re.compile(r"^_{2,} (?:\w+\.)*test_exercise_(\d+)(?!\d)\S* _{2,}$", re.MULTILINE),
+    # The values of a parametrized test may hold spaces.
+    ".py": re.compile(r"^_{2,} (?:\w+\.)*test_exercise_(\d+)(?!\d).* _{2,}$", re.MULTILINE),
     ".rs": re.compile(r"^---- (?:\S*::)?exercise_(\d+)(?!\d)\S* stdout ----$", re.MULTILINE),
 }
 PY_FRAME = re.compile(r"^(blocks/[^:\n]+\.py):(\d+): ", re.MULTILINE)
@@ -53,6 +54,8 @@ class Failure(NamedTuple):
     file: str
     line: int
     message: str
+    # The rule that the test checks, in the learner's language: the mark `why` (course_why.py).
+    why: str = ""
 
 
 class Target(NamedTuple):
@@ -80,7 +83,7 @@ class Target(NamedTuple):
         return text.count("\n", 0, found.start()) + 1 if found else 1
 
 
-def outcomes(suffix: str, output: str) -> tuple[set[int], dict[int, Failure]]:
+def outcomes(suffix: str, output: str, label: str = "") -> tuple[set[int], dict[int, Failure]]:
     """Return the exercises that passed, and where the first test of each other one stopped."""
     failed: dict[int, Failure] = {}
     starts = list(SECTION[suffix].finditer(output))
@@ -95,10 +98,13 @@ def outcomes(suffix: str, output: str) -> tuple[set[int], dict[int, Failure]]:
             continue
         frames = list(PY_FRAME.finditer(body))
         error = PY_ERROR.search(body)
+        why = re.search(rf"^E +({re.escape(label)}: .+)$", body, re.MULTILINE) if label else None
         if frames:
             last = frames[-1]
             message = error[1] if error else "failed"
-            _ = failed.setdefault(number, Failure(last[1], int(last[2]), message))
+            _ = failed.setdefault(
+                number, Failure(last[1], int(last[2]), message, why[1] if why else "")
+            )
     for number in map(int, FAILED[suffix].findall(output)):
         _ = failed.setdefault(number, Failure("", 0, "the test failed"))
     passed = set(map(int, PASSED[suffix].findall(output))) - set(failed)
@@ -303,7 +309,7 @@ class Work:
             key = tuple(arguments)
             if key not in done:
                 done[key] = run(self.root, arguments)
-            passed, failed = outcomes(suffix, done[key])
+            passed, failed = outcomes(suffix, done[key], self.say["why"])
             number = target.item.number
             if number in passed:
                 results.append((target, True, None))
@@ -328,6 +334,8 @@ class Work:
                 lines.append(f"{failure.file}:{failure.line}: {message}")
             else:
                 lines.append(message)
+            if failure.why:
+                lines.append(failure.why)
             if failure.file != target.file:
                 yours = self.say["yours"].format(name=target.item.name)
                 lines.append(f"{target.file}:{target.line}: {yours}")

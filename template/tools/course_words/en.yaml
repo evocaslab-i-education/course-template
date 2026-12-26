@@ -379,6 +379,7 @@ run:
   exercise: '{block} exercise {number} ({name})'
   passed: passed
   failed: not passed
+  why: Why
   yours: 'your code is here, in {name}'
   write: write your code here
   then: 'Then check it: {tool} check {exercise}'

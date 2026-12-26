@@ -4,5 +4,9 @@ from ex_goodbye_exercise import goodbye
 
 # Expected to fail until the exercise is written; `course.py check` runs it all the same.
 @pytest.mark.xfail(raises=NotImplementedError)
+@pytest.mark.why(
+    uk="функція повертає саме `Goodbye!`, з великої літери і зі знаком оклику",
+    en="the function returns exactly `Goodbye!`, with a capital letter and an exclamation mark",
+)
 def test_exercise_1_says_goodbye() -> None:
     assert goodbye() == "Goodbye!"

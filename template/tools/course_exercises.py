@@ -42,6 +42,8 @@ from course_definitions import (
 )
 from markdown_it import MarkdownIt
 
+# Recorded wrong answers (course_mistakes.py).
+MISTAKES_FILE = "mistakes.yaml"
 CODE_SUFFIXES = {".py", ".rs", ".sh", ".ps1"}
 SOLUTION_NAME = re.compile(
     r"(?<![a-z])(solutions?|solved|answers?|answer[-_]key)(?![a-z])", re.IGNORECASE

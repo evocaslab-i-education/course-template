@@ -117,6 +117,9 @@ dev-flow: notes. The steps are in [docs/dev-flow.md](docs/dev-flow.md); the Atla
 - No sample and no quiz of a block is the answer of one of its Python exercises. `course.py answers` in `just check`
   puts each shown code in the place of each exercise and runs the tests; a hit is a warning. It does not see a method,
   an answer spread over several samples, or one that needs a changed name inside.
+- A test of an exercise says why it fails: `@pytest.mark.why(uk=..., en=...)`, one sentence per language. The block's
+  `mistakes.yaml` records two wrong answers or more per Python exercise, never a right one; `course.py mistakes` in
+  `just check` warns about one that passes or gets no reason ([docs/exercises.md](docs/exercises.md)).
 - A sample that shows its output is run by `course.py samples` in `just check`, in every language: a `python` fence with
   a `text` fence right after it runs alone; a `bash` fence of `uv run python` or `cargo run` lines runs in the course
   folder. The output must be the same; a line `...` stands for any lines. For a sample that cannot run, or prints
