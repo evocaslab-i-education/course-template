@@ -39,23 +39,12 @@ The older driver "a course must build with nothing but its own files" is given u
 Proposed: in the context of many small course repositories, facing tool fixes that do not arrive, we choose a stub with a
 pinned commit over the rendered copy, to achieve one-line tool updates, accepting that the first run needs GitHub.
 
-The whole of `tools/` in a course would be this `course.py`:
-
-```python
-#!/usr/bin/env -S uv run --script
-# /// script
-# requires-python = ">=3.12"
-# dependencies = ["evocaslab-course-tool @ git+https://github.com/evocaslab-i-education/course-template@<40-character commit>"]
-# ///
-"""The course tool at a pinned commit."""
-
-import sys
-
-del sys.path[0]  # this file is also named course.py
-from course import main
-
-sys.exit(main())
-```
+The command is a small file `course` in the root of a course (`engine/course` here), with `tools/course.py` as an
+alias for one release. It names no version: the course's `pyproject.toml` pins the source archive of one commit and its
+SHA-256, and `uv.lock` records it. The tool is installed in the course's environment and not in a script's own one,
+because the course's pytest loads the plugin `course_why` and its tests may import `judge`; a script stub with inline
+dependencies would miss both. `template/docs/engine.md` describes it. The migration plan below was written for the
+script stub: its steps 2, 4 and 8 are replaced by `scripts/switch_engine.py`.
 
 ## Migration plan
 

@@ -1,6 +1,7 @@
 # The course tool as a package
 
-Status: a first slice. New and existing courses still carry `tools/`; nothing below is switched on by `copier update` yet.
+Status: new courses, and courses updated with `copier update`, still carry `tools/`. A course is switched with
+`scripts/switch_engine.py` of this repository.
 
 ## Engine and content
 
@@ -13,34 +14,26 @@ Status: a first slice. New and existing courses still carry `tools/`; nothing be
 ## The pin
 
 The source stays in this public repository; nothing is published to a package index. A course names one commit as a
-source archive, so a learner needs no git:
+source archive, and the hash of that archive, so a learner needs no git and a changed archive is refused:
 
 ```toml
 [dependency-groups]
-dev = ["evocaslab-course-tool @ https://github.com/evocaslab-i-education/course-template/archive/<40-character commit>.zip"]
+dev = ["evocaslab-course-tool @ https://github.com/evocaslab-i-education/course-template/archive/<commit>.zip#sha256=<hash>"]
 ```
 
-`uv.lock` records the hash of the archive. The commit must be on `main`, which is never rewritten.
+`uv.lock` records the same hash. The commit must be on `main`, which is never rewritten. If GitHub ever packed the same
+commit into other bytes, the download would be refused as well: raise the pin after you looked at what changed.
+
+## The command
+
+`uv run --script course check`. The file `course` in the root of a course holds no part of the tool: it installs what
+`uv.lock` names (`uv sync --locked`) and starts it. For one release `tools/course.py` does the same, so editor buttons,
+`justfile` recipes and texts that name it keep working.
 
 ## A learner: only uv, or no network
 
-`uv run course check` installs what `uv.lock` names and runs. The first run needs GitHub and the package index; after
-it, `uv run --offline course check` works. A machine that never has a network cannot start, as today: `pytest` comes
-from the index too.
-
-Lesson texts and editor buttons say `tools/course.py`. A course that has such texts keeps this launcher, which holds
-no part of the tool:
-
-```python
-"""Start the course tool that uv.lock pins."""
-
-import sys
-
-del sys.path[0]  # this file is also named course.py
-from course import main
-
-sys.exit(main())
-```
+The first run needs GitHub and the package index; after it no network is needed. A first run without a network ends
+with a message in English and Ukrainian that says so, and exit code 2.
 
 ## A course that needs something else
 
@@ -48,11 +41,14 @@ Settings go in `course.yaml` (`terms`, `audience`, `setup`, `check_seconds`) and
 Code of the tool is not overridden in a course: the change is made here, so that every course gets it. A new language
 file `course_words/<code>.yaml` in a course is not read by an installed tool yet; no course has one.
 
-## Raising the version in many courses
+## Switching a course, and raising the version
 
-In each course: put the new commit in `pyproject.toml`, then `uv lock` and `just check`, and commit the two files. One
-script can do this over all courses, one branch and one check each; a course whose check fails stays on its old commit.
-The reader of the change opens `https://github.com/evocaslab-i-education/course-template/compare/<old>...<new>`.
+`scripts/switch_engine.py <course> --commit <commit>` removes `tools/`, writes `course` and the alias, pins the commit
+with its hash (a Rust course gets a `pyproject.toml` for it), changes the command in the lessons and locks. Before the
+commit is pushed, `--archive <zip from git archive>` does the same with a copy in `.engine/`; such a course is a trial
+and must not be pushed. To raise the version later, put the new commit and hash in `pyproject.toml`, then `uv lock` and
+`just check`. The reader of the change opens
+`https://github.com/evocaslab-i-education/course-template/compare/<old>...<new>`.
 
 ## A course that is already public
 

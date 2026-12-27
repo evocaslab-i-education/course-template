@@ -64,8 +64,8 @@ def requirement(args: Args) -> str:
     if not re.fullmatch("[0-9a-f]{40}", args.commit):
         message = "--commit takes the 40 characters of a commit"
         raise SystemExit(message)
-    opened = urllib.request.urlopen(url, timeout=60)  # noqa: S310 - the address above
-    with cast("HTTPResponse", opened) as response:
+    # The address is the constant above.
+    with cast("HTTPResponse", urllib.request.urlopen(url, timeout=60)) as response:  # noqa: S310
         digest = hashlib.sha256(response.read()).hexdigest()
     return f"{NAME} @ {url}#sha256={digest}"
 
