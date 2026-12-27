@@ -2,7 +2,7 @@
 
 The page holds every question, answer and explanation in the author's order, the answers in a closed
 `<details>`: that is the page without a script. `course_quiz.js` turns the same list into a form;
-the types `output`, `order` and `open` need `course_kinds.js` as well.
+the types `output`, `number`, `order` and `open` need `course_kinds.js` as well.
 """
 
 from __future__ import annotations
@@ -30,12 +30,13 @@ QUESTION_KEYS = {"id", "rev", "section", "kind", "type", "prompt", "code", "shuf
 TYPE_KEYS = {
     "choice": {"choices"},
     "output": {"answer", "why", "traps"},
+    "number": {"answer", "why", "traps", "unit"},
     "line": {"choices"},
     "order": {"lines", "extra", "why"},
     "open": {"answer", "points"},
 }
 # The types that `course_kinds.js` shows.
-RARER = {"output", "order", "open"}
+RARER = {"output", "number", "order", "open"}
 CHOICE_KEYS = {"id", "correct", "pin", "text", "why"}
 LINE_KEYS = {"line", "correct", "why"}
 FEWEST_CHOICES = 2
@@ -92,6 +93,8 @@ class Question(NamedTuple):
     wrong: list[Wrong]
     lines: list[str]
     points: list[dict[str, str]]
+    # `number`: the unit per language, empty without one.
+    unit: dict[str, str]
 
 
 class Quiz(NamedTuple):
@@ -211,6 +214,29 @@ def same_output(text: str) -> str:
     return "\n".join(line.rstrip(" \t") for line in lines).rstrip("\n")
 
 
+# A number as a person writes it: a decimal point or comma, groups of three digits, then a unit.
+NUMBER = re.compile(
+    r"([+-]?(?:(?:[0-9]{1,3}(?: [0-9]{3})+|[0-9]+)(?:[.,][0-9]*)?|[.,][0-9]+))\s*(.*)", re.DOTALL
+)
+
+
+def bare_unit(unit: str) -> str:
+    """Return a unit without the spaces, multiplication dots and the last full stop."""
+    return re.sub(r"[\s·⋅∙*]", "", unicodedata.normalize("NFC", unit)).removesuffix(".")
+
+
+def number_of_text(text: str, units: list[str]) -> float | None:
+    """Return a typed number as the page reads it (`value` in course_kinds.js), else None."""
+    text = unicodedata.normalize("NFC", text).strip()
+    found = NUMBER.fullmatch(re.sub(r"\s", " ", text).replace("\u2212", "-"))
+    if found is None:
+        return None
+    unit = bare_unit(found[2])
+    if unit and unit not in map(bare_unit, units):
+        return None
+    return float(found[1].replace(" ", "").replace(",", "."))
+
+
 def plain(value: object, where: str, problems: list[str]) -> str:
     """Return a text that is the same in every language: code or output."""
     if not (isinstance(value, str) and value.strip()):
@@ -327,6 +353,46 @@ def parse_output(
     return question._replace(output=output, wrong=traps, why=why)
 
 
+def as_number(value: object, where: str, problems: list[str]) -> str:
+    """Return the number of an answer or a trap as text, without a unit."""
+    text = str(value).strip() if type(value) in {int, float, str} else ""
+    if number_of_text(text, []) is None:
+        problems.append(f"{where}: not a number (the unit goes to `unit`)")
+    return text
+
+
+def parse_number(
+    question: Question,
+    values: dict[str, object],
+    where: str,
+    languages: list[str],
+    problems: list[str],
+) -> Question:
+    """Read the answer, the unit and the traps of a `number` question."""
+    if question.code:
+        problems.append(f"{where}: a number question has no code")
+    answer = as_number(values.get("answer"), f"{where}: answer", problems)
+    unit: dict[str, str] = {}
+    given = values.get("unit")
+    if isinstance(given, str):
+        unit = dict.fromkeys(languages, given.strip())
+    elif given is not None:
+        unit = texts(values, "unit", where, languages, problems)
+    if any("|" in one for one in unit.values()):
+        problems.append(f"{where}: unit has a `|`")
+    wrong: list[Wrong] = []
+    for at, item in enumerate(optional(values, "traps", where, problems), 1):
+        place = f"{where}: trap {at}"
+        trap = entry(item, place, {"answer", "why"}, problems)
+        text = as_number(trap.get("answer"), f"{place}: answer", problems)
+        wrong.append(Wrong(text, texts(trap, "why", place, languages, problems)))
+        same = number_of_text(text, [])
+        if same is not None and same == number_of_text(answer, []):
+            problems.append(f"{place}: the same as the answer")
+    why = texts(values, "why", where, languages, problems)
+    return question._replace(output=answer, unit=unit, wrong=wrong, why=why)
+
+
 def parse_order(
     question: Question,
     values: dict[str, object],
@@ -387,6 +453,7 @@ def parse_typed(
     readers = {
         "line": parse_picked_line,
         "output": parse_output,
+        "number": parse_number,
         "order": parse_order,
         "open": parse_open,
     }
@@ -437,6 +504,7 @@ def parse_question(
         wrong=[],
         lines=[],
         points=[],
+        unit={},
     )
     question = parse_typed(question, values, where, languages, problems)
     problems += [
@@ -600,6 +668,30 @@ def output_parts(question: Question, lang: str, render: Renderers) -> tuple[str,
     return f'<p class="rules">{say["rules"]}</p>', f'<ul class="answers">{expected}{traps}</ul>'
 
 
+def shown_number(value: str, unit: str) -> str:
+    """Return a number and its unit."""
+    return f"<code>{html.escape(value)}</code> {html.escape(unit)}".rstrip()
+
+
+def number_parts(question: Question, lang: str, render: Renderers) -> tuple[str, str]:
+    """Return the right and the known wrong numbers; no words about code."""
+    say = words("quiz", lang)
+    unit = question.unit.get(lang, "")
+    units = html.escape("|".join(dict.fromkeys(question.unit.values())))
+    traps = "".join(
+        (
+            f'<li class="trap"><p><strong>{say["wrong"]}:</strong> '
+            f"{shown_number(trap.text, unit)}</p><p>{render.line(trap.why[lang])}</p></li>"
+        )
+        for trap in question.wrong
+    )
+    expected = (
+        f'<li class="expected" data-units="{units}"><p><strong>{say["solution"]}</strong> '
+        f"{shown_number(question.output, unit)}</p><p>{render.line(question.why[lang])}</p></li>"
+    )
+    return "", f'<ul class="answers">{expected}{traps}</ul>'
+
+
 def order_parts(question: Question, lang: str, render: Renderers) -> tuple[str, str]:
     """Return the lines in a mixed order that is the same on every build, and the right order."""
     say = words("quiz", lang)
@@ -647,7 +739,12 @@ def question_item(
     prompt = question.prompt[lang]
     # An open question may come from a self-check: it has paragraphs.
     asked = render.text(prompt) if question.type == "open" else f"<p>{render.line(prompt)}</p>"
-    parts = {"output": output_parts, "order": order_parts, "open": open_parts}
+    parts = {
+        "output": output_parts,
+        "number": number_parts,
+        "order": order_parts,
+        "open": open_parts,
+    }
     rest, answers = parts.get(question.type, choice_parts)(question, lang, render)
     # The rules of an output stand with the question; the lines and choices stand beside it.
     inside, beside = (rest, "") if question.type == "output" else ("", rest)
@@ -808,9 +905,21 @@ def pack_choices(question: Question, lang: str) -> list[str]:
     return ["\n".join(lines)]
 
 
+def number_answers(question: Question, lang: str) -> list[str]:
+    """Return the right and the known wrong numbers of a question as paragraphs."""
+    say = words("quiz", lang)
+    unit = question.unit.get(lang, "")
+    paragraphs = [f"{say['solution']} {question.output} {unit}".rstrip(), question.why[lang]]
+    for trap in question.wrong:
+        paragraphs += [f"{say['wrong']}: {trap.text} {unit}".rstrip(), trap.why[lang]]
+    return paragraphs
+
+
 def pack_answers(question: Question, lang: str) -> list[str]:
     """Return the answers and explanations of one question as paragraphs."""
     say = words("quiz", lang)
+    if question.type == "number":
+        return number_answers(question, lang)
     if question.type == "output":
         paragraphs = [say["expected"], fenced(question.output), question.why[lang]]
         for trap in question.wrong:
