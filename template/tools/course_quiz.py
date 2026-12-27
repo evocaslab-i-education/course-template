@@ -679,8 +679,10 @@ def number_parts(question: Question, lang: str, render: Renderers) -> tuple[str,
     unit = question.unit.get(lang, "")
     units = html.escape("|".join(dict.fromkeys(question.unit.values())))
     traps = "".join(
-        f'<li class="trap"><p><strong>{say["wrong"]}:</strong> {shown_number(trap.text, unit)}</p>'
-        f"<p>{render.line(trap.why[lang])}</p></li>"
+        (
+            f'<li class="trap"><p><strong>{say["wrong"]}:</strong> '
+            f"{shown_number(trap.text, unit)}</p><p>{render.line(trap.why[lang])}</p></li>"
+        )
         for trap in question.wrong
     )
     expected = (

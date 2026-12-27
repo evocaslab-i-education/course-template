@@ -14,15 +14,18 @@ import tokenize
 from typing import NamedTuple
 
 # The quotes that a text editor or a phone puts in place of " and '.
-CURLY = "“”„‟«»‘’‚‛′″"
+CURLY = "\u201c\u201d\u201e\u201f\u00ab\u00bb\u2018\u2019\u201a\u201b\u2032\u2033"
 TEXTS = re.compile(r""""[^"]*"|'[^']*'""")
-TIMES = re.compile(r"×|[0-9)\]]\s*[xXхХ]\s*[0-9(]|[\w)\]]\s+[xXхХ]\s+[\w(]")
+# An x, Latin or Cyrillic (\u0445, \u0425), or the sign \u00d7 where `*` belongs.
+TIMES = re.compile(
+    r"\u00d7|[0-9)\]]\s*[xX\u0445\u0425]\s*[0-9(]|[\w)\]]\s+[xX\u0445\u0425]\s+[\w(]"
+)
 COMMA = re.compile(r"(?<![\w.,])([0-9]+),([0-9]+)")
 UNIT = re.compile(
     r"(?<![\w.,])[0-9]+(?:[.,][0-9]+)?\s*(%(?=\s*$|\s*\))|[^\W\d_]+(?:[·⋅∙./-][^\W\d_]+)*)"
 )
 # Words that may stand after a number in code that Python reads.
-AFTER_NUMBER = {"and", "or", "if", "else", "for", "in", "is", "not", "e", "j", "x", "х"}
+AFTER_NUMBER = {"and", "or", "if", "else", "for", "in", "is", "not", "e", "j", "x", "\u0445"}
 
 
 class Slip(NamedTuple):
