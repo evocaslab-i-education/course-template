@@ -62,7 +62,7 @@ def test_a_course_without_engine_files_checks_itself_and_its_exercises(course: P
         ["uv", "run", "course", "check", "intro", "--lang", "en"], cwd=course, capture_output=True, text=True, check=False
     )
     assert "exercise 1" in done.stdout.lower(), done.stdout + done.stderr
-    assert f"/archive" in (course / "uv.lock").read_text("utf-8") or NAME in (course / "uv.lock").read_text("utf-8")
+    assert f'name = "{NAME}"' in (course / "uv.lock").read_text("utf-8")
 
 
 @pytest.mark.skipif(shutil.which("uvx") is None, reason="needs uv")
