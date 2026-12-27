@@ -21,6 +21,10 @@ import subprocess
 import sys
 import urllib.request
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
+
+if TYPE_CHECKING:
+    from http.client import HTTPResponse
 
 HERE = Path(__file__).resolve().parent.parent
 NAME = "evocaslab-course-tool"
@@ -44,7 +48,15 @@ exclude-newer = "7 days"
 """
 
 
-def requirement(args: argparse.Namespace) -> str:
+class Args(argparse.Namespace):
+    """The arguments, typed."""
+
+    course: Path = Path()
+    commit: str = ""
+    archive: Path | None = None
+
+
+def requirement(args: Args) -> str:
     """Return the line of the dependency; a pushed commit is pinned with the hash of its archive."""
     if args.archive:
         return NAME
@@ -52,7 +64,8 @@ def requirement(args: argparse.Namespace) -> str:
     if not re.fullmatch("[0-9a-f]{40}", args.commit):
         message = "--commit takes the 40 characters of a commit"
         raise SystemExit(message)
-    with urllib.request.urlopen(url, timeout=60) as response:  # noqa: S310 - the address above
+    opened = urllib.request.urlopen(url, timeout=60)  # noqa: S310 - the address above
+    with cast("HTTPResponse", opened) as response:
         digest = hashlib.sha256(response.read()).hexdigest()
     return f"{NAME} @ {url}#sha256={digest}"
 
@@ -67,7 +80,9 @@ def pinned(course: Path, line: str, *, trial: bool) -> None:
     if "dev = [\n" not in text:
         message = "pyproject.toml has no `dev = [` group to add the tool to"
         raise SystemExit(message)
-    text = text.replace("dev = [\n", f'dev = [\n    # The course tool (docs/engine.md).\n    "{line}",\n', 1)
+    text = text.replace(
+        "dev = [\n", f'dev = [\n    # The course tool (docs/engine.md).\n    "{line}",\n', 1
+    )
     text = re.sub(r'(?m)^(?:#[^\n]*\n)*(?:pythonpath|extraPaths) = \["tools"\]\n', "", text)
     if trial:
         text += f'\n[tool.uv.sources]\n{NAME} = {{ path = "{TRIAL}" }}\n'
@@ -97,12 +112,14 @@ def lessons(course: Path) -> int:
 
 def main() -> int:
     """Switch one course."""
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     _ = parser.add_argument("course", type=Path)
     source = parser.add_mutually_exclusive_group(required=True)
     _ = source.add_argument("--commit")
     _ = source.add_argument("--archive", type=Path)
-    args = parser.parse_args()
+    args = parser.parse_args(namespace=Args())
     course = args.course.resolve()
     if not (course / "course.yaml").is_file():
         message = f"{course}: no course.yaml"
@@ -113,20 +130,23 @@ def main() -> int:
         _ = shutil.copyfile(args.archive, course / TRIAL)
     pinned(course, line, trial=bool(args.archive))
     ignored(course, ".venv/", ".engine/")
-    if list((course / "tools").glob("course_words/*.yaml")):
-        own = {file.name for file in (course / "tools" / "course_words").glob("*.yaml")}
-        if own - {file.name for file in (HERE / "template" / "tools" / "course_words").glob("*.yaml")}:
-            message = "tools/course_words has a language of its own; the package does not read it yet"
-            raise SystemExit(message)
+    packaged = {file.name for file in (HERE / "template" / "tools" / "course_words").glob("*.yaml")}
+    if {file.name for file in (course / "tools" / "course_words").glob("*.yaml")} - packaged:
+        message = "tools/course_words has a language of its own; the package does not read it yet"
+        raise SystemExit(message)
     if (course / "tools").is_dir():
         shutil.rmtree(course / "tools")
     (course / "tools").mkdir()
     _ = shutil.copyfile(HERE / "engine" / "course_alias.py", course / "tools" / "course.py")
     _ = shutil.copyfile(HERE / "engine" / "course", course / "course")
     (course / "course").chmod(0o755)
+    (course / "tools" / "course.py").chmod(0o755)
     changed = lessons(course)
-    _ = subprocess.run(["uv", "lock", "--quiet"], cwd=course, check=True)
-    print(f"switched: {course.name}; {changed} lesson files; now run `uv run --script course check`")
+    uv = shutil.which("uv") or "uv"
+    _ = subprocess.run([uv, "lock", "--quiet"], cwd=course, check=True)  # noqa: S603
+    print(
+        f"switched: {course.name}; {changed} lesson files; now run `uv run --script course check`"
+    )
     return 0
 
 
