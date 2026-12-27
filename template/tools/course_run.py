@@ -16,11 +16,12 @@ from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, NamedTuple, cast, final
 
-from course_exercises import Exercise, exercises
+from course_exercises import LOOSE_MARK, Exercise, exercises, is_test
 from course_fixes import FAILED, command, run
 from course_map import words
 from course_markdown import study_items
 from course_mcp_tools import LOCK, Course, RefusedError, locked
+from course_slips import Unreadable, decimal_comma, unreadable
 from course_study import HINTS, local_files
 from course_tree import old_keys, progress_key
 
@@ -99,10 +100,23 @@ def outcomes(suffix: str, output: str) -> tuple[set[int], dict[int, Failure]]:
             last = frames[-1]
             message = error[1] if error else "failed"
             _ = failed.setdefault(number, Failure(last[1], int(last[2]), message))
+        elif said := spoken(body):
+            # `pytest.fail(..., pytrace=False)`: no frame, only the words of the checker.
+            _ = failed.setdefault(number, Failure("", 0, said))
     for number in map(int, FAILED[suffix].findall(output)):
         _ = failed.setdefault(number, Failure("", 0, "the test failed"))
     passed = set(map(int, PASSED[suffix].findall(output))) - set(failed)
     return passed, failed
+
+
+def spoken(body: str) -> str:
+    """Return the message of a pytest section without frames, up to what follows it."""
+    lines: list[str] = []
+    for line in body.strip("\n").splitlines():
+        if line.startswith(("----", "====", "____")):
+            break
+        lines.append(line)
+    return "\n".join(lines).strip()
 
 
 def broken(root: Path, suffix: str, output: str) -> Failure:
@@ -177,6 +191,53 @@ class Work:
         if not found:
             raise SystemExit(self.say["unknown"].format(ref=ref or "-", tool=TOOL))
         return found
+
+    def unread(self) -> dict[str, Unreadable]:
+        """Return the exercise files that Python cannot read, by their path in the course."""
+        found: dict[str, Unreadable] = {}
+        for block in self.course.course["blocks"]:
+            for name, content in local_files(self.root, block["id"]).items():
+                if not name.endswith(".py") or is_test(name):
+                    continue
+                text = content.decode("utf-8", errors="replace")
+                if "exercise" in PurePosixPath(name).name or LOOSE_MARK.search(text):
+                    problem = unreadable(text)
+                    if problem:
+                        found[f"blocks/{block['id']}/{name}"] = problem
+        return found
+
+    def in_the_way(self, ref: str, *, saved: bool) -> dict[str, Unreadable]:
+        """Return the unreadable files that stand in the way of what was asked for."""
+        found = self.unread()
+        if not found:
+            return {}
+        if ref:
+            path = (self.root / ref).resolve()
+            if path.is_file() and path.is_relative_to(self.root):
+                name = path.relative_to(self.root).as_posix()
+                return {name: found[name]} if name in found else {}
+            block, _, number = ref.partition("/")
+            if number and any(t.name == ref for t in self.targets()):
+                return {}
+            prefix = f"blocks/{block}/"
+            return {name: one for name, one in found.items() if name.startswith(prefix)}
+        if saved:
+            names = [*found, *(target.file for target in self.targets())]
+            since = (self.root / "course.yaml").stat().st_mtime + EDITED
+            newest = max(names, key=lambda name: (self.root / name).stat().st_mtime)
+            if (self.root / newest).stat().st_mtime > since:
+                return {newest: found[newest]} if newest in found else {}
+        return found
+
+    def unread_lines(self, found: dict[str, Unreadable]) -> list[str]:
+        """Return the line of each file that Python cannot read, and what to change."""
+        lines: list[str] = []
+        for name, problem in found.items():
+            where = {"file": name, "line": problem.line, "text": problem.text}
+            lines.append(self.say["unreadable"].format(**where))
+            lines += [self.say[f"slip_{one.kind}"].format(**one.values) for one in problem.slips]
+            lines.append(self.say["save"].format(tool=TOOL, file=name))
+        return lines
 
     def saved(self) -> list[Target]:
         """Return the exercises of the file the learner saved last; else the next one."""
@@ -312,6 +373,14 @@ class Work:
                 results.append((target, False, failure))
         return results
 
+    def comma_lines(self, target: Target) -> list[str]:
+        """Return the advice for a number written with a decimal comma, else nothing."""
+        found = decimal_comma(target.files[target.item.file].decode("utf-8", errors="replace"))
+        if found is None:
+            return []
+        line, slip = found
+        return [f"{target.file}:{line}: {self.say['slip_comma'].format(**slip.values)}"]
+
     def check(self, targets: list[Target]) -> tuple[int, list[str]]:
         """Check the exercises; return the exit status and the lines to print."""
         lines: list[str] = []
@@ -328,6 +397,8 @@ class Work:
                 lines.append(f"{failure.file}:{failure.line}: {message}")
             else:
                 lines.append(message)
+            if target.item.file.endswith(".py"):
+                lines += self.comma_lines(target)
             if failure.file != target.file:
                 yours = self.say["yours"].format(name=target.item.name)
                 lines.append(f"{target.file}:{target.line}: {yours}")
@@ -367,6 +438,10 @@ def work(root: Path, action: str, ref: str, lang: str, *, saved: bool) -> int:
     learner = Work(root, lang)
     status = 0
     targets: list[Target] = []
+    unread = learner.in_the_way(ref if action != "next" else "", saved=saved and action != "next")
+    if unread:
+        print("\n".join(learner.unread_lines(unread)))
+        return 1
     if action != "next":
         if ref:
             targets = learner.chosen(ref)

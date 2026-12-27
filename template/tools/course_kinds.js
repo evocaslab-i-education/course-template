@@ -1,4 +1,4 @@
-// The question types `output`, `order` and `open`; a page without them does not load this file.
+// The question types `output`, `number`, `order` and `open`; a page without them does not load this file.
 // What the learner types stays in the page: it is compared or looked at, never stored, sent or put in as HTML.
 "use strict";
 
@@ -9,6 +9,18 @@
     text.normalize("NFC").replace(/\u00a0/g, " ").replace(/\r\n?/g, "\n").split("\n")
       .map((line) => line.replace(/[ \t]+$/, "")).join("\n").replace(/\n+$/, "");
   const same = (typed, expected) => clean(typed) === clean(expected);
+
+  // As number_of_text in course_quiz.py: a decimal point or comma, groups of three digits, then one of the
+  // declared units or none. null for anything else.
+  const bare = (unit) => unit.normalize("NFC").replace(/[\s·⋅∙*]/g, "").replace(/\.$/, "");
+  const value = (typed, units) => {
+    const text = typed.normalize("NFC").trim().replace(/\s/g, " ").replace(/\u2212/g, "-");
+    const found = /^([+-]?(?:(?:[0-9]{1,3}(?: [0-9]{3})+|[0-9]+)(?:[.,][0-9]*)?|[.,][0-9]+))\s*(.*)$/.exec(text);
+    if (!found) return null;
+    const unit = bare(found[2]);
+    if (unit && !units.map(bare).includes(unit)) return null;
+    return Number(found[1].replace(/ /g, "").replace(",", "."));
+  };
 
   // The mixed start of the lines `shown`: shuffled again while those that belong already stand in the `right`
   // order. `order` is the shuffle of course_quiz.js. Lines that are all the same cannot be mixed.
@@ -22,7 +34,7 @@
     return at;
   };
 
-  if (typeof module !== "undefined") module.exports = { same, mix };
+  if (typeof module !== "undefined") module.exports = { same, mix, value };
   if (typeof window === "undefined") return;
 
   // Each type returns {nodes, label, missing, read}. `read` gives null while there is no answer, else
@@ -63,6 +75,35 @@
           why.append(copy);
         }
         area.readOnly = true;
+        return { why, result: mine?.classList.contains("expected") ? "right" : "wrong" };
+      },
+    };
+  };
+
+  const number = (question, tools) => {
+    const { say, element, copies } = tools;
+    const label = element("label", say.amount, { class: "typed" });
+    const input = element("input", "", { type: "text", autocomplete: "off", spellcheck: "false" });
+    label.append(input);
+    return {
+      nodes: [label],
+      label: say.check,
+      missing: say.first,
+      read() {
+        if (!input.value.trim()) return null;
+        const found = [...question.querySelector(".answers").children];
+        const units = (question.querySelector(".expected").dataset.units || "").split("|").filter(Boolean);
+        const typed = value(input.value, units);
+        const mine = found.find((item) => typed !== null && typed === value(item.querySelector("code").textContent, []));
+        const rank = (item) => (item === mine ? 0 : item.classList.contains("expected") ? 1 : 2);
+        const why = element("ul", "", { class: "answers" });
+        for (const item of [...found].sort((a, b) => rank(a) - rank(b))) {
+          const copy = element("li");
+          if (item === mine) copy.append(element("p", say.yours, { class: "yours" }));
+          copy.append(...copies(item));
+          why.append(copy);
+        }
+        input.readOnly = true;
         return { why, result: mine?.classList.contains("expected") ? "right" : "wrong" };
       },
     };
@@ -147,5 +188,5 @@
     };
   };
 
-  window.courseKinds = { output, order, open };
+  window.courseKinds = { output, number, order, open };
 })();
