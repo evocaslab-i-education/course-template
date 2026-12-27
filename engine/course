@@ -1,0 +1,42 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
+"""The command of this course: `uv run --script course check`. It starts the tool that uv.lock pins."""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+FAILED = """
+course: the course tool could not be installed. What uv says is above.
+  The first start downloads the tool, so it needs the network (github.com and the Python package index).
+  Connect and run the same command again; after that no network is needed.
+  "Hash mismatch" means that the download is not what this course pins: do not use it, tell the author.
+
+course: не вдалося встановити інструмент курсу. Повідомлення uv — вище.
+  Перший запуск завантажує інструмент, тому потрібна мережа (github.com та каталог пакунків Python).
+  Підключіться й запустіть ту саму команду ще раз; далі мережа не потрібна.
+  «Hash mismatch» означає, що завантажено не те, що закріплено в курсі: не користуйтеся цим, напишіть автору.
+"""
+
+
+def main() -> int:
+    """Install what the lock names, then run the tool with the same arguments."""
+    root = Path(__file__).resolve().parent
+    uv = os.environ.get("UV") or "uv"
+    # The environment of this script is not the one of the course.
+    env = {key: value for key, value in os.environ.items() if key != "VIRTUAL_ENV"}
+    # `--inexact`: what the author installed beside it stays. `--locked`: the pin is never moved here.
+    synced = subprocess.run([uv, "sync", "--quiet", "--locked", "--inexact", "--project", str(root)], env=env, check=False)
+    if synced.returncode:
+        _ = sys.stderr.write(FAILED)
+        return 2
+    command = [uv, "run", "--no-sync", "--project", str(root), "course", *sys.argv[1:]]
+    return subprocess.run(command, env=env, check=False).returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main())
