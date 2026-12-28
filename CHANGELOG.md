@@ -7,6 +7,10 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- A course can use the course tool as a pinned package in place of its copy in `tools/`:
+  `scripts/switch_engine.py <course> --commit <commit>` ([how](template/docs/engine.md),
+  `B-261227-fewer-copied-scripts`). After the first run it needs no network.
+  **To do in an existing course:** nothing; switching is a choice.
 - A learner who does not program is no longer told "no exercise there" for a typing slip: `check`, `next` and `hint`
   name the line of a file that Python cannot read and what to change (a decimal comma, a unit after a number, curly
   quotes, `x` for multiply), and `check` names a decimal comma that Python reads as two numbers. A new quiz type
