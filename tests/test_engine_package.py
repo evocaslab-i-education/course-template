@@ -53,8 +53,6 @@ def test_a_switched_course_holds_two_small_launchers_and_no_engine(course: Path)
     assert sorted(file.name for file in (course / "tools").iterdir()) == ["course.py"]
     assert "course check: 0 errors" in run(course, "uv", "run", "--script", "course", "check")
     assert "tools/course.py" not in (course / "blocks" / "intro" / "en.md").read_text("utf-8")
-    # The course's own pytest loads the plugin of the reasons from the installed tool.
-    _ = run(course, "uv", "run", "python", "-c", "import course_why")
     lock = (course / "uv.lock").read_text("utf-8")
     assert f'name = "{NAME}"' in lock
     assert "sha256:" in lock
@@ -63,7 +61,7 @@ def test_a_switched_course_holds_two_small_launchers_and_no_engine(course: Path)
 @pytest.mark.parametrize("command", ["course", "tools/course.py"])
 def test_an_exercise_is_checked_by_either_name(course: Path, command: str) -> None:
     done = started(course, "uv", "run", "--script", command, "check", "intro", "--lang", "en")
-    assert "Exercise 1" in done.stdout, done.stdout + done.stderr
+    assert "exercise 1" in done.stdout, done.stdout + done.stderr
     assert "ModuleNotFoundError" not in done.stdout + done.stderr
 
 

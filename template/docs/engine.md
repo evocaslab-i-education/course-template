@@ -8,7 +8,7 @@ Status: new courses, and courses updated with `copier update`, still carry `tool
 | Engine: the package `evocaslab-course-tool` | Content and settings: the course |
 | --- | --- |
 | everything that is in `tools/` today: the command, pages, scripts, styles, words | `blocks/` with lessons, exercises, tests and answers |
-| the pytest plugin of the reasons (`course_why`) | `course.yaml`, the lock files, `README.md`, `conftest.py` |
+| | `course.yaml`, the lock files, `README.md`, `conftest.py` |
 | | `pyproject.toml` (the pin), `uv.lock`, `justfile`, CI files |
 
 ## The pin
