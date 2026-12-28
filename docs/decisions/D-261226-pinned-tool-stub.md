@@ -7,7 +7,8 @@ reopen_when: a course must build on a machine that never reaches GitHub, or uv s
 
 # A course calls the tool at a pinned commit
 
-A draft: nothing of it is built or decided. If it is accepted, `D-261224-rendered-tool` gets `status: superseded` and
+Built as an opt-in: a course changes only when somebody runs `scripts/switch_engine.py` on it. It stays `proposed`
+until a trial course has used it; then `D-261224-rendered-tool` gets `status: superseded` and
 `superseded_by: D-261226-pinned-tool-stub`.
 
 ## Context
@@ -42,8 +43,8 @@ pinned commit over the rendered copy, to achieve one-line tool updates, acceptin
 The command is a small file `course` in the root of a course (`engine/course` here), with `tools/course.py` as an
 alias for one release. It names no version: the course's `pyproject.toml` pins the source archive of one commit and its
 SHA-256, and `uv.lock` records it. The tool is installed in the course's environment and not in a script's own one,
-so that the course's own pytest and editor see the same files. `template/docs/engine.md` describes it. The migration plan below was written for the
-script stub: its steps 2, 4 and 8 are replaced by `scripts/switch_engine.py`.
+so that the course's own pytest and editor see the same files.
+`template/docs/engine.md` describes it. The migration plan below was written for the script stub: its steps 2, 4 and 8 are replaced by `scripts/switch_engine.py`.
 
 ## Migration plan
 
