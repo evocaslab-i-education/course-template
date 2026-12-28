@@ -7,7 +7,7 @@ Status: new courses, and courses updated with `copier update`, still carry `tool
 
 | Engine: the package `evocaslab-course-tool` | Content and settings: the course |
 | --- | --- |
-| everything that is in `tools/` today: the command, pages, scripts, styles, words, `judge` | `blocks/` with lessons, exercises, tests and answers |
+| everything that is in `tools/` today: the command, pages, scripts, styles, words | `blocks/` with lessons, exercises, tests and answers |
 | the pytest plugin of the reasons (`course_why`) | `course.yaml`, the lock files, `README.md`, `conftest.py` |
 | | `pyproject.toml` (the pin), `uv.lock`, `justfile`, CI files |
 
@@ -60,4 +60,4 @@ private, a new machine could not run the check, and the course would need the co
 
 The package is installed into `.venv`. Raising the version changes `pyproject.toml` and `uv.lock` and nothing in
 `blocks/`, and `copier update` never writes there. The tool writes where a command says so: `build/`, the lock files,
-and `course.yaml` for `blanks` and `pin`.
+and `course.yaml` for `pin`.

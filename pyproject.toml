@@ -90,4 +90,3 @@ bypass-selection = true
 "template/tools/course_ui" = "course_ui"
 "template/tools/course_updates.js" = "course_updates.js"
 "template/tools/course_words" = "course_words"
-"template/tools/judge.py" = "judge.py"

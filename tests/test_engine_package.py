@@ -54,7 +54,7 @@ def test_a_switched_course_holds_two_small_launchers_and_no_engine(course: Path)
     assert "course check: 0 errors" in run(course, "uv", "run", "--script", "course", "check")
     assert "tools/course.py" not in (course / "blocks" / "intro" / "en.md").read_text("utf-8")
     # The course's own pytest loads the plugin of the reasons from the installed tool.
-    _ = run(course, "uv", "run", "python", "-c", "import course_why, judge")
+    _ = run(course, "uv", "run", "python", "-c", "import course_why")
     lock = (course / "uv.lock").read_text("utf-8")
     assert f'name = "{NAME}"' in lock
     assert "sha256:" in lock
