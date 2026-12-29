@@ -191,6 +191,8 @@ quiz:
   review: 'Learned, review due.'
   line: 'Line {number}:'
   typed: Type what the code prints
+  amount: Type the number
+  solution: 'The right answer:'
   rules: Spaces at the end of a line, the kind of line end and empty lines at the very end are ignored.
     Everything else counts, also capitals, other spaces and empty lines in between. The expected output has no tabs.
   expected: 'The code prints:'
@@ -387,6 +389,13 @@ run:
   none: This course has no exercises yet.
   unknown: '{ref}: no exercise there. Open the file of an exercise, or run: {tool} next'
   unsaved: 'The result is not saved: {why}'
+  unreadable: '{file}:{line}: Python cannot read this line: {text}'
+  slip_comma: 'Write a decimal number with a dot: {right}, not {wrong}.'
+  slip_unit: 'Write only the number, without the unit: remove {unit}.'
+  slip_quotes: 'Use straight quotes, " or '', not {quote}.'
+  slip_times: 'To multiply, write *, not x: 2 * 3.'
+  slip_other: 'Look at this line and the one above it for a missing bracket, quote or colon. Python says: {why}'
+  save: 'Change the line, save the file and check again: {tool} check {file}'
 steps:
   back: Back
   next: Next

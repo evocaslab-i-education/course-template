@@ -1,0 +1,19 @@
+[
+  {"typed": "300", "value": 300},
+  {"typed": "  300 ", "value": 300},
+  {"typed": "300,0", "value": 300},
+  {"typed": "300.0", "value": 300},
+  {"typed": "300 Вт·год", "value": 300},
+  {"typed": "300Вт год.", "value": 300},
+  {"typed": "300\u00a0Wh", "value": 300},
+  {"typed": "1 200", "value": 1200},
+  {"typed": "0,5 Wh", "value": 0.5},
+  {"typed": "\u22123", "value": -3},
+  {"typed": "300 W", "value": null},
+  {"typed": "300 wh", "value": null},
+  {"typed": "300 Wh 5", "value": null},
+  {"typed": "1,200.5", "value": null},
+  {"typed": "Wh", "value": null},
+  {"typed": "three", "value": null},
+  {"typed": "3e2", "value": null}
+]

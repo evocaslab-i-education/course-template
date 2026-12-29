@@ -15,6 +15,7 @@ import course
 import course_fixes
 import course_run
 import course_serve
+import course_slips
 import course_tutor
 import pytest
 from test_course_links import block, manifest, write_course
@@ -259,3 +260,68 @@ def test_a_passed_exercise_is_on_the_served_page(
     assert [(event["q"], event["result"]) for event in served["events"]] == [
         ("demo/one#exercise-1", "right")
     ]
+
+
+SLIPS = {
+    "comma": ("return v * 0,05", "0,05"),
+    "unit": ("return 200 Wh", "Wh"),
+    "quotes": ("return “two”", "“"),
+    "times": ("return v x 2", "*"),
+}
+WORDS = {"en": "Python cannot read this line", "uk": "Python не може прочитати цей рядок"}
+
+
+@pytest.mark.parametrize("lang", ["en", "uk"])
+@pytest.mark.parametrize("slip", SLIPS)
+def test_a_file_that_python_cannot_read_names_the_line_and_the_change(
+    root: Path, capsys: pytest.CaptureFixture[str], slip: str, lang: str
+) -> None:
+    line, told = SLIPS[slip]
+    _ = (root / "blocks/one/ex_numbers.py").write_text(STUB.replace("raise NotImplementedError", line, 1), "utf-8")
+    say = course_run.words("run", lang)
+    for ref in ("blocks/one/ex_numbers.py", "one", "one/1", "--saved"):
+        status = course.main(["--root", str(root), "check", ref, "--lang", lang])
+        out = capsys.readouterr().out
+        assert status == 1, ref
+        assert f"blocks/one/ex_numbers.py:3: {WORDS[lang]}: {line}" in out, out
+        advice = say[f"slip_{slip}"].split("{")[0]
+        assert advice in out, out
+        assert told in out
+        assert "no exercise there" not in out
+        assert "немає вправи" not in out
+
+
+@pytest.mark.parametrize("action", ["next", "hint"])
+def test_next_and_hint_name_the_unreadable_line(
+    root: Path, capsys: pytest.CaptureFixture[str], action: str
+) -> None:
+    _ = (root / "blocks/one/ex_numbers.py").write_text(STUB.replace("raise NotImplementedError", "return 2 x v", 1), "utf-8")
+    status, out = run(root, capsys, action)
+    assert status == 1
+    assert "blocks/one/ex_numbers.py:3: Python cannot read this line" in out
+
+
+@pytest.mark.parametrize(
+    ("line", "kind"),
+    [("x = 200Wh", "unit"), ("x = 12,5 Вт·год", "unit"), ("x = 3 × 4", "times"), ("x = 2x3", "times"), ("x = (1", "other")],
+)
+def test_the_slip_of_a_line(line: str, kind: str) -> None:
+    found = course_slips.unreadable(line + "\n")
+    assert found is not None
+    assert kind in [one.kind for one in found.slips], found
+
+
+def test_a_comma_that_python_reads_is_named_after_a_failed_test(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _ = (root / "blocks/one/ex_numbers.py").write_text(STUB.replace("raise NotImplementedError", "return 2,5", 1), "utf-8")
+    status, out = run(root, capsys, "check", "one/1")
+    assert status == 1
+    assert "blocks/one/ex_numbers.py:3: Write a decimal number with a dot: 2.5, not 2,5." in out
+
+
+def test_the_reason_of_a_checker_without_frames_is_shown() -> None:
+    body = "Failed: wrong sum\nWhy: the last number is missing\n---- Captured stdout call ----\nnoise"
+    output = f"___ test_exercise_1_adds ___\n{body}\n"
+    _, failed = course_run.outcomes(".py", output)
+    assert failed[1].message == "Failed: wrong sum\nWhy: the last number is missing"

@@ -80,7 +80,10 @@ dev-flow: notes. The steps are in [docs/dev-flow.md](docs/dev-flow.md); the Atla
   An answered question comes back after 1, 3, 7, 21 and 60 days on the page `due.<lang>.html`; only a higher
   `rev` starts its history again.
   `type` is `choice` unless set. `output`: `code`, `answer` (what it prints), `why`, optional `traps` (`answer`,
-  `why`); spaces at line ends and empty lines at the end are ignored, and no tab is allowed in them. `line`: `code`, `choices` (`line`,
+  `why`); spaces at line ends and empty lines at the end are ignored, and no tab is allowed in them.
+  `number`: a number that the learner calculates (never for what code prints, which is `output`): `answer` (the number
+  alone), `why`, optional `unit` (one text, or one per language) and `traps` (`answer`, `why`); no `code`, so put the
+  data in the prompt. A decimal comma, spaces around and a declared unit are accepted. `line`: `code`, `choices` (`line`,
   `correct`, `why`), one correct. `order`: `lines` in the right order, `why`, optional `extra` (`text`, `why`).
   `open`: `answer` (a model answer), `points` (2 to 5); the learner rates it, it does not count for "learned".
   `uv run --script tools/course.py quiz --draft <block>` writes `open` questions from the self-check, with `TODO` gaps to fill;

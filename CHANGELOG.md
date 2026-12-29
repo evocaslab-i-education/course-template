@@ -10,6 +10,18 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 - The content rules in `AGENTS.md` of a course say how to write a command that changes something, so that it does no
   harm in a wrong folder: a `pwd` check first, practice names of its own, a clean `git status` before a reset.
   **To do in an existing course:** `copier update`, then read the commands of your lessons once with that rule.
+- A course can use the course tool as a pinned package in place of its copy in `tools/`:
+  `scripts/switch_engine.py <course> --commit <commit>` ([how](template/docs/engine.md),
+  `B-261227-fewer-copied-scripts`). After the first run it needs no network.
+  **To do in an existing course:** nothing; switching is a choice.
+- A learner who does not program is no longer told "no exercise there" for a typing slip: `check`, `next` and `hint`
+  name the line of a file that Python cannot read and what to change (a decimal comma, a unit after a number, curly
+  quotes, `x` for multiply), and `check` names a decimal comma that Python reads as two numbers. A new quiz type
+  `number` (`answer`, `why`, optional `unit`, `traps`) accepts a decimal comma, spaces and the unit, and shows no
+  words about code (`B-261227-course-answers-from-beginners`).
+  **To do in an existing course:** `copier update`; change a question that asks for a calculated number from `output`
+  to `number` and move the data of its `code` into the prompt. A course with words of its own for another language
+  adds `quiz.amount`, `quiz.solution`, `run.unreadable`, `run.slip_*` and `run.save`.
 - Every lesson page of a public course ends with "Report or suggest · Повідомити або запропонувати", which opens the
   issue form `.github/ISSUE_TEMPLATE/lesson.yml` with the lesson, version and page filled in
   (`B-261226-course-catalogue-and-feedback`, [for authors](template/docs/feedback.md)). `feedback_email` adds an e-mail
