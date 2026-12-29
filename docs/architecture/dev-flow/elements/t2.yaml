@@ -1,0 +1,6 @@
+id: t2
+kind: component
+name: "T2 landing gate"
+tags: [tier]
+lane: Land
+description: "The workflow check on a pull request: its job gate runs just check."
