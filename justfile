@@ -54,3 +54,7 @@ scan:
 
 # A second name of the full gate, the same in all our repos.
 q-check: check
+
+# Tag v<version> locally after the gate; pushing the tag is separate.
+release-tag version:
+    scripts/release/tag.sh "$1"
