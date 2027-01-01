@@ -321,6 +321,18 @@ def test_a_comma_that_python_reads_is_named_after_a_failed_test(
     assert "blocks/one/ex_numbers.py:3: Write a decimal number with a dot: 2.5, not 2,5." in out
 
 
+def test_the_exercises_follow_the_blocks_of_every_path(tmp_path: Path) -> None:
+    paths = "".join(
+        f"\n  - {{id: {name}, title: {{uk: S, en: S}}, blocks: [{first}]}}"
+        for name, first in (("start", "three"), ("more", "two"))
+    )
+    write_course(tmp_path, manifest("demo", block("one") + block("two") + block("three"), paths))
+    for name in ("one", "two", "three"):
+        _ = (tmp_path / "blocks" / name / "ex_numbers.py").write_text(STUB, "utf-8")
+    order = dict.fromkeys(target.block["id"] for target in course_run.Work(tmp_path, "en").targets())
+    assert list(order) == ["three", "two", "one"]
+
+
 def test_the_reason_of_a_checker_without_frames_is_shown() -> None:
     body = "Failed: wrong sum\nWhy: the last number is missing\n---- Captured stdout call ----\nnoise"
     output = f"___ test_exercise_1_adds ___\n{body}\n"
