@@ -7,6 +7,9 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- The list of code exercises on a block page shows each exercise's own number, the one `check <block>/<n>` takes. A
+  block with a task on the page only no longer counts over it (`B-270101-desk-exercise-numbers`).
+  **To do in an existing course:** `copier update`.
 - A course can use the course tool as a pinned package in place of its copy in `tools/`:
   `scripts/switch_engine.py <course> --commit <commit>` ([how](template/docs/engine.md),
   `B-261227-fewer-copied-scripts`). After the first run it needs no network.
