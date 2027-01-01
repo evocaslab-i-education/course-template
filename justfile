@@ -58,3 +58,9 @@ q-check: check
 # Tag v<version> locally after the gate; pushing the tag is separate.
 release-tag version:
     scripts/release/tag.sh "$1"
+
+# Check this repo with needs
+[group('quality')]
+[metadata('manual')]
+q-needs-check:
+    uvx --from evocaslab-needs==0.2.0 needs lint
