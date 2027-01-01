@@ -154,9 +154,9 @@ class Work:
         self.unsaved = ""
 
     def targets(self) -> list[Target]:
-        """Return every exercise, those of the first path first."""
+        """Return every exercise, in the order of the blocks of the paths, the first path first."""
         data = self.course.course
-        order = data["paths"][0]["blocks"] if data.get("paths") else []
+        order = [name for path in data.get("paths", []) for name in path["blocks"]]
         local = {block["id"]: block for block in data["blocks"]}
         names = [name for name in dict.fromkeys([*order, *local]) if name in local]
         found: list[Target] = []

@@ -10,6 +10,8 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 - The content rules in `AGENTS.md` of a course say how to write a command that changes something, so that it does no
   harm in a wrong folder: a `pwd` check first, practice names of its own, a clean `git status` before a reset.
   **To do in an existing course:** `copier update`, then read the commands of your lessons once with that rule.
+- `next` follows the blocks of every path, not only the first; the pool of an `order` question never shows the answer
+  order; `check --json` gives a path order error the code `order`. **To do in an existing course:** `copier update`.
 - The list of code exercises on a block page shows each exercise's own number, the one `check <block>/<n>` takes. A
   block with a task on the page only no longer counts over it (`B-270101-desk-exercise-numbers`).
   **To do in an existing course:** `copier update`.

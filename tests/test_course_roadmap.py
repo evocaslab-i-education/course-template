@@ -13,7 +13,7 @@ import course_map
 import course_roadmap
 import course_site
 import course_sources
-from test_course_links import SHARED_HEAD, block, commit, manifest, write_course
+from test_course_links import SHARED_HEAD, block, commit, git, manifest, write_course
 
 QUIZ = """format: quiz/1
 questions:
@@ -313,6 +313,36 @@ def test_the_site_of_a_course_escapes_its_address(tmp_path: Path) -> None:
     _ = course_site.build_site(root, tmp_path / "out")
     for page in (tmp_path / "out").rglob("*.html"):
         assert "<script>alert" not in page.read_text(encoding="utf-8"), page
+
+
+def test_a_pinned_course_with_a_bad_name_is_not_built_though_its_lock_looks_right(
+    tmp_path: Path, remotes: Path
+) -> None:
+    file = roadmap_file(tmp_path, remotes)
+    root = remotes / "acme/web-course.git"
+    good = course_map.load(root)
+    old = git(root, "rev-parse", "HEAD")
+    manifest_file = root / "course.yaml"
+    text = manifest_file.read_text(encoding="utf-8")
+    _ = manifest_file.write_text(
+        text.replace("course: web-course", 'course: "../../escaped"'), encoding="utf-8"
+    )
+    bad = commit(root)
+    change(file, old, bad)
+    # Written by hand: the lock keeps the good name, so only the course at the pin is wrong.
+    lock_path = tmp_path / "road.lock.json"
+    lock = json.loads(lock_path.read_text(encoding="utf-8"))
+    entry = lock["sources"].pop(f"acme/web-course@{old}")
+    assert entry["course"] == good["course"]
+    lock["sources"][f"acme/web-course@{bad}"] = entry
+    lock["digest"] = course_map.lock_digest(lock["sources"])
+    _ = lock_path.write_text(json.dumps(lock), encoding="utf-8")
+    assert course_roadmap.check(file) == []
+
+    with pytest.raises(SystemExit, match="not a lower-case slug"):
+        _ = course_roadmap.build(file, tmp_path / "out")
+    assert not (tmp_path / "out").exists()
+    assert not list(tmp_path.rglob("escaped*"))
 
 
 def using(remotes: Path, name: str, blocks: str, repo: str, pin: str, path: str) -> str:
