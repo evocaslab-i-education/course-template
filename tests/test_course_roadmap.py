@@ -256,6 +256,18 @@ def test_a_broken_roadmap_is_not_built(tmp_path: Path, remotes: Path) -> None:
     assert not (tmp_path / "out").exists()
 
 
+def test_roadmap_site_refuses_non_empty_foreign_folder(tmp_path: Path, remotes: Path) -> None:
+    file = roadmap_file(tmp_path, remotes)
+    out = tmp_path / "foreign"
+    out.mkdir()
+    keep = out / "keep.txt"
+    _ = keep.write_text("mine\n", encoding="utf-8")
+
+    with pytest.raises(SystemExit, match="not an earlier site build"):
+        _ = course_roadmap.build(file, out)
+    assert keep.read_text(encoding="utf-8") == "mine\n"
+
+
 def test_a_lock_that_differs_from_the_pins_is_found(
     tmp_path: Path, remotes: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -1,8 +1,10 @@
 """Extra materials and the three times of a block: the check, the page, the tool and its URL safety."""
 
+import contextlib
 import json
 import sys
 import threading
+import time
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -246,14 +248,25 @@ class Server(BaseHTTPRequestHandler):
 
     # path -> (status, headers, body)
     answers: dict[str, tuple[int, dict[str, str], bytes]] = {}  # noqa: RUF012
+    # path -> raw bytes written instead of an HTTP answer
+    raw: dict[str, bytes] = {}  # noqa: RUF012
+    # path -> seconds to pause between sending headers and body
+    delays: dict[str, float] = {}  # noqa: RUF012
 
     def do_GET(self) -> None:  # noqa: N802
+        if self.path in self.raw:
+            _ = self.wfile.write(self.raw[self.path])
+            return
         status, headers, body = self.answers.get(self.path, (404, {}, b""))
         self.send_response(status)
         for name, value in headers.items():
             self.send_header(name, value)
         self.end_headers()
-        _ = self.wfile.write(body)
+        if delay := self.delays.get(self.path):
+            self.wfile.flush()
+            time.sleep(delay)
+        with contextlib.suppress(OSError):
+            _ = self.wfile.write(body)
 
     @override
     def log_message(self, format: str, *args: object) -> None:
@@ -264,6 +277,8 @@ class Server(BaseHTTPRequestHandler):
 def site(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     """Serve pages at 127.0.0.1, which alone counts as public here."""
     Server.answers = {"/a": (200, {"Content-Type": "text/html"}, PAGE.encode())}
+    Server.raw = {}
+    Server.delays = {}
     real = course_fetch.is_public
     monkeypatch.setattr(course_fetch, "is_public", lambda a: a == "127.0.0.1" or real(a))
     server = ThreadingHTTPServer(("127.0.0.1", 0), Server)
@@ -294,6 +309,28 @@ def test_the_size_is_limited(site: str, monkeypatch: pytest.MonkeyPatch) -> None
     page = course_fetch.fetch_page(f"{site}/a")
     assert (len(page.body), page.cut) == (10, True)
     assert course_measure.page_numbers(page) is None
+
+
+def test_a_compressed_response_is_refused(site: str) -> None:
+    Server.answers["/gz"] = (200, {"Content-Encoding": "gzip"}, b"compressed-bytes")
+    with pytest.raises(course_fetch.FetchError, match="compressed"):
+        _ = course_fetch.fetch_page(f"{site}/gz")
+
+
+def test_a_slow_response_is_stopped(site: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(course_fetch, "MOST_SECONDS", 0.01)
+    Server.answers["/slow"] = (200, {"Content-Type": "text/plain"}, b"late")
+    Server.delays["/slow"] = 0.05
+    with pytest.raises(course_fetch.FetchError, match="too slow"):
+        _ = course_fetch.fetch_page(f"{site}/slow")
+
+
+def test_malformed_http_is_reported_without_server_text(site: str) -> None:
+    sentinel = "secret-server-banner"
+    Server.raw["/bad"] = f"NOT-HTTP {sentinel}\r\n\r\n".encode()
+    with pytest.raises(course_fetch.FetchError, match="not an HTTP answer") as caught:
+        _ = course_fetch.fetch_page(f"{site}/bad")
+    assert sentinel not in str(caught.value)
 
 
 def test_the_tool_stores_numbers_only_and_reports_dead_and_changed(

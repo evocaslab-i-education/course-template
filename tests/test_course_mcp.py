@@ -417,6 +417,21 @@ def test_a_progress_file_that_cannot_be_read_is_left_alone(root: Path, content: 
     assert file.read_text("utf-8") == content
 
 
+def test_an_oversized_progress_file_is_refused_and_left_alone(root: Path) -> None:
+    file = root / "build" / "course-progress.json"
+    file.parent.mkdir()
+    head = '{"format":"course-progress/2","events":[]}'
+    content = head + " " * course_mcp_tools.LARGEST_PROGRESS
+    _ = file.write_text(content, "utf-8")
+    size = file.stat().st_size
+    assert size > course_mcp_tools.LARGEST_PROGRESS
+    error, said = one(root, "submit_answer", block="one", question="string-move", picks=["moved"])
+    assert error is True
+    assert "The value is moved." not in said
+    assert file.stat().st_size == size
+    assert file.read_text("utf-8") == content
+
+
 @pytest.mark.parametrize("name", ["../one", "/etc", "one/../one", "nothing", ""])
 def test_only_a_declared_block_is_read(root: Path, name: str) -> None:
     assert one(root, "read_block", block=name)[0]

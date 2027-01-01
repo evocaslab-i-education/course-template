@@ -10,6 +10,9 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 - The content rules in `AGENTS.md` of a course say how to write a command that changes something, so that it does no
   harm in a wrong folder: a `pwd` check first, practice names of its own, a clean `git status` before a reset.
   **To do in an existing course:** `copier update`, then read the commands of your lessons once with that rule.
+- The list of code exercises on a block page shows each exercise's own number, the one `check <block>/<n>` takes. A
+  block with a task on the page only no longer counts over it (`B-270101-desk-exercise-numbers`).
+  **To do in an existing course:** `copier update`.
 - A course can use the course tool as a pinned package in place of its copy in `tools/`:
   `scripts/switch_engine.py <course> --commit <commit>` ([how](template/docs/engine.md),
   `B-261227-fewer-copied-scripts`). After the first run it needs no network.
@@ -53,7 +56,8 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 - `roadmap check|lock|site <file>`: one goal over several courses in one file (`roadmap/1`), built as a page that
   links to the blocks, the technology tree and the quizzes of each course.
 - `check` warns about a word that texts for learners avoid, with the better one (`tools/course_terms.yaml`). A course
-  adds words of its own or allows one with a reason under `terms` in `course.yaml`.
+  adds words of its own or allows one with a reason under `terms` in `course.yaml`. The list also covers common
+  Ukrainian slang and transliterations of professional terms.
 - The site has a new design. The first page shows the course, one button (start, or go on at the next block), what is
   due today and one path at a time as cards with their state; a block page has a list of contents, the place in the
   path, the blocks before and after, framed code with colours and a copy button, and its own look for the parts and

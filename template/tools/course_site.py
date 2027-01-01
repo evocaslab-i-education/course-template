@@ -638,7 +638,9 @@ def exercise_box(site: SiteBuild, node: Node, lang: str, files: dict[str, bytes]
         line = text.count("\n", 0, at.start()) + 1 if at else 1
         shown = html.escape(file)
         name, state = html.escape(item.name), say["exercise_open"]
-        start = f'<li data-n="{item.number}" data-file="{shown}" data-line="{line}">'
+        # `value`: a number may belong to a task on the page only, and the list would count over it.
+        place = f'data-file="{shown}" data-line="{line}"'
+        start = f'<li value="{item.number}" data-n="{item.number}" {place}>'
         what = f'<code>{name}</code>: <span class="state">{state}</span>'
         rows.append(f"{start}{what}<br><code>{shown}:{line}</code></li>")
     data = {

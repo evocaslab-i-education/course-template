@@ -1,0 +1,8 @@
+# This repo's path from commit to main as an Atlas model (docs/dev-flow.md). Hand-written.
+format: atlas/0
+workspace: dev-flow
+title: "course-template dev flow: tiers and checks"
+sources:
+  - {repo: evocaslab-i-education/course-template,path: ., model: docs/architecture/dev-flow/}
+imports: []
+exports: []
