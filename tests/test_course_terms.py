@@ -135,3 +135,13 @@ def test_json_names_the_file_and_the_line(root: Path) -> None:
 
 def test_the_list_of_all_courses_reads() -> None:
     assert len(course_terms.shared()) > len("a list")
+
+
+def test_slang_is_warned_and_longer_words_are_not(root: Path) -> None:
+    write(root, "uk.md", "# one\n\nЗадеплоїли білд, а юзер читає логи.\n\nБагато мереж і логіка.\n")
+    assert [warning.split(", write")[0] for warning in found(root)] == [
+        "blocks/one/uk.md:3: avoid «Задеплоїли»",
+        "blocks/one/uk.md:3: avoid «білд»",
+        "blocks/one/uk.md:3: avoid «логи»",
+        "blocks/one/uk.md:3: avoid «юзер»",
+    ]
