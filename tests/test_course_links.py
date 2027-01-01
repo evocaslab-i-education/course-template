@@ -822,3 +822,23 @@ def test_blocks_with_the_same_id_in_two_courses_are_different(
     change(root, "uses:\n", f"uses:\n  other: {{repo: acme/other, commit: {commit(other)}}}\n")
     course_sources.write_lock(root)
     assert errors_of(root) == []
+
+
+def test_a_public_link_that_is_not_https_is_dead_and_never_opened(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    urls = ("file:///etc/passwd", "http://example.org/p", "")
+    links = ", ".join(
+        f"{{ref: 'skill:P-{number}', title: {{uk: Про, en: About}}, visibility: public"
+        + (f", url: '{url}'}}" if url else "}")
+        for number, url in enumerate(urls)
+    )
+    write_course(tmp_path / "demo", manifest("demo", block("own", more=f", see: [{links}]")))
+    opened = MagicMock(side_effect=AssertionError("such a link is never opened"))
+    monkeypatch.setattr("urllib.request.urlopen", opened)
+    assert course_sources.dead_links(course_map.load(tmp_path / "demo")) == [
+        "a public link without a url: not https",
+        "file:///etc/passwd: not https",
+        "http://example.org/p: not https",
+    ]
+    opened.assert_not_called()

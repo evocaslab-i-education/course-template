@@ -432,6 +432,23 @@ def test_an_oversized_progress_file_is_refused_and_left_alone(root: Path) -> Non
     assert file.read_text("utf-8") == content
 
 
+def test_a_try_that_cannot_be_written_shows_no_answer(root: Path) -> None:
+    _ = (root / "build").write_text("a file, not a folder\n", "utf-8")
+    error, said = one(root, "submit_answer", block="one", question="string-move", picks=["moved"])
+    assert error is True
+    assert "could not be written" in said
+    assert "The value is moved." not in said
+
+
+def test_a_broken_file_gets_a_bare_error_and_the_server_goes_on(root: Path) -> None:
+    _ = (root / "blocks" / "one" / "en.md").write_bytes(b"# one\n\n\xff\xfe secret\n")
+    failed, listed = session(
+        root, [call(1, "read_block", block="one", lang="en"), request(2, "tools/list")]
+    )
+    assert failed["error"] == {"code": -32603, "message": "Internal error"}
+    assert listed["result"]["tools"]
+
+
 @pytest.mark.parametrize("name", ["../one", "/etc", "one/../one", "nothing", ""])
 def test_only_a_declared_block_is_read(root: Path, name: str) -> None:
     assert one(root, "read_block", block=name)[0]

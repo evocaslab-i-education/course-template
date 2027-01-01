@@ -446,6 +446,32 @@ test("the end of the token's time keeps the log for the next opening", async () 
   assert.deepStrictEqual(host.sent("ann").map((event) => event.block), ["demo/late"]);
 });
 
+test("a refusal that arrives after the token's time ran out is not a sign-out", async () => {
+  const host = server();
+  const { home, page } = await opened(host);
+  // The page's own request function passes the time while the request is on its way.
+  const { request } = host;
+  let inFlight = 0;
+  const late = home.open({
+    grant: page.kept.at(-1),
+    request: async (address, options) => {
+      if (address !== API) return request(address, options);
+      inFlight += 1;
+      home.pass(2000);
+      host.signedOut = true;
+      return request(address, options);
+    },
+  });
+  // One second before the end, as the session counts it (30 s before the token's own).
+  home.pass(3600 * 1000 - 30 * 1000 - 1000);
+  late.store.mark("demo/late", [], true);
+  await late.flush();
+  assert.strictEqual(inFlight, 1, "it was sent while the token still counted");
+  assert.strictEqual(late.state(), "expired");
+  assert.strictEqual(late.unsent(), 1);
+  assert.ok(home.all().includes("demo/late"), "the log stays");
+});
+
 test("offline events go later, without duplicates", async () => {
   const host = server();
   const { home, page } = await opened(host);
