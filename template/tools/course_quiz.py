@@ -699,8 +699,10 @@ def order_parts(question: Question, lang: str, render: Renderers) -> tuple[str, 
     mixed = sorted(
         every, key=lambda text: hashlib.sha256(f"{question.id}:{text}".encode()).digest()
     )
-    # A mix that happens to show the answer is turned by one.
-    if [text for text in mixed if text in question.lines] == question.lines:
+    # A mix that happens to show the answer is turned until it does not.
+    for _ in every:
+        if [text for text in mixed if text in question.lines] != question.lines:
+            break
         mixed = [*mixed[1:], mixed[0]]
     pool = "".join(f"<li>{one_line(text)}</li>" for text in mixed)
     right = "".join(f"<li>{one_line(text)}</li>" for text in question.lines)
