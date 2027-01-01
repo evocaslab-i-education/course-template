@@ -254,7 +254,8 @@ def test_a_passed_exercise_is_on_the_served_page(
         server.server_close()
     assert f'<meta name="course-results" content="{course_serve.RESULTS}">' in page
     assert 'data-block="demo/one"' in page
-    assert 'data-n="2" data-file="blocks/one/ex_numbers.py" data-line="6"' in page
+    # The list shows the exercise's own number, not its place in the list.
+    assert '<li value="2" data-n="2" data-file="blocks/one/ex_numbers.py" data-line="6">' in page
     assert "../../course_results.js" in page
     assert served["root"] == root.resolve().as_posix()
     assert [(event["q"], event["result"]) for event in served["events"]] == [
