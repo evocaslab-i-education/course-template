@@ -126,3 +126,7 @@ Code: [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your choice. Texts:
 
 Much of this repository is written with AI coding agents under the maintainer's direction. Changes pass the automated
 checks before they land; not every line is reviewed by a person. Working rules: [AGENTS.md](AGENTS.md).
+
+## Needs
+
+What it takes to run and work on this repo: [docs/needs.md](docs/needs.md), generated from `needs.yaml`.
