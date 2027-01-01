@@ -2,6 +2,7 @@
 
 import contextlib
 import json
+import socket
 import sys
 import threading
 import time
@@ -331,6 +332,21 @@ def test_malformed_http_is_reported_without_server_text(site: str) -> None:
     with pytest.raises(course_fetch.FetchError, match="not an HTTP answer") as caught:
         _ = course_fetch.fetch_page(f"{site}/bad")
     assert sentinel not in str(caught.value)
+
+
+def test_a_failed_connection_is_a_fetch_error_that_names_its_kind(
+    site: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # TLS to the plain-HTTP site.
+    monkeypatch.setattr(course_fetch, "addresses", lambda _host, _port: ["127.0.0.1"])
+    secure = site.replace("http://127.0.0.1", "https://stranger.example.org")
+    with pytest.raises(course_fetch.FetchError, match=r"^SSLError: "):
+        _ = course_fetch.fetch_page(f"{secure}/a")
+    # Bound and not listening: nobody answers there, and nobody else can take the port.
+    with socket.socket() as closed:
+        closed.bind(("127.0.0.1", 0))
+        with pytest.raises(course_fetch.FetchError, match=r"^ConnectionRefusedError: "):
+            _ = course_fetch.fetch_page(f"http://127.0.0.1:{closed.getsockname()[1]}/")
 
 
 def test_the_tool_stores_numbers_only_and_reports_dead_and_changed(
