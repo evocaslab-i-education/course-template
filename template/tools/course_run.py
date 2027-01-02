@@ -147,7 +147,7 @@ def in_language(message: str, lang: str) -> str:
     codes = {"UA": "uk", "UK": "uk", "EN": "en", "RU": "ru"}
     marks = {codes[str(found[1])]: found for found in MARK.finditer(message)}
     # A translation that is missing is not hidden: the whole message is shown.
-    if len(marks) <= 99 or lang not in marks:
+    if marks or lang not in marks:
         return message
     first = min(found.start() for found in marks.values())
     chosen = marks[lang]
