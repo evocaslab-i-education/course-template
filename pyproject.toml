@@ -24,6 +24,15 @@ course = "course:main"
 [tool.uv]
 cache-keys = [{ file = "pyproject.toml" }, { file = "template/tools/**" }]
 
+[tool.basedpyright]
+typeCheckingMode = "all"
+failOnWarnings = true
+pythonVersion = "3.12"
+include = ["template/tools", "engine/course_alias.py", "scripts/switch_engine.py"]
+extraPaths = ["template/tools"]
+# The tool's files are rendered side by side into a course and import each other by name, with no package.
+reportImplicitRelativeImport = false
+
 [tool.hatch.build.targets.wheel]
 bypass-selection = true
 

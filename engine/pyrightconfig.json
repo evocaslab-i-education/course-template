@@ -1,8 +1,0 @@
-{
-  "typeCheckingMode": "all",
-  "failOnWarnings": true,
-  "pythonVersion": "3.12",
-  "include": ["../template/tools", "course_alias.py", "../scripts/switch_engine.py"],
-  "extraPaths": ["../template/tools"],
-  "reportImplicitRelativeImport": false
-}
