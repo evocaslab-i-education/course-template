@@ -712,6 +712,7 @@ def test_boxes_of_the_drawing_do_not_overlap(tmp_path: Path) -> None:
 def test_an_edit_of_the_tool_rebuilds_the_command() -> None:
     root = Path(__file__).parent.parent
     project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
-    tools = {f"template/tools/{file.name}" for file in (root / "template/tools").glob("course*")}
+    files = (root / "template/tools").iterdir()
+    tools = {f"template/tools/{file.name}" for file in files if file.name != "__pycache__"}
     assert set(project["tool"]["hatch"]["build"]["targets"]["wheel"]["force-include"]) == tools
     assert {"file": "template/tools/**"} in project["tool"]["uv"]["cache-keys"]
