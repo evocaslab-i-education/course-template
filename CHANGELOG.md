@@ -7,6 +7,11 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- A learner can save a share file: "My progress" shows it whole (blocks, right or wrong, tries, week; no name, typed
+  text or time), and the site still sends nothing by itself. `course.py stops <folder>` reads such files and lists the
+  blocks, weakest first; under 5 learners it gives counts only ([how](template/docs/stops.md),
+  `B-270102-courses-show-where-learners-stop`).
+  **To do in an existing course:** `copier update`. A course with a word file of its own adds the part `share`.
 - `check` warns about five rules of a block that teaches, `course.py teaching` lists the blocks by score, and a
   `ready` lesson or practice needs a trial by a person in `blocks/<id>/trials.yaml`
   ([how](template/docs/teaching.md), `B-261227-courses-fable-review`).

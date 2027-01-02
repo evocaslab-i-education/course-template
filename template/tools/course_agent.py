@@ -43,6 +43,7 @@ Commands (all take --root DIR before the command, default: the current folder):
   answers                   warn about a shown code that solves an exercise
   mistakes [--right FILE]   warn about a wrong answer that passes or gets no reason
   teaching [COURSE...]      the blocks by the teaching rules they follow, lowest first
+  stops FOLDER [--json]     where learners stop, from the share files they gave
   architecture [--check]    docs/architecture/*.svg from its pictures.yaml
   translated LANG BLOCK...  these texts follow the source now (after comparing them)
   quiz --draft BLOCK        quiz.yaml from a block's self-check, with gaps to fill
