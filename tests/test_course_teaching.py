@@ -26,8 +26,8 @@ TRIAL = "format: trial/1\ntrials:\n  - date: 2027-01-31\n    finished: true\n   
 
 def make(tmp_path: Path, text: str = TEXT, *, status: str = "draft", extra: str = "") -> Path:
     root = tmp_path / "demo"
-    two = block("two", requires=["one"]).replace("status: draft", f"status: {status}")
-    write_course(root, manifest("demo", block("one"), two) + extra)
+    two = block("two", requires="one").replace("status: draft", f"status: {status}")
+    write_course(root, manifest("demo", block("one") + two, head=extra))
     folder = root / "blocks" / "two"
     for lang in ("uk", "en"):
         _ = (folder / f"{lang}.md").write_text(text, encoding="utf-8")

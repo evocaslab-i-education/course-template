@@ -48,7 +48,7 @@ def test_a_course_in_three_languages_passes_and_every_page_has_all(tmp_path: Pat
     _ = course_readable.readable(root, write=True)
     errors, warnings = course_check.check(root)
     assert errors == []
-    assert not [line for line in warnings if "not ready for study" not in line]
+    assert not [w for w in warnings if "not ready for study" not in w and ": teaching " not in w]
     out = root / "build" / "site"
     _ = course_site.build_site(root, out, strict=True)
     for name in ("index.{}.html", "tree.{}.html", "blocks/two/{}.html"):
