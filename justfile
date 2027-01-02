@@ -43,7 +43,7 @@ engine-check:
     uvx ruff@0.15.0 check --config engine/ruff.toml template/tools engine/course engine/course_alias.py scripts/switch_engine.py
     uvx ruff@0.15.0 format --config engine/ruff.toml --check template/tools engine/course engine/course_alias.py scripts/switch_engine.py
     uv run --no-project --with basedpyright==1.37.4 --with markdown-it-py --with pygments --with pytest \
-        --with pyyaml --with types-pygments --with types-pyyaml basedpyright --project engine/pyrightconfig.json
+        --with pyyaml --with types-pygments --with types-pyyaml basedpyright
 
 # The full gate: what CI runs.
 check: parse (architecture "--check") engine-check test install-check render
