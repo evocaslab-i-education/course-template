@@ -7,6 +7,12 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- `check` warns about five rules of a block that teaches, `course.py teaching` lists the blocks by score, and a
+  `ready` lesson or practice needs a trial by a person in `blocks/<id>/trials.yaml`
+  ([how](template/docs/teaching.md), `B-261227-courses-fable-review`).
+  **To do in an existing course:** `copier update`; for each block that is `ready` and untried, set `draft` or name
+  it in `course.yaml` under `teaching: {ready_without_trial: [<id>]}`. A course with a word file of its own adds
+  the part `teaching`.
 - `check` shows per language how often the right quiz choice is strictly the longest and strictly the shortest, and
   warns at 50 % or more with 20 questions or more, naming the worst ones. A course can make it an error with
   `quiz_length: {fail: true}`. The authoring rule is in `docs/quiz.md`: the choices of one question have similar length

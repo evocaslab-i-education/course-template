@@ -583,11 +583,17 @@ def test_check_names_what_a_ready_block_lacks(root: Path) -> None:
     )
     # The exercises of this course are only in the code: test_course_readers.py.
     told = [f"two/{lang}.md: the task of exercise 1, 2 is not on the page, only in the code" for lang in ("uk", "en")]
-    assert course_check.check(root) == ([], [lacks, *told])
+
+    def found() -> tuple[list[str], list[str]]:
+        errors, warnings = course_check.check(root)
+        return errors, [w for w in warnings if ": teaching " not in w]
+
+    untried = "ready, but no person has finished it in a trial (trials.yaml)"
+    assert found() == ([], [lacks, *told])
     change(root, "status: draft", "status: ready")
-    assert course_check.check(root) == ([lacks], told)
+    assert found() == ([lacks, f"one: {untried}", f"two: {untried}"], told)
     change(root, "status: ready", "status: stub")
-    assert course_check.check(root) == ([], told)
+    assert found() == ([], told)
 
 
 @pytest.mark.parametrize(

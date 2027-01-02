@@ -471,3 +471,8 @@ readable:
   about: 'about {minutes} minutes'
   unmeasured: 'the total time has not been measured'
   class: 'You may use them in your own class, also shortened or translated: name {authors}, link to the course and to {licence}, and say what you changed.'
+teaching:
+  recall: 'From memory'
+  turn: 'Your turn'
+  guess: 'Guess first'
+  goal: 'No recipe'

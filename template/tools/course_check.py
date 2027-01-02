@@ -50,6 +50,7 @@ from course_simple import simple_problems, simple_warnings
 from course_steps import steps_problems
 from course_study import local_files, missing_for_ready, study_problems
 from course_tasks import task_problems
+from course_teaching import teaching_warnings, trial_findings
 from course_terms import term_problems
 from course_translations import translation_problems
 
@@ -526,6 +527,7 @@ def check(root: Path) -> tuple[list[str], list[str]]:
     stale, uncompared = architecture(root, compare=True)
     order = order_problems(courses)[1] + gap_warnings(courses)
     timeless, waiting = time_problems(root, courses)
+    untried, unlisted = trial_findings(root, courses[""])
     return (
         catalogue_problems(courses)
         + name_problems(root, courses)
@@ -537,6 +539,7 @@ def check(root: Path) -> tuple[list[str], list[str]]:
         + failed
         + stale
         + unreadable
+        + untried
         + lengths.errors,
         order
         + nameless
@@ -548,5 +551,7 @@ def check(root: Path) -> tuple[list[str], list[str]]:
         + to_run
         + undrawable
         + uncompared
+        + unlisted
+        + teaching_warnings(root, courses[""])
         + lengths.warnings,
     )

@@ -59,7 +59,8 @@ def root(tmp_path: Path) -> Path:
 def test_a_course_with_an_optional_block_passes(root: Path) -> None:
     errors, warnings = course_check.check(root)
     assert errors == []
-    assert not [line for line in warnings if "not ready for study" not in line and "no `skills`" not in line]
+    expected = ("not ready for study", "no `skills`", ": teaching ")
+    assert not [w for w in warnings if not any(part in w for part in expected)]
 
 
 @pytest.mark.parametrize(

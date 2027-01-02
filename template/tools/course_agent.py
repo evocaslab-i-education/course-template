@@ -18,6 +18,7 @@ from course_map import LOCK_NAME, load_all
 from course_optional import order_problems
 from course_readers import reader_warnings
 from course_rounds import gap_warnings
+from course_teaching import teaching_warnings, trial_findings
 from course_terms import term_problems
 
 if TYPE_CHECKING:
@@ -41,6 +42,7 @@ Commands (all take --root DIR before the command, default: the current folder):
   samples                   run the lessons' samples, compare with the shown output
   answers                   warn about a shown code that solves an exercise
   mistakes [--right FILE]   warn about a wrong answer that passes or gets no reason
+  teaching [COURSE...]      the blocks by the teaching rules they follow, lowest first
   architecture [--check]    docs/architecture/*.svg from its pictures.yaml
   translated LANG BLOCK...  these texts follow the source now (after comparing them)
   quiz --draft BLOCK        quiz.yaml from a block's self-check, with gaps to fill
@@ -60,8 +62,9 @@ check --json prints one object on stdout:
                   "line": int | null, "message": str}}]}}
 code: load (a file cannot be read), course (course.yaml entries), skill (names of skills),
 order (order of a path), block (the files of a block), words (a word that texts for learners avoid,
-and the course's own list under `terms`), quiz (the length of the quiz choices shows the right one,
-setting `quiz_length`). `file` and `line` are null where not known.
+and the course's own list under `terms`), teaching (the five rules and the trials), quiz (the
+length of the quiz choices shows the right one, setting `quiz_length`).
+`file` and `line` are null where not known.
 
 Helping a learner: explain and give hints; do not write an exercise's solution.
 """
@@ -84,7 +87,7 @@ def place(root: Path, code: str, message: str) -> tuple[str | None, int | None]:
     if code == "words" and (word := re.match(r"(?P<file>[\w./-]+):(?P<line>\d+): ", message)):
         return word["file"], int(word["line"])
     about_course = message.startswith(f"{COURSE_FILE}: ")
-    if code != "block" or about_course:
+    if code not in {"block", "teaching"} or about_course:
         # A `quiz` message about the lengths names questions of several blocks: no one file.
         return (None if code == "quiz" and not about_course else COURSE_FILE), None
     found = PLACE.match(message)
@@ -136,6 +139,10 @@ def findings(root: Path) -> list[Finding]:
             },
             "block": {*files[0], *files[1], *reader_warnings(root, courses)},
             "words": {message for part in term_problems(root, courses[""]) for message in part},
+            "teaching": {
+                *teaching_warnings(root, courses[""]),
+                *(message for part in trial_findings(root, courses[""]) for message in part),
+            },
         }
     except broken as error:
         return [unreadable(error)]
