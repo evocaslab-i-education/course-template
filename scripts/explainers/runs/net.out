@@ -41,13 +41,13 @@ example.com.		245	IN	A	172.66.147.243
 *   Certificate level 3: Public key type EC/secp384r1 (384/192 Bits/secBits), signed using ecdsa-with-SHA384
 *   subjectAltName: "example.com" matches cert's "example.com"
 * SSL certificate verified via OpenSSL.
-* Established connection to example.com (172.66.147.243 port 443) 
+* Established connection to example.com (172.66.147.243 port 443)
 * using HTTP/1.x
 > GET / HTTP/1.1
 > Host: example.com
 > User-Agent: curl/8.18.0
 > Accept: */*
-> 
+>
 * Request completely sent off
 * TLSv1.3 (IN), TLS handshake, Newsession Ticket (4):
 * TLSv1.3 (IN), TLS handshake, Newsession Ticket (4):
@@ -64,7 +64,7 @@ example.com.		245	IN	A	172.66.147.243
 < cf-cache-status: HIT
 < CF-RAY: a703789fae184953-FRA
 < alt-svc: h3=":443"; ma=86400
-< 
+<
 * Connection #0 to host example.com:443 left intact
 dns 0.003165
 tcp 1.082985
