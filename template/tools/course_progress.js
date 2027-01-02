@@ -486,6 +486,12 @@
   };
 
   box.querySelector(".export").addEventListener("click", download);
+  // course_share.js comes with the first press.
+  box.querySelector(".show").onclick = () => {
+    const script = document.createElement("script");
+    script.src = new URL("course_share.js", src).href;
+    document.head.append(script);
+  };
   const file = box.querySelector('input[type="file"]');
   file.addEventListener("change", async () => {
     const [chosen] = file.files;

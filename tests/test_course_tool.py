@@ -48,7 +48,7 @@ def edit(root: Path, old: str, new: str) -> None:
 def test_a_valid_course_has_no_errors(root: Path) -> None:
     errors, warnings = course_check.check(root)
     assert errors == []
-    assert all("not ready for study without AI" in warning for warning in warnings)
+    assert all("not ready for study without AI" in w or ": teaching " in w for w in warnings)
 
 
 @pytest.mark.parametrize(

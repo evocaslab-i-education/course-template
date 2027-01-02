@@ -91,7 +91,7 @@ def test_a_new_language_needs_only_files_and_one_list_entry(root: Path, words: P
     add_language(root, words)
     errors, warnings = course_check.check(root)
     assert errors == []
-    assert not [line for line in warnings if "not ready for study" not in line]
+    assert not [w for w in warnings if "not ready for study" not in w and ": teaching " not in w]
     out = root / "build" / "site"
     _ = course_site.build_site(root, out, strict=True)
     pages = [*out.rglob("*zz.html"), *out.rglob("pack.zz.md")]

@@ -50,6 +50,14 @@ GAP = "TODO"
 WARM_QUESTIONS = 3
 # A right choice this much longer than every wrong one gives itself away.
 CLEARLY_LONGER = 1.3
+# `quiz_length` in course.yaml. The share of right choices that are strictly longest (or shortest)
+# has to stay under the limit, in percent; `fail` turns a warning into an error.
+LENGTH_KEYS = {"limit", "fail"}
+LENGTH_LIMIT = 50
+# With fewer counted questions the shares are only shown.
+FEWEST_COUNTED = 20
+# How many questions a message about the length names, the largest difference first.
+NAMED_QUESTIONS = 10
 LANGUAGE = re.compile(r"[a-z]{2}")
 # The files of a block that are code.
 CODE_FILES = {".py", ".rs", ".sh", ".ps1", ".sql"}
@@ -568,6 +576,112 @@ def longest_is_right(question: Question, lang: str) -> bool:
     right = [len(one.text[lang]) for one in question.choices if one.correct]
     wrong = [len(one.text[lang]) for one in question.choices if not one.correct]
     return bool(right and wrong) and max(right) > CLEARLY_LONGER * max(wrong)
+
+
+class LengthCheck(NamedTuple):
+    """What the lengths of the choices of a whole course give away."""
+
+    errors: list[str]
+    warnings: list[str]
+    # The two shares of each language, over or under the limit.
+    shares: list[str]
+
+
+class Lengths(NamedTuple):
+    """The counted questions of one language."""
+
+    counted: int
+    # By how many characters the right choice is longer (shorter) than every wrong one, and where.
+    longest: list[tuple[int, str]]
+    shortest: list[tuple[int, str]]
+
+
+def length_setting(value: object) -> tuple[int, bool, list[str]]:
+    """Return the limit, whether to fail and what is wrong, from `quiz_length` of course.yaml."""
+    given: object = {} if value is None else value
+    values = cast("dict[str, object]", given) if isinstance(given, dict) else {}
+    limit, fail = values.get("limit", LENGTH_LIMIT), values.get("fail", False)
+    if (
+        isinstance(given, dict)
+        and values.keys() <= LENGTH_KEYS
+        and isinstance(limit, int)
+        and not isinstance(limit, bool)
+        and 1 <= limit <= 100  # noqa: PLR2004
+        and isinstance(fail, bool)
+    ):
+        return limit, fail, []
+    hint = "it holds `limit` (a number from 1 to 100) and `fail` (true or false)"
+    return LENGTH_LIMIT, False, [f"course.yaml: quiz_length: {hint}"]
+
+
+def choice_lengths(quizzes: list[tuple[str, Quiz]], lang: str) -> Lengths:
+    """Count the questions with exactly one right choice and a text in every choice."""
+    counted = 0
+    longest: list[tuple[int, str]] = []
+    shortest: list[tuple[int, str]] = []
+    for name, quiz in quizzes:
+        for question in quiz.questions:
+            sizes = [(len(one.text.get(lang, "").strip()), one.correct) for one in question.choices]
+            right = [size for size, correct in sizes if correct]
+            wrong = [size for size, correct in sizes if not correct]
+            every_text = all(size for size, _ in sizes)
+            if question.type != "choice" or len(right) != 1 or not wrong or not every_text:
+                continue
+            counted += 1
+            where = f"{name}/{question.id}"
+            if right[0] > max(wrong):
+                longest.append((right[0] - max(wrong), where))
+            if right[0] < min(wrong):
+                shortest.append((min(wrong) - right[0], where))
+    return Lengths(counted, longest, shortest)
+
+
+def worst(found: list[tuple[int, str]]) -> str:
+    """Name the questions with the largest difference of length first."""
+    ordered = sorted(found, key=lambda one: (-one[0], one[1]))
+    named = ", ".join(f"{where} ({by})" for by, where in ordered[:NAMED_QUESTIONS])
+    rest = len(ordered) - NAMED_QUESTIONS
+    return f"{named} and {rest} more" if rest > 0 else named
+
+
+def length_check(
+    files: list[tuple[str, dict[str, bytes]]], languages: list[str], setting: object
+) -> LengthCheck:
+    """Check over all quizzes of a course that length does not show the right choice."""
+    limit, fail, errors = length_setting(setting)
+    warnings: list[str] = []
+    shares: list[str] = []
+    read = [
+        (name, parse_quiz(of[QUIZ_FILE], languages)[0]) for name, of in files if QUIZ_FILE in of
+    ]
+    # A broken file has its problems already.
+    quizzes = [(name, quiz) for name, quiz in read if quiz is not None]
+    for lang in languages:
+        counted, longest, shortest = choice_lengths(quizzes, lang)
+        if not counted:
+            continue
+        # Whole percents, rounded down: what is shown is at the limit only when the share is.
+        percent = [len(found) * 100 // counted for found in (longest, shortest)]
+        few = counted < FEWEST_COUNTED
+        note = f" (under {FEWEST_COUNTED}: report only)" if few else ""
+        line = (
+            f"quiz lengths: {lang}: the right choice is strictly longest in {percent[0]} %"
+            f" and strictly shortest in {percent[1]} % of {counted} questions{note}"
+        )
+        shares.append(line)
+        if few:
+            continue
+        kinds = ("longest", "shortest")
+        for kind, found, share in zip(kinds, (longest, shortest), percent, strict=True):
+            if share >= limit:
+                message = (
+                    f"quiz lengths: {lang}: the right choice is strictly {kind} in {len(found)}"
+                    f" of {counted} questions ({share} %, it has to be under {limit} %). Give the"
+                    " choices of a question similar length and detail, never pad the right one."
+                    f" Largest difference in characters first: {worst(found)}"
+                )
+                (errors if fail else warnings).append(message)
+    return LengthCheck(errors, warnings, shares)
 
 
 def holds_code(files: dict[str, bytes], languages: list[str]) -> bool:

@@ -287,6 +287,15 @@ progress:
   live-delete: Delete
   live-refused: The learning system takes no more of your answers. New ones are kept only here; export them.
   live-cleared: Your marks are taken back. Your answers stay in the learning system.
+share:
+  about: 'You can give the authors of the course, or your teacher, a short file that shows where learners
+    stop. It lists blocks and questions of this course, right or wrong, the number of tries, the week, and
+    what you chose in a wrong first answer. It has no name, nothing you typed and no time of day. The site
+    sends nothing by itself: you read the whole file, save it and pass it on yourself.'
+  show: Show what I can share
+  save: Save this file
+  empty: There is nothing to share yet. Answer a quiz or mark a block as done.
+  saved: Saved. It goes nowhere until you pass it on.
 tree:
   tree: Technology tree
   intro: 'What opens what: a block becomes available when all the blocks it needs are done. This is
@@ -471,3 +480,8 @@ readable:
   about: 'about {minutes} minutes'
   unmeasured: 'the total time has not been measured'
   class: 'You may use them in your own class, also shortened or translated: name {authors}, link to the course and to {licence}, and say what you changed.'
+teaching:
+  recall: 'From memory'
+  turn: 'Your turn'
+  guess: 'Guess first'
+  goal: 'No recipe'

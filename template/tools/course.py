@@ -15,6 +15,7 @@ Usage:
     course.py samples [--root DIR]        run the lessons' samples, compare with the shown output
     course.py answers [--root DIR]        warn about a shown code that solves an exercise
     course.py mistakes [--right FILE]     warn about a wrong answer that passes or gets no reason
+    course.py stops FOLDER [--json]       where learners stop, from their share files
     course.py site [--root DIR] [--out D] static HTML in build/site, one tree per language
     course.py pack [BLOCK | --path ID]    study packs for an AI tutor, in build/packs
     course.py architecture [--check]      draw docs/architecture from its pictures.yaml
@@ -51,7 +52,7 @@ from pathlib import Path
 from course_agent import AGENT_HELP, check_json
 from course_answers import shown_answers
 from course_architecture import architecture
-from course_check import check
+from course_check import check, quiz_lengths
 from course_feedback import repository
 from course_fixes import fix_problems
 from course_map import LOCK_NAME, load, load_all
@@ -73,8 +74,10 @@ from course_serve import DEFAULT_PORT, serve
 from course_simple import nothing_to_try
 from course_site import build_site
 from course_sources import dead_courses, dead_links, git_bytes, lock_is_current, pin, write_lock
+from course_stops import report_stops
 from course_study import Wanted, local_files, write_packs
 from course_tasks import run_task
+from course_teaching import table
 from course_translations import record_translation
 from course_tutor import DEFAULT_URL, Tutor, model_address
 
@@ -117,7 +120,7 @@ def changelog(root: Path, tag: str, since: str) -> str:
 
 
 # The commands that `run_tool` runs.
-TOOL_COMMANDS = {"pack", "quiz", "serve", "mcp", "next", "hint", "roadmap", "task"}
+TOOL_COMMANDS = {"pack", "quiz", "serve", "mcp", "next", "hint", "roadmap", "task", "stops"}
 
 
 class Arguments(argparse.Namespace):
@@ -153,6 +156,8 @@ class Arguments(argparse.Namespace):
     online: bool = False
     file: Path = Path()
     right: Path | None = None
+    folder: Path = Path()
+    others: tuple[Path, ...] | list[Path] = ()
     names: tuple[str, ...] | list[str] = ()
 
 
@@ -308,6 +313,11 @@ def add_checks(add: Callable[..., argparse.ArgumentParser]) -> None:
     _ = wrong.add_argument(
         "--right", type=Path, metavar="FILE", help="try right answers instead: all must pass"
     )
+    ranked = add("teaching", help="the blocks by the teaching rules they follow, lowest first")
+    _ = ranked.add_argument("others", nargs="*", type=Path, help="more course folders")
+    stopped = add("stops", help="where learners stop, from a folder of share files")
+    _ = stopped.add_argument("folder", type=Path, help="the folder with the share files")
+    _ = stopped.add_argument("--json", action="store_true", help="print the rows as JSON")
     drawing = add("architecture", help="draw docs/architecture")
     _ = drawing.add_argument(
         "--check", dest="compare", action="store_true", help="compare, write nothing"
@@ -356,7 +366,9 @@ def run_mcp(args: Arguments) -> int:
 
 
 def run_block_tool(args: Arguments) -> int:
-    """Draft a quiz, or check the answers of an exercise of the page."""
+    """Draft a quiz, check the answers of an exercise of the page, or read share files."""
+    if args.command == "stops":
+        return report_stops(args.root, args.folder, as_json=args.json)
     if args.command == "quiz":
         return run_draft(args.root, args.draft)
     return run_task(args.root, args.exercise, args.lang, args.answers, told=(args.why, args.start))
@@ -379,7 +391,7 @@ def run_tool(args: Arguments) -> int:
         return run_roadmap(args)
     if args.command == "pack":
         return run_pack(args)
-    if args.command in {"quiz", "task"}:
+    if args.command in {"quiz", "task", "stops"}:
         return run_block_tool(args)
     if args.command == "mcp":
         return run_mcp(args)
@@ -515,13 +527,16 @@ def run_check(args: Arguments) -> int:
         return run_architecture(args.root, compare=args.compare)
     if args.command in {"fixes", "samples", "answers", "mistakes"}:
         return run_code(args)
-    if args.command == "agent-help":
-        print(AGENT_HELP, end="")
+    if args.command in {"agent-help", "teaching"}:
+        listing = args.command == "teaching"
+        print(table([args.root, *args.others]) if listing else AGENT_HELP, end="")
         return 0
     if args.json:
         return check_json(args.root)
     errors, warnings = check(args.root)
     warnings += nothing_to_try(args.root)
+    for line in quiz_lengths(args.root, load_all(args.root)[""]).shares:
+        print(line, file=sys.stderr)
     for warning in warnings:
         print(f"warning: {warning}", file=sys.stderr)
     return report(errors, f"course check: {len(errors)} errors, {len(warnings)} warnings")
