@@ -426,7 +426,7 @@ def share_box(lang: str) -> str:
     say = words("share", lang)
     return (
         f'<div class="share" data-empty="{html.escape(say["empty"])}"'
-        f' data-saved="{html.escape(say["saved"])}" hidden>\n<p data-private>{say["about"]}</p>\n'
+        f' data-saved="{html.escape(say["saved"])}">\n<p data-private>{say["about"]}</p>\n'
         f'<p><button type="button" class="ui-chip show">{say["show"]}</button></p>\n'
         '<div class="shown" hidden><pre tabindex="0"></pre>\n'
         f'<p><button type="button" class="ui-chip save">{say["save"]}</button></p></div>\n'

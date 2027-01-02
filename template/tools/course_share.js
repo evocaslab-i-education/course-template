@@ -111,6 +111,8 @@
   const shown = box.querySelector(".shown");
   const status = box.querySelector('[role="status"]');
   const file = shown.querySelector("pre");
+  // Styled here: a page does not pay for it before.
+  Object.assign(file.style, { maxHeight: "20rem", overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere" });
 
   const draw = () => {
     const share = shareOf(progress.events(), course, window.courseBlocks ?? [], window.courseQuizzed ?? []);
@@ -118,7 +120,8 @@
     shown.hidden = !share;
     status.textContent = share ? "" : say.empty;
   };
-  show.addEventListener("click", draw);
+  // In place of the loader of course_progress.js.
+  show.onclick = draw;
   // What is saved is what is shown.
   shown.querySelector(".save").addEventListener("click", () => {
     const link = document.createElement("a");
