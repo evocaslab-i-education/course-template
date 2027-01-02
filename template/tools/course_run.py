@@ -34,7 +34,7 @@ if TYPE_CHECKING:
 TOOL = "uv run --script tools/course.py"
 # How much newer than course.yaml a file must be to count as saved by the learner, not by git.
 EDITED = 5.0
-LONGEST_MESSAGE = 1000
+LONGEST_MESSAGE = 200
 # A message of a test in several languages: `UA: <text> EN: <text> RU: <text>`, in any order.
 MARK = re.compile("(?<![\\w./-])(UA|UK|EN|RU)[ \t]*[:\uff1a]")
 # What may stand between the two halves: a slash, a bar, a semicolon or a dash.
@@ -147,7 +147,7 @@ def in_language(message: str, lang: str) -> str:
     codes = {"UA": "uk", "UK": "uk", "EN": "en", "RU": "ru"}
     marks = {codes[str(found[1])]: found for found in MARK.finditer(message)}
     # A translation that is missing is not hidden: the whole message is shown.
-    if len(marks) <= 1 or lang not in marks:
+    if len(marks) <= 99 or lang not in marks:
         return message
     first = min(found.start() for found in marks.values())
     chosen = marks[lang]
@@ -269,7 +269,7 @@ class Work:
             raise SystemExit(message)
         self.say = words("run", self.lang)
         # What the commands in an answer end with, so that the next one speaks the same language.
-        self.flag = f" --lang {lang}" if lang else ""
+        self.flag = ""
         self.unsaved = ""
 
     def told(self, key: str, *, exercise: str = "", ref: str = "") -> str:
