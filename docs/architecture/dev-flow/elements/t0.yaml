@@ -3,4 +3,4 @@ kind: component
 name: "T0 commit"
 tags: [tier]
 lane: Commit
-description: "Pre-commit hooks on the changed files, the flow check dev-flow included. Blocks the commit."
+description: "Pre-commit hooks on the changed files, the flow check dev-flow and the whitespace fixers of autofix included. Blocks the commit."
