@@ -231,6 +231,8 @@ class Course(TypedDict):
     uses: NotRequired[dict[str, Source]]
     # Words this course adds to the avoided ones or allows: course_terms.py reads and checks it.
     terms: NotRequired[object]
+    # `limit` and `fail` of the check of the quiz choices' length: course_quiz.py reads it.
+    quiz_length: NotRequired[object]
     # The name of each skill of `provides`, per language.
     skills: NotRequired[dict[str, dict[str, str]]]
     # Words in code that show a skill, beside the capitals of its name: course_readers.py.

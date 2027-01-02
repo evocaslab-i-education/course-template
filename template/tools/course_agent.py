@@ -7,7 +7,13 @@ import re
 from typing import TYPE_CHECKING, TypedDict
 
 import yaml
-from course_check import catalogue_problems, check, file_problems, skill_problems
+from course_check import (
+    catalogue_problems,
+    check,
+    file_problems,
+    quiz_lengths,
+    skill_problems,
+)
 from course_map import LOCK_NAME, load_all
 from course_optional import order_problems
 from course_readers import reader_warnings
@@ -56,7 +62,8 @@ check --json prints one object on stdout:
                   "line": int | null, "message": str}}]}}
 code: load (a file cannot be read), course (course.yaml entries), skill (names of skills),
 order (order of a path), block (the files of a block), words (a word that texts for learners avoid,
-and the course's own list under `terms`), teaching (the five rules and the trials).
+and the course's own list under `terms`), teaching (the five rules and the trials), quiz (the
+length of the quiz choices shows the right one, setting `quiz_length`).
 `file` and `line` are null where not known.
 
 Helping a learner: explain and give hints; do not write an exercise's solution.
@@ -79,8 +86,10 @@ def place(root: Path, code: str, message: str) -> tuple[str | None, int | None]:
         return LOCK_NAME, None
     if code == "words" and (word := re.match(r"(?P<file>[\w./-]+):(?P<line>\d+): ", message)):
         return word["file"], int(word["line"])
-    if code not in {"block", "teaching"} or message.startswith(f"{COURSE_FILE}: "):
-        return COURSE_FILE, None
+    about_course = message.startswith(f"{COURSE_FILE}: ")
+    if code not in {"block", "teaching"} or about_course:
+        # A `quiz` message about the lengths names questions of several blocks: no one file.
+        return (None if code == "quiz" and not about_course else COURSE_FILE), None
     found = PLACE.match(message)
     if found is None:
         return None, None
@@ -117,7 +126,9 @@ def findings(root: Path) -> list[Finding]:
         courses = load_all(root)
         files = file_problems(root, courses)
         skills = skill_problems(courses[""])
+        lengths = quiz_lengths(root, courses[""])
         groups = {
+            "quiz": {*lengths.errors, *lengths.warnings},
             # the catalogue's list holds the path order errors too, which belong to "order"
             "course": set(catalogue_problems(courses)) - set(order_problems(courses)[0]),
             "skill": {*skills[0], *skills[1]},
