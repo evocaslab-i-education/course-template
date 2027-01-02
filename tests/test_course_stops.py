@@ -131,4 +131,7 @@ def test_every_page_can_show_what_it_shares(tmp_path: Path) -> None:
     logged = [one for one in pages if 'id="progress"' in one]
     assert logged and all('<div class="share"' in one for one in logged)
     assert any("sends nothing by itself" in one for one in logged)
+    # course_progress.js writes to the first such line of the box: not one of the share part.
+    boxes = [one.partition('<div class="share"')[2].partition("</details>")[0] for one in logged]
+    assert all(box and 'role="status"' not in box for box in boxes)
     assert (tmp_path / "site" / "course_share.js").is_file()

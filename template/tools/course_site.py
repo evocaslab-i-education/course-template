@@ -430,7 +430,7 @@ def share_box(lang: str) -> str:
         f'<p><button type="button" class="ui-chip show">{say["show"]}</button></p>\n'
         '<div class="shown" hidden><pre tabindex="0"></pre>\n'
         f'<p><button type="button" class="ui-chip save">{say["save"]}</button></p></div>\n'
-        '<p role="status"></p>\n</div>\n'
+        "<p><output></output></p>\n</div>\n"
     )
 
 

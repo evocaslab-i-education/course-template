@@ -109,7 +109,7 @@
   const course = document.body.dataset.course;
   const show = box.querySelector(".show");
   const shown = box.querySelector(".shown");
-  const status = box.querySelector('[role="status"]');
+  const status = box.querySelector("output");
   const file = shown.querySelector("pre");
   // Styled here: a page does not pay for it before.
   Object.assign(file.style, { maxHeight: "20rem", overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere" });
