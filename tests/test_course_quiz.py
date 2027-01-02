@@ -107,7 +107,8 @@ def asked(count: int, right: str, wrong: str, first: int = 0) -> str:
     """Return questions with one right and one wrong choice, the same text in both languages."""
     return "".join(
         f"  - id: q{at}\n"
-        f"    prompt: {{en: Which?, uk: Що?}}\n"
+        # Quoted: a bare `?` ends a plain value inside `{...}`.
+        f'    prompt: {{en: "Which?", uk: "Що?"}}\n'
         f"    choices:\n"
         f"      - {{id: a, correct: true, text: {{en: {right}, uk: {right}}}, why: {{en: y, uk: y}}}}\n"
         f"      - {{id: b, text: {{en: {wrong}, uk: {wrong}}}, why: {{en: n, uk: n}}}}\n"
@@ -121,6 +122,8 @@ def lengths(tmp_path: Path, questions: str, setting: str = "") -> tuple[list[str
     file = root / "course.yaml"
     _ = file.write_text(file.read_text(encoding="utf-8") + setting, "utf-8")
     errors, warnings = course_check.check(root)
+    # A quiz that does not parse is not counted, and every share would be empty.
+    assert not [one for one in errors if "quiz.yaml" in one], errors
     return (
         [one for one in errors if "quiz lengths" in one or "quiz_length" in one],
         [one for one in warnings if "quiz lengths" in one],
@@ -128,7 +131,11 @@ def lengths(tmp_path: Path, questions: str, setting: str = "") -> tuple[list[str
 
 
 BIASED = asked(19, "four", "sixsix") + asked(1, "a", "a long wrong one", first=19)
-FAIR = asked(8, "four", "sixsix") + asked(8, "sixsix", "four") + asked(4, "same", "size")
+FAIR = (
+    asked(8, "four", "sixsix")
+    + asked(8, "sixsix", "four", first=8)
+    + asked(4, "same", "size", first=16)
+)
 
 
 def test_a_biased_quiz_is_a_warning_with_the_largest_difference_first(tmp_path: Path) -> None:
@@ -174,6 +181,7 @@ def test_a_small_quiz_is_only_reported(tmp_path: Path) -> None:
 def test_two_right_choices_are_not_counted(tmp_path: Path) -> None:
     both = asked(1, "four", "sixsix").replace("{id: b, ", "{id: b, correct: true, ")
     root = make(tmp_path, f"format: quiz/1\nquestions:\n{both}")
+    assert quiz_errors(root) == []
     assert course_check.quiz_lengths(root, course_check.load_all(root)[""]).shares == []
 
 
