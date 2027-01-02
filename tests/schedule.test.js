@@ -6,6 +6,7 @@ const assert = require("node:assert");
 const path = require("node:path");
 const schedule = require(path.join(__dirname, "..", "template", "tools", "course_schedule.js"));
 const vectors = require("./vectors/schedule.json");
+const { unfinished, withPage } = require(path.join(__dirname, "..", "template", "tools", "course_home.js"));
 
 const dayAfter = (day, count) => new Date(Date.parse(`${day}T00:00:00Z`) + count * 864e5).toISOString().slice(0, 10);
 let made = 0;
@@ -18,6 +19,26 @@ const question = (block, id, rev = 1, was = []) => ({
   names: [block, ...was].map((name) => `${name}#${id}`),
   rev,
   block,
+});
+
+test("a failed exercise comes back from the next day, until it passes", () => {
+  const blocks = [{ names: ["c/a", "c/old"] }];
+  const check = (q, day, result) => ({ ...event(q, day, result), type: "exercise" });
+  const events = [
+    check("c/old#exercise-1", "2026-01-01", "wrong"),
+    check("c/a#exercise-2", "2026-01-01", "wrong"),
+    check("c/a#exercise-2", "2026-01-02", "right"),
+    check("c/a#exercise-3", "2026-01-09", "wrong"),
+    check("c/gone#exercise-1", "2026-01-01", "wrong"),
+  ];
+  const waiting = (today) => unfinished(blocks, events, today).map((one) => one.number);
+  assert.deepStrictEqual(waiting("2026-01-09"), ["1"]);
+  assert.deepStrictEqual(waiting("2026-01-10"), ["1", "3"]);
+});
+
+test("a block of a course that is not public yet is not offered: it has no page", () => {
+  const blocks = [{ names: ["c/a"], url: "blocks/a/en.html" }, { names: ["d/closed"], url: "" }];
+  assert.deepStrictEqual(withPage(blocks).map((one) => one.names[0]), ["c/a"]);
 });
 
 test("the shared vectors of the ladder", () => {

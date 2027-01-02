@@ -1,0 +1,11 @@
+# The lint of the course tool: the rules a rendered course applies to its copy, so the tool keeps them
+# when courses no longer hold a copy (`just engine-check`).
+line-length = 100
+target-version = "py312"
+
+[lint]
+select = ["ALL"]
+ignore = ["D1", "D203", "D213", "COM812", "ISC001", "T201", "CPY001", "ERA001", "INP001"]
+
+[lint.pydocstyle]
+convention = "google"

@@ -1,0 +1,15 @@
+# An example for a data course: five different numbers, so the median is one of them.
+format: task/1
+kind: text
+title: {uk: "Медіана", en: "The median"}
+prompt: {uk: "Пʼять замірів: {times}.", en: "Five measurements: {times}."}
+data:
+  times: {count: 5, from: 10, to: 40}
+calc:
+  middle: {op: median, of: times}
+lines:
+  - id: median
+    text: {uk: "Яка медіана?", en: "What is the median?"}
+    answer: ["{middle}"]
+    hint: {uk: "Спершу розставте числа за зростанням.", en: "Put the numbers in order first."}
+    why: {uk: "Медіана стоїть посередині впорядкованого ряду.", en: "The median stands in the middle of the ordered row."}

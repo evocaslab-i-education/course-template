@@ -6,16 +6,19 @@
 
 ## Як запустити
 
+{% if owner %}Виконуйте їх у теці курсу. Як її отримати: [Start here](https://github.com/{{ owner }}/{{ name }}#start-here).{% else %}Виконуйте їх у теці курсу, де лежить `course.yaml`; як її налаштувати, сказано в `README.md`.{% endif %}
+
 ```bash
 {% if toolchain == 'python' %}uv run python blocks/intro/ex_hello.py
-uv run pytest blocks/intro
+uv run pytest blocks/intro/test_ex_hello.py
 {% else %}cargo run -p intro
 cargo test -p intro
 {% endif %}```
 
 ## Вправа
 
-Відкрийте `blocks/intro/{% if toolchain == 'python' %}ex_goodbye_exercise.py{% else %}code/src/lib.rs{% endif %}` і напишіть тіло `goodbye`. Потім перевірте його
+Відкрийте `blocks/intro/{% if toolchain == 'python' %}ex_goodbye_exercise.py{% else %}code/src/lib.rs{% endif %}` і напишіть тіло `goodbye`: вона повертає
+текст `Goodbye!`. Потім перевірте його
 кнопкою «course: check this exercise» вашого редактора або в терміналі:
 
 ```bash

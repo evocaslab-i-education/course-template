@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from test_course_links import block, manifest, write_course
 from test_course_tool import edit, root
 
 import course
@@ -37,6 +38,14 @@ def test_findings_are_those_of_check_with_a_group_and_a_place(
     by_message = {row["message"]: (row["code"], row["file"], row["line"]) for row in rows}
     assert by_message["two/uk.md: stale 'you need first' box"] == ("block", "blocks/two/uk.md", 3)
     assert by_message["two: provides nothing"] == ("course", "course.yaml", None)
+
+
+def test_a_path_out_of_order_is_an_order_finding(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = "\n  - {id: standard, title: {uk: S, en: S}, blocks: [two, one]}"
+    write_course(tmp_path, manifest("demo", block("one") + block("two", "one"), path))
+    rows = report(tmp_path, capsys)[1]["findings"]
+    codes = {row["message"]: row["code"] for row in rows}
+    assert codes["path standard: two stands before one, which it requires"] == "order"
 
 
 def test_broken_yaml_is_a_finding_with_its_line(root: Path, capsys: pytest.CaptureFixture[str]) -> None:

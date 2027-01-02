@@ -1,4 +1,4 @@
-// The question types `output`, `order` and `open`; a page without them does not load this file.
+// The question types `output`, `number`, `order` and `open`; a page without them does not load this file.
 // What the learner types stays in the page: it is compared or looked at, never stored, sent or put in as HTML.
 "use strict";
 
@@ -22,7 +22,38 @@
     return at;
   };
 
-  if (typeof module !== "undefined") module.exports = { same, mix };
+  // As in course_number.py.
+  const SPACES = /[ \t\r\n\u00a0\u202f\u2009]+/g;
+  const FROM = "авекмнорстухіАВЕКМНОРСТУХІ";
+  const TO = "abekmhopctyxiABEKMHOPCTYXI";
+  const latin = (text) => [...text].map((c) => (FROM.includes(c) ? TO[FROM.indexOf(c)] : c)).join("");
+  const split = (typed) => {
+    const text = String(typed).normalize("NFC").replace(SPACES, " ").replace(/^ | $/g, "").replace("\u2212", "-");
+    const found = /^([+-]?(?:[0-9]+(?: [0-9]{3})*(?:[.,][0-9]*)?|[.,][0-9]+)) ?([^0-9 ].*)?$/.exec(text);
+    if (!found) return [null, ""];
+    return [Number(found[1].replaceAll(" ", "").replace(",", ".")), found[2] || ""];
+  };
+  const bare = (unit) => latin(unit.normalize("NFC").replace(/[\s·⋅∙*]/g, "").replace(/\.$/, ""));
+  const quantity = (typed) => {
+    const [number, unit] = split(typed);
+    return [number, latin(unit.toLowerCase()).replace(/\.+$/, "")];
+  };
+
+  // As `readings` in course_number.py.
+  const readings = (typed) => {
+    const number = split(typed)[0];
+    if (number === null) return [];
+    const text = String(typed).replace(SPACES, " ").replace("\u2212", "-").replace(/^ /, "");
+    const found = /^-?[1-9][0-9]{0,2},[0-9]{3}/.exec(text);
+    return found ? [number, Number(found[0].replace(",", ""))] : [number];
+  };
+
+  // As `number_of_text` in course_quiz.py: null for no number or a unit that is not declared.
+  const value = (typed, units) => {
+    const [number, unit] = split(typed);
+    return number === null || (unit && !units.map(bare).includes(bare(unit))) ? null : number;
+  };
+  if (typeof module !== "undefined") module.exports = { same, mix, value, quantity, readings };
   if (typeof window === "undefined") return;
 
   // Each type returns {nodes, label, missing, read}. `read` gives null while there is no answer, else
@@ -64,6 +95,41 @@
         }
         area.readOnly = true;
         return { why, result: mine?.classList.contains("expected") ? "right" : "wrong" };
+      },
+    };
+  };
+
+  const number = (question, tools) => {
+    const { say, element, copies } = tools;
+    const label = element("label", say.amount, { class: "typed" });
+    const input = element("input", "", { type: "text", autocomplete: "off", spellcheck: "false" });
+    label.append(input);
+    return {
+      nodes: [label],
+      label: say.check,
+      missing: say.first,
+      read() {
+        if (!input.value.trim()) return null;
+        const found = [...question.querySelector(".answers").children];
+        const right = found.find((item) => item.classList.contains("expected"));
+        const units = right.dataset.units.split("|").filter(Boolean);
+        const typed = value(input.value, units);
+        const wrongUnit = typed === null && split(input.value)[0] !== null;
+        const close = Number(right.dataset.tolerance) + 1e-9;
+        const meant = typed === null ? [] : readings(input.value);
+        const near = (item) => meant.some((r) => Math.abs(r - quantity(item.dataset.value)[0]) <= close);
+        const mine = near(right) ? right : found.find(near);
+        const rank = (item) => (item === mine ? 0 : item === right ? 1 : 2);
+        const why = element("ul", "", { class: "answers" });
+        if (wrongUnit) why.append(element("li", say.numberunit, { class: "yours" }));
+        for (const item of [...found].sort((a, b) => rank(a) - rank(b))) {
+          const copy = element("li");
+          if (item === mine) copy.append(element("p", say.yours, { class: "yours" }));
+          copy.append(...copies(item));
+          why.append(copy);
+        }
+        input.readOnly = true;
+        return { why, result: mine === right ? "right" : "wrong" };
       },
     };
   };
@@ -147,5 +213,5 @@
     };
   };
 
-  window.courseKinds = { output, order, open };
+  window.courseKinds = { output, number, order, open };
 })();

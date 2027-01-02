@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const path = require("node:path");
 const tools = (name) => require(path.join(__dirname, "..", "template", "tools", name));
-const { same, mix } = tools("course_kinds.js");
+const { same, mix, value } = tools("course_kinds.js");
 const { order } = tools("course_quiz.js");
 const schedule = tools("course_schedule.js");
 
@@ -50,4 +50,9 @@ test("order: the lines never start in the right order, and the same seed gives t
 test("output: a letter and its accent are one letter, and a non-breaking space is a space", () => {
   assert.ok(same("e\u0301 a", "\u00e9\u00a0a"));
   assert.ok(same("a\u00a0\nb", "a\nb"));
+});
+
+test("number: spaces, a decimal comma and the declared unit are accepted, another unit is not", () => {
+  const cases = JSON.parse(require("node:fs").readFileSync(path.join(__dirname, "vectors", "numbers.json"), "utf8"));
+  for (const { typed, value: expected } of cases) assert.strictEqual(value(typed, ["Wh", "Вт·год"]), expected, typed);
 });

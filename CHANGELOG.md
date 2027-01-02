@@ -7,6 +7,121 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- A new course's agent rules say it is public by default and that a client's course stays private.
+  **To do in an existing course:** nothing; its `AGENTS.md` is its own.
+- `next` follows the blocks of every path, not only the first; the pool of an `order` question never shows the answer
+  order; `check --json` gives a path order error the code `order`. **To do in an existing course:** `copier update`.
+- The list of code exercises on a block page shows each exercise's own number, the one `check <block>/<n>` takes. A
+  block with a task on the page only no longer counts over it (`B-270101-desk-exercise-numbers`).
+  **To do in an existing course:** `copier update`.
+- A course can use the course tool as a pinned package in place of its copy in `tools/`:
+  `scripts/switch_engine.py <course> --commit <commit>` ([how](template/docs/engine.md),
+  `B-261227-fewer-copied-scripts`). After the first run it needs no network.
+  **To do in an existing course:** nothing; switching is a choice.
+- A learner who does not program is no longer told "no exercise there" for a typing slip: `check`, `next` and `hint`
+  name the line of a file that Python cannot read and what to change (a decimal comma, a unit after a number, curly
+  quotes, `x` for multiply), and `check` names a decimal comma that Python reads as two numbers. A new quiz type
+  `number` (`answer`, `why`, optional `unit`, `traps`) accepts a decimal comma, spaces and the unit, and shows no
+  words about code (`B-261227-course-answers-from-beginners`).
+  **To do in an existing course:** `copier update`; change a question that asks for a calculated number from `output`
+  to `number` (keep its id) and move the data of its `code` into the prompt. A course with words of its own for
+  another language adds `quiz.amount`, `quiz.solution`, `quiz.numberunit`, `run.unreadable`, `run.slip_*` and
+  `run.save`.
+- A `number` question also takes `tolerance` and a list of spellings as its `unit`, and reads `1,500` both as one
+  and a half and as fifteen hundred. A task line with `number` compares a typed number as a number
+  ([docs/tasks.md](template/docs/tasks.md)).
+  **To do in an existing course:** `copier update`.
+- `course.py check` stops a test of an exercise after 10 seconds, or after a million printed characters, and says in plain
+  words what happened and at which line; so also for `input()` and Ctrl+C. It ends what the tests started. The words of
+  `pytest.fail(..., pytrace=False)` are shown, no longer "the test failed".
+  **To do in an existing course:** `copier update`; a block whose tests need longer gets `check_seconds: <n>` in
+  `course.yaml` ([docs/exercises.md](template/docs/exercises.md)).
+- `course.py readable` makes a course readable on GitHub: a picture link leads to `pictures-<lang>.md`, the picture in
+  words, and `README.md` says that the course is free, how long it takes and that a class may use it. `check` asks a
+  public course to run it, and refuses a page of words that no longer matches its picture.
+  **To do in an existing course:** `copier update`; for a public course run `uv run --script tools/course.py readable`.
+- A front door for strangers: a new course's README starts with the steps to a first checked exercise, the pages of a
+  public course end with the source, the licence and the report link, and `check` warns a public course that lacks
+  this ([docs/going-public.md](template/docs/going-public.md)). `check <exercise>`, `next` and `hint` answer in the
+  language of the system when the course has it (`COURSE_LANG` or `--lang` to choose).
+  **To do in an existing course:** `copier update`. `README.md` and `course.yaml` stay yours: compare them by hand.
+- `check` warns about a translation that is older than the text it was made from. `course.py translated <lang>
+  <block>...` records in `translations.yaml` which text a translation follows; a language without a record is not looked
+  at. **To do in an existing course:** `copier update`; nothing else, or record a language that was just compared.
+- Russian is a language of the tool: `tools/course_words/ru.yaml`, the reading time, and code under a heading such as
+  "Решение" is refused. A course's `terms` take phrases of any language with a word file (`avoid_ru`). "Report or
+  suggest" stands in the languages of the course, no longer always in English and Ukrainian. The search finds «ё» as «е».
+  **To do in an existing course:** `copier update`; nothing changes for a course in `uk` and `en`. To add Russian: `ru` in
+  `languages`, then what `just course` names. A course with a `ru.yaml` of its own takes the one of the template.
+- A learner's setup of a Python course is about 90 MB smaller: `basedpyright`, `ruff` and `prek` are in the group
+  `authors` of `pyproject.toml`, which `just lint`, `types`, `hooks` and `check` install by themselves.
+  **To do in an existing course:** `copier update`, move the packages if `pyproject.toml` shows a conflict, `uv lock`,
+  and write `uv run --group authors <tool>` in recipes of your own.
+- `course.py check` says when a Python function returns nothing although its header promises a value. A course with
+  words of its own for another language adds `no_result` under `run`.
+  **To do in an existing course:** `copier update`.
+- [docs/going-public.md](template/docs/going-public.md): the one line that makes a course public, what is shown when only
+  some of the linked courses are public, and the order of the steps.
+  **To do in an existing course:** `copier update`.
+- The first page of the site shows, once something is begun, up to three blocks that can be opened now (with how many
+  each one opens) and the exercises whose last check failed on an earlier day. No account; all from the learner's log
+  on the device ([design](docs/design/play-and-motivation.md)). A course with words of its own for another language
+  adds `now`, `opens`, `map`, `again`, `again_rule` and `exercise` under `home`.
+  **To do in an existing course:** `copier update`.
+- `course.py check` prints the whole reason a test gives (`B-261227-course-test-messages-cut`): it was cut at 200
+  characters and at the first line. Of a message written as `UA: … EN: …` only the half of the chosen language is
+  shown; the limit is now 1000 characters, cut at a word and marked with `…`. The commands the tool and the block
+  pages name keep `--lang`.
+  **To do in an existing course:** `copier update`.
+- Faults of the built pages, found by opening every page of 27 courses at the width of a phone: a link from a lesson to
+  its hints or self-check leads to them (it led to a page that the site does not have); an answer that a lesson folds with
+  `<details>` and `<summary>` is closed until asked (its tags were shown as text, with the answer); a long title wraps in
+  the bar and in the links to the next block, so it is neither cut off nor wider than the screen; words in backticks show
+  as code also in the reasons of materials and optional blocks, in "New here" and in the way to check an exercise.
+  The language switch shows every language beside a long title. A `text` block is called "Output" only as the next block
+  after something to run, under the same heading; else its label is "Text", and ```` ```output ```` always means output.
+  The practice time says that it is an estimate. Every other HTML in a text stays text.
+  **To do in an existing course:** `copier update`. A course with words of its own for another language adds
+  `plain_text` to their `site` part.
+- A course may use blocks of a course that is not public yet, also when it is public itself. The box, the site and the
+  packs show the title and "not public yet" («ще не публічний») without a link, and nothing else of the other course;
+  the lock keeps only the blocks that are used. Only `visibility: public` in the used course's `course.yaml` at the pin
+  makes it public. In `tree.json` the `url` of such a block is `{}`; the format stays `course-tree/1`.
+  `course.py public` in `just check` compares the declaration with the pin, offline; with `--online`, before the build
+  in the Pages workflow, it opens every course declared public and fails when one does not open or cannot be read.
+  `course.py links` opens them too; `check` and the build do not ask the network
+  ([decision](docs/decisions/D-261226-needs-without-links.md)). A roadmap site builds only courses declared public and
+  names the others.
+  **To do in an existing course:** `copier update`. With `uses`: a used course that is public says
+  `visibility: public`; move the pin to that commit (`just pin`), else its texts and links leave the site. Then run
+  `just lock`. A copy of `pages.yml` in `.github/workflows/` gets the step `course.py public --online` by hand. A course with words of its own for another language adds `not_yet` to their `access` part.
+- `check` warns about four things that second readers found in course after course: the task of an exercise is not on
+  the page of a language; an exercise that is not solved, or solved wrong, ends as a yellow `xfailed`; a link to
+  another repository of the course's owner does not say whether everybody can open it; the code of a block uses a skill that
+  neither it nor its `requires` teach (the optional `skill_signs` adds words). The format stays `course/1`.
+  **To do in an existing course:** `copier update`, then read the warnings; nothing is refused. A course with words of
+  its own for another language adds the `access` part to them.
+- `answers`: puts every code that a lesson or quiz of a block shows in the place of its Python exercises and runs their
+  tests; what passes is an answer that the learner can copy, and a warning. `just check` of a Python course runs it.
+  **To do in an existing course:** `copier update`, then `just answers`: change the sample or the exercise.
+- A test of an exercise says why it fails in every language, by the mark `why(uk=..., en=...)`: the course's `conftest.py`
+  loads it from `tools/course_why.py`, so a block copied to another course keeps its reasons. `course.py check` shows the
+  reason in the learner's language. `mistakes.yaml` (`mistakes/1`) of a block records wrong answers, and the new
+  `mistakes` warns when an exercise has fewer than two, or one passes or is refused without a reason; `just check` of a
+  Python course runs it.
+  **To do in an existing course:** `copier update`; a `conftest.py` of your own keeps its lines, gets
+  `pytest_plugins = ["course_why"]` and loses its own mark `why`. Then `just mistakes`. A course with words of its own for
+  another language adds `run.why`.
+- Words in backticks show as code in what a version changed.
+- A block that moves to a course in `uses` keeps its learners' marks: `moved: {<old block>: '<alias>:<block>'}` in
+  `course.yaml`, or `<course>/<block>` for one that comes from there. The old name is added to `was`; no stored mark is
+  rewritten. The format stays `course/1` ([decision](docs/decisions/D-261226-moved-blocks.md)).
+  **To do in an existing course:** `copier update`; an entry in `moved` for each block that goes to another course. A
+  course that uses one with `moved` runs `just lock` once.
+- `check` refuses a block or course name that `origin/main` has and `course.yaml` lost, because learners' marks are kept
+  under it. A renamed one goes to `aliases`; a removed one to the new optional `retired: [<name>]` of the course, whose
+  names are never used again. The format stays `course/1`.
+  **To do in an existing course:** `copier update`; a branch that removes a block names it in `retired`.
 - Every lesson page of a public course ends with "Report or suggest · Повідомити або запропонувати", which opens the
   issue form `.github/ISSUE_TEMPLATE/lesson.yml` with the lesson, version and page filled in
   (`B-261226-course-catalogue-and-feedback`, [for authors](template/docs/feedback.md)). `feedback_email` adds an e-mail
@@ -23,6 +138,10 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 - A course hosted elsewhere can be connected to a learning system (`B-261225-course-tool-for-external-hosting`):
   `tree.json` names `author` and `version`, and a link with `#lms-connect&lms=<origin>` sends progress to that
   instance after the learner agrees. **To do in an existing course:** `copier update`.
+- `samples`: runs the samples of the lessons that show their output and refuses one that prints something else, in every
+  language. `just check` of a course runs it. A line `...` stands for any lines; a sample that cannot run says why on
+  its fence (```` ```text not-run: <why> ````).
+  **To do in an existing course:** `copier update`, then `just samples`: correct the outputs, name the reasons.
 - `architecture`: Atlas draws `docs/architecture/<id>.svg` from `docs/architecture/pictures.yaml`, for a page that
   GitHub shows; `check` refuses an old picture (`B-261225-course-lesson-diagrams-by-atlas`).
   **To do in an existing course:** nothing; a course without that file is not touched.
@@ -38,7 +157,8 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 - `roadmap check|lock|site <file>`: one goal over several courses in one file (`roadmap/1`), built as a page that
   links to the blocks, the technology tree and the quizzes of each course.
 - `check` warns about a word that texts for learners avoid, with the better one (`tools/course_terms.yaml`). A course
-  adds words of its own or allows one with a reason under `terms` in `course.yaml`.
+  adds words of its own or allows one with a reason under `terms` in `course.yaml`. The list also covers common
+  Ukrainian slang and transliterations of professional terms.
 - The site has a new design. The first page shows the course, one button (start, or go on at the next block), what is
   due today and one path at a time as cards with their state; a block page has a list of contents, the place in the
   path, the blocks before and after, framed code with colours and a copy button, and its own look for the parts and
@@ -63,6 +183,32 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Added
 
+- Tasks on a page (`task-<n>.yaml`): code and small tables in `prompt` and `text`, and `before` for an `order` task with
+  more than one right order ([docs/tasks.md](template/docs/tasks.md)). A reason written for one wrong choice is shown at
+  the first miss, and the heading is "Task <n>".
+  **To do in an existing course:** `copier update`; existing task files stay valid.
+- An exercise on a page may draw new values at each try (`data`, `calc` and `keep` in `task-<n>.yaml`, a fixed set of
+  operations). `check` walks 1000 start numbers, the only ones ever drawn, and refuses a task with no single answer,
+  two options that read the same or an unfilled `{name}` in an answer; `?start=<number>` and
+  `course.py task ... --start <number>` repeat one, and a failed try on the command line prints that command
+  ([docs/tasks.md](template/docs/tasks.md)).
+  **To do in an existing course:** `copier update`; exercises with fixed values stay as they are.
+- `tools/judge.py` judges a test that the learner writes: it must pass on a correct program and fail on wrong ones.
+  `also_right` names programs that keep the promise in another way, so a test that is too strict is refused with the
+  reason (`docs/exercises.md`).
+  **To do in an existing course:** `copier update`; a course with its own `tools/judge.py` takes this one.
+- A closed part "In the simplest words" beside a hard idea, and a warning for blocks with nothing to try on the
+  page. To do in an existing course: `copier update`, then read `docs/simple-words.md`.
+- Exercises answered on the block page (`blocks/<id>/task-<n>.yaml`, `task/1`): choose, sort, order, a small
+  table, a short text and made-up examples, with a hint before the reason. `course.py task` judges the same
+  data. `check` now names the line of a typing slip instead of "no exercise there"
+  ([docs/tasks.md](template/docs/tasks.md)).
+- A block can carry its own HTML pages, such as an explainer or a cheat sheet: `pages: [join.html, join.js]` in
+  `course.yaml`, plain files of the block folder. `check` and the site build refuse inline scripts, files of another
+  host and scripts that call the network. The builder of the trilingual explainers and cheat sheets is in
+  `scripts/explainers/` ([how](docs/explainers.md)).
+- The site no longer copies a `.html`, `.htm`, `.js` or `.mjs` file of a block folder that `pages` does not name;
+  `check` warns about each. **To do in an existing course:** `copier update`, then name the ones that must stay.
 - A block page has a small map (what it needs, itself, what it opens) and ends with the blocks it opened. On the tree
   page choosing a block lights up its path and shows the missing blocks in order; on a phone the tree is a list.
 - `changes` of a block in `course.yaml`: what each version changed (`version`, `date`, `kind` fix, added or changed, and

@@ -8,6 +8,20 @@ learner downloads. The course in it is made from this template with one invented
 Each system runs twice: with a plain home folder, and with one that has a space and Cyrillic letters. The run's summary
 shows each step, the size of the downloads and the space on disk, and compares what the exercise printed.
 
+## How much a learner downloads
+
+For a Python course (December 2026): uv, Python and the packages of the group `dev`, without the authors' tools.
+
+| System | Without a mistake | With the wrong folder first |
+| --- | --- | --- |
+| Ubuntu | about 55 MB | 87 MB, measured |
+| macOS (Apple silicon) | about 40 MB | about 65 MB |
+| Windows | about 40 MB | about 65 MB |
+
+"About" is the sum of the file sizes, not a run. The workflow takes the second way: it starts the first command outside
+the course folder, as beginners do. There uv finds no `.python-version` and seems to fetch the newest Python besides
+the one of the course. A lesson can say "up to 100 MB". The authors' tools add 70 to 90 MB when `just check` first runs.
+
 ## What it cannot show
 
 A green run does not replace a person with their own computer. A runner:

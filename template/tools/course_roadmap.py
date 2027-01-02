@@ -18,6 +18,7 @@ from typing import NamedTuple, cast
 
 from course_changes import change_problems, change_text, changes_of, kind_badge, whole
 from course_check import SITE, requires_cycle, shared_problems, uses_problems
+from course_closed import block_anchor
 from course_look import icon
 from course_map import (
     FORMAT,
@@ -30,6 +31,7 @@ from course_map import (
     course_title,
     find_block,
     identities,
+    is_closed,
     load_all,
     parse_course,
     read_lock,
@@ -511,6 +513,9 @@ def pinned_problems(key: str, root: Path, named: set[str]) -> list[str]:
     problem = source_problem(key, course, linked=True)
     if problem:
         return [problem]
+    if course.get("visibility") != "public":
+        repo, _, commit = key.partition("@")
+        return [f"{repo}: the lock says public, its course.yaml at {commit[:12]} does not"]
     languages = cast("object", course.get("languages"))
     if not isinstance(languages, list) or course.get("language") not in languages:
         return [f"{key}: `language` is not one of its `languages`"]
@@ -544,6 +549,10 @@ class Pages(NamedTuple):
         node = cast("Node", resolve(courses, "", ref))
         block = cast("Block", find_block(courses, node))
         course = courses[node[0]]["course"]
+        if is_closed(courses, node):
+            shown = html.escape(course_title(courses[node[0]], lang))
+            name = block["title"].get(lang, node[1])
+            return f"<li>{block_anchor(name, '', lang)} <small>{shown}</small></li>"
         folder = f"{COURSES}/{course}"
         title = html.escape(block["title"].get(lang, node[1]))
         address = f"{folder}/blocks/{node[1]}/{lang}.html"
@@ -645,16 +654,21 @@ def prepare(out: Path) -> None:
 
 
 def build(file: Path, out: Path, *, strict: bool = False) -> int:
-    """Write the roadmap and the site of each course it names; return the count of the courses.
+    """Write the roadmap and the site of each public course it names; return their count.
 
-    A roadmap that `check` refuses is not built.
+    The folder may go to any web server, so a course that is not declared public is only named, as
+    in a course that uses it. A roadmap that `check` refuses is not built.
     """
     roadmap, problems = load(file)
     problems = problems if roadmap is None else roadmap_problems(roadmap)
     if roadmap is None or problems:
         raise SystemExit("\n".join(problems))
     refs = [ref for stage in roadmap.stages for ref in stage.refs()]
-    keys = dict.fromkeys(cast("Node", resolve(roadmap.courses, "", ref))[0] for ref in refs)
+    nodes = [cast("Node", resolve(roadmap.courses, "", ref)) for ref in refs]
+    keys = dict.fromkeys(node[0] for node in nodes if not is_closed(roadmap.courses, node))
+    for key in dict.fromkeys(node[0] for node in nodes if is_closed(roadmap.courses, node)):
+        name = roadmap.courses[key]["course"]
+        print(f"warning: {name} is not declared public: only named", file=sys.stderr)
     uses = cast("dict[str, dict[str, str]]", roadmap.data["uses"])
     named = {source["repo"] for source in uses.values()}
     titled: dict[str, Course] = {}

@@ -10,6 +10,7 @@ import html
 from typing import NamedTuple
 
 from course_changes import news_card, updated_badge
+from course_closed import block_anchor
 from course_look import icon
 from course_map import words
 from course_offline import ARCHIVE
@@ -58,7 +59,7 @@ def card_item(card: Card, number: int, lang: str) -> str:
     return (
         f'<li class="ui-card" data-block="{html.escape(card.key)}"{card.was}>'
         f'<span class="number" aria-hidden="true">{number}</span>'
-        f'<h3><a href="{html.escape(card.url)}">{html.escape(card.title)}</a></h3>'
+        f"<h3>{block_anchor(card.title, card.url, lang)}</h3>"
         f'{note}{meta}<span class="ui-badge state" hidden></span>{updated_badge(lang)}</li>'
     )
 
@@ -98,7 +99,7 @@ def hero(title: str, description: str, routes: list[Route], lang: str) -> str:
     """Return the head of the page: the name, the promise and one thing to do."""
     say = words("home", lang)
     lead = f'<p class="lead">{html.escape(description)}</p>\n' if description else ""
-    first = [card.url for route in routes for card in route.cards][:1]
+    first = [card.url for route in routes for card in route.cards if card.url][:1]
     go = "".join(
         f'<p><a id="go" class="button" href="{html.escape(url)}">{say["start"]}</a></p>\n'
         for url in first
@@ -138,6 +139,20 @@ def today_section(lang: str) -> str:
     )
 
 
+def now_section(lang: str) -> str:
+    """Return what can be opened now and which exercises wait; hidden until something is begun."""
+    say = words("home", lang)
+    return (
+        f'<section id="now" class="ui-card" data-opens="{html.escape(say["opens"])}"'
+        f' data-exercise="{html.escape(say["exercise"])}" hidden>\n'
+        f'<div class="open"><h2>{say["now"]}</h2>\n<ul></ul>\n'
+        f'<p><a href="tree.{lang}.html">{say["map"]}</a></p></div>\n'
+        f'<div class="again" hidden><h2>{say["again"]}</h2>\n'
+        f"<p>{say['again_rule']}</p>\n<ul></ul></div>\n"
+        "</section>\n"
+    )
+
+
 class Home(NamedTuple):
     """What the first page shows."""
 
@@ -166,6 +181,7 @@ def home_body(home: Home, lang: str) -> str:
     return (
         '<div class="start-page">\n'
         f"{hero(home.title, home.description, home.routes, lang)}"
+        f"{now_section(lang)}"
         f"{chooser(home.routes, lang)}"
         f'<div class="side">\n{today_section(lang) if home.due else ""}{search_section(lang)}'
         f'<section class="ui-card"><h2>{site["tree"]}</h2>\n'

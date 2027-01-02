@@ -1,0 +1,312 @@
+$ git init -b main
+Initialized empty Git repository in /tmp/repo.Xdgo/.git/
+[exit 0]
+$ git add menu.txt
+[exit 0]
+$ git commit -m Add tea
+[main (root-commit) b78e127] Add tea
+ 1 file changed, 1 insertion(+)
+ create mode 100644 menu.txt
+[exit 0]
+$ git add menu.txt
+[exit 0]
+$ git commit -m Add coffee
+[main 1052e16] Add coffee
+ 1 file changed, 1 insertion(+)
+[exit 0]
+$ git log --oneline
+1052e16 Add coffee
+b78e127 Add tea
+[exit 0]
+$ git switch -c cocoa
+Switched to a new branch 'cocoa'
+[exit 0]
+$ git log --oneline
+1052e16 Add coffee
+b78e127 Add tea
+[exit 0]
+$ git branch -v
+* cocoa 1052e16 Add coffee
+  main  1052e16 Add coffee
+[exit 0]
+$ git add menu.txt
+[exit 0]
+$ git commit -m Add cocoa
+[cocoa 67a10cb] Add cocoa
+ 1 file changed, 1 insertion(+)
+[exit 0]
+$ git log --oneline --graph --all
+* 67a10cb Add cocoa
+* 1052e16 Add coffee
+* b78e127 Add tea
+[exit 0]
+$ git switch main
+Switched to branch 'main'
+[exit 0]
+$ cat menu.txt
+tea
+coffee
+[exit 0]
+$ git switch cocoa
+Switched to branch 'cocoa'
+[exit 0]
+$ git reset --hard HEAD~1
+HEAD is now at 1052e16 Add coffee
+[exit 0]
+$ cat menu.txt
+tea
+coffee
+[exit 0]
+$ git log --oneline
+1052e16 Add coffee
+b78e127 Add tea
+[exit 0]
+$ git reflog
+1052e16 HEAD@{0}: reset: moving to HEAD~1
+67a10cb HEAD@{1}: checkout: moving from main to cocoa
+1052e16 HEAD@{2}: checkout: moving from cocoa to main
+67a10cb HEAD@{3}: commit: Add cocoa
+1052e16 HEAD@{4}: checkout: moving from main to cocoa
+1052e16 HEAD@{5}: commit: Add coffee
+b78e127 HEAD@{6}: commit (initial): Add tea
+[exit 0]
+$ git reset --hard HEAD@{1}
+HEAD is now at 67a10cb Add cocoa
+[exit 0]
+$ cat menu.txt
+tea
+coffee
+cocoa
+[exit 0]
+$ git log --oneline --graph --all
+* 67a10cb Add cocoa
+* 1052e16 Add coffee
+* b78e127 Add tea
+[exit 0]
+== soft and mixed
+$ git reset --soft HEAD~1
+[exit 0]
+$ git status --short
+M  menu.txt
+[exit 0]
+$ git reset --hard HEAD@{1}
+HEAD is now at 67a10cb Add cocoa
+[exit 0]
+$ git reset HEAD~1
+Unstaged changes after reset:
+M	menu.txt
+[exit 0]
+$ git status --short
+ M menu.txt
+[exit 0]
+$ cat menu.txt
+tea
+coffee
+cocoa
+[exit 0]
+$ git reset --hard HEAD@{1}
+HEAD is now at 67a10cb Add cocoa
+[exit 0]
+== unsaved edits die
+$ git status --short
+ M menu.txt
+[exit 0]
+$ git reset --hard HEAD
+HEAD is now at 67a10cb Add cocoa
+[exit 0]
+$ git status --short
+[exit 0]
+$ git restore menu.txt
+[exit 0]
+$ cat menu.txt
+tea
+coffee
+cocoa
+[exit 0]
+$ git add menu.txt
+[exit 0]
+$ git restore --staged menu.txt
+[exit 0]
+$ git status --short
+ M menu.txt
+[exit 0]
+$ git restore menu.txt
+[exit 0]
+$ git reset --hard HEAD
+HEAD is now at 67a10cb Add cocoa
+[exit 0]
+$ git status --short
+?? new.txt
+[exit 0]
+== switch with edits
+$ git switch main
+error: Your local changes to the following files would be overwritten by checkout:
+	menu.txt
+Please commit your changes or stash them before you switch branches.
+Aborting
+[exit 1]
+$ git restore menu.txt
+[exit 0]
+== delete branch
+$ git switch main
+Switched to branch 'main'
+[exit 0]
+$ git branch -d cocoa
+error: the branch 'cocoa' is not fully merged
+hint: If you are sure you want to delete it, run 'git branch -D cocoa'
+hint: Disable this message with "git config set advice.forceDeleteBranch false"
+[exit 1]
+$ git branch -D cocoa
+Deleted branch cocoa (was 67a10cb).
+[exit 0]
+$ git reflog
+1052e16 HEAD@{0}: checkout: moving from cocoa to main
+67a10cb HEAD@{1}: reset: moving to HEAD
+67a10cb HEAD@{2}: reset: moving to HEAD
+67a10cb HEAD@{3}: reset: moving to HEAD@{1}
+1052e16 HEAD@{4}: reset: moving to HEAD~1
+67a10cb HEAD@{5}: reset: moving to HEAD@{1}
+1052e16 HEAD@{6}: reset: moving to HEAD~1
+67a10cb HEAD@{7}: reset: moving to HEAD@{1}
+1052e16 HEAD@{8}: reset: moving to HEAD~1
+67a10cb HEAD@{9}: checkout: moving from main to cocoa
+1052e16 HEAD@{10}: checkout: moving from cocoa to main
+67a10cb HEAD@{11}: commit: Add cocoa
+1052e16 HEAD@{12}: checkout: moving from main to cocoa
+1052e16 HEAD@{13}: commit: Add coffee
+b78e127 HEAD@{14}: commit (initial): Add tea
+[exit 0]
+$ git switch -c rescued HEAD@{1}
+Switched to a new branch 'rescued'
+[exit 0]
+$ git log --oneline
+67a10cb Add cocoa
+1052e16 Add coffee
+b78e127 Add tea
+[exit 0]
+== revert, amend, abort
+$ git revert --no-edit HEAD
+[rescued 244d95d] Revert "Add cocoa"
+ Date: Mon Jan 5 10:00:00 2026 +0000
+ 1 file changed, 1 deletion(-)
+[exit 0]
+$ git log --oneline
+244d95d Revert "Add cocoa"
+67a10cb Add cocoa
+1052e16 Add coffee
+b78e127 Add tea
+[exit 0]
+$ git commit --amend -m Take cocoa off
+[rescued 52dbfbe] Take cocoa off
+ Date: Mon Jan 5 10:00:00 2026 +0000
+ 1 file changed, 1 deletion(-)
+[exit 0]
+$ git switch main
+Switched to branch 'main'
+[exit 0]
+$ git commit -am Add latte
+[main ffabacf] Add latte
+ 1 file changed, 1 insertion(+)
+[exit 0]
+$ git switch -c x rescued~1
+Switched to a new branch 'x'
+[exit 0]
+$ git merge main
+Auto-merging menu.txt
+CONFLICT (content): Merge conflict in menu.txt
+Automatic merge failed; fix conflicts and then commit the result.
+[exit 1]
+$ git status --short
+UU menu.txt
+[exit 0]
+$ git merge --abort
+[exit 0]
+$ git status --short
+[exit 0]
+== the way git-moves.html tells it, by number
+$ git reset --hard HEAD~1
+HEAD is now at 1052e16 Add coffee
+[exit 0]
+$ git reset --hard 67a10cb
+HEAD is now at 67a10cb Add cocoa
+[exit 0]
+$ git status --short
+ M menu.txt
+[exit 0]
+$ git reset --hard HEAD
+HEAD is now at 67a10cb Add cocoa
+[exit 0]
+$ cat menu.txt
+tea
+coffee
+cocoa
+[exit 0]
+== rescue
+$ git stash -u
+Saved working directory and index state WIP on cocoa: 67a10cb Add cocoa
+[exit 0]
+$ git status --short
+[exit 0]
+$ git stash pop
+On branch cocoa
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   menu.txt
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	n.txt
+
+no changes added to commit (use "git add" and/or "git commit -a")
+Dropped refs/stash@{0} (b8a8d1e439910e5bca72fd6d054efb05b0e1fe6d)
+[exit 0]
+$ git restore --source=1052e16 menu.txt
+[exit 0]
+$ git status --short
+ M menu.txt
+[exit 0]
+$ cat menu.txt
+tea
+coffee
+[exit 0]
+$ git branch rescued 67a10cb
+[exit 0]
+$ git branch -v
+* cocoa   67a10cb Add cocoa
+  main    1052e16 Add coffee
+  rescued 67a10cb Add cocoa
+[exit 0]
+$ git show --stat 67a10cb
+commit 67a10cbae86b9634c8d2fe46486cccd3169024d2
+Author: Olena <olena@example.com>
+Date:   Mon Jan 5 10:00:00 2026 +0000
+
+    Add cocoa
+
+ menu.txt | 1 +
+ 1 file changed, 1 insertion(+)
+[exit 0]
+== remote
+$ git remote add origin ../remote.git
+[exit 0]
+$ git push -u origin cocoa
+To ../remote.git
+ * [new branch]      cocoa -> cocoa
+branch 'cocoa' set up to track 'origin/cocoa'.
+[exit 0]
+$ git fetch
+[exit 0]
+$ git pull --no-rebase
+Already up to date.
+[exit 0]
+$ git merge --ff-only rescued
+Already up to date.
+[exit 0]
+$ git rm --cached menu.txt
+rm 'menu.txt'
+[exit 0]
+$ git status --short
+D  menu.txt
+?? menu.txt
+[exit 0]

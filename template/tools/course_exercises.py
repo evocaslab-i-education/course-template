@@ -42,11 +42,15 @@ from course_definitions import (
 )
 from markdown_it import MarkdownIt
 
+# Recorded wrong answers (course_mistakes.py).
+MISTAKES_FILE = "mistakes.yaml"
 CODE_SUFFIXES = {".py", ".rs", ".sh", ".ps1"}
 SOLUTION_NAME = re.compile(
     r"(?<![a-z])(solutions?|solved|answers?|answer[-_]key)(?![a-z])", re.IGNORECASE
 )
-SOLUTION_TITLE = re.compile(r"(solutions?|answers?|розв.?яз(ок|ки)|відповід[ьі])\b", re.IGNORECASE)
+SOLUTION_TITLE = re.compile(
+    r"(solutions?|answers?|розв.?яз(ок|ки)|відповід[ьі]|решени[ея]|ответы?)\b", re.IGNORECASE
+)
 # A comment or a docstring line that starts with the word, in the right form or not.
 LOOSE_MARK = re.compile(r"^[ \t]*(?:/{2,3}!?|/\*+|\*|#+|\"\"\"|''')[ \t]*Exercise\b", re.MULTILINE)
 RUST_MARK = re.compile(

@@ -76,6 +76,11 @@ kinds:
   hint: Hints
   enough: Enough for now | Later
   deeper: Go deeper
+# The beginnings of words that say beside a link who can open a repository.
+access:
+  not_yet: not public yet
+  closed: private | closed | not public
+  open: public | open to everybody
 # The first bold words of a paragraph or a quote that make it a note of a kind.
 notes:
   need: You need first
@@ -105,6 +110,12 @@ home:
   weak_state: Study again
   tree: How the topics build on each other, and what you can start now.
   offline: Without a network
+  now: What you can do now
+  opens: '(opens: {count})'
+  map: See the whole map
+  again: Try again
+  again_rule: The last check of these exercises failed on an earlier day.
+  exercise: exercise {number}
 site:
   exercises: Exercises
   exercise_open: not checked yet
@@ -122,6 +133,7 @@ site:
   previous: Previous
   next: Next
   output: Output
+  plain_text: Text
   copy_code: Copy
   not_copied: 'Not copied: select the text'
   ai: Study with an AI tutor
@@ -152,6 +164,8 @@ site:
   system: System
   source: 'Shared block: {source}, commit {commit}. Authors: {authors}. Licence: {licence}. Text unchanged.'
   see: See also
+  repository: Source
+  licensed: 'Licence: {licence}'
   report: Report or suggest
   by_mail: By e-mail
   practice: practice
@@ -169,9 +183,10 @@ materials:
   range: '{low} to {high} min'
   up_to: 'up to {high} min'
   time_read: 'Reading: {time}'
-  time_practise: 'Practice: {time}'
+  time_practise: 'Practice (our estimate): {time}'
   time_optional: 'Optional: {time}'
 quiz:
+  numberunit: 'The unit is another one.'
   quiz: Quiz
   answer: Answer and explanations
   item: Question
@@ -191,6 +206,8 @@ quiz:
   review: 'Learned, review due.'
   line: 'Line {number}:'
   typed: Type what the code prints
+  amount: Type the number
+  solution: 'The right answer:'
   rules: Spaces at the end of a line, the kind of line end and empty lines at the very end are ignored.
     Everything else counts, also capitals, other spaces and empty lines in between. The expected output has no tabs.
   expected: 'The code prints:'
@@ -371,9 +388,12 @@ roadmap:
 pictures:
   words: The picture in words
 run:
+  on_page: '{block}: its exercises are answered on the page of the block (build the site, or run {tool} serve).'
   exercise: '{block} exercise {number} ({name})'
   passed: passed
   failed: not passed
+  why: Why
+  no_result: '`{name}` returns nothing (`None`): give the result back with `return`; `print` only shows it.'
   yours: 'your code is here, in {name}'
   write: write your code here
   then: 'Then check it: {tool} check {exercise}'
@@ -383,10 +403,28 @@ run:
   no_hints: This exercise has no written hints.
   no_more: There are no more hints for this exercise; this is the last one.
   no_tests: this exercise has no tests to run
+  too_long: >-
+    The check stopped your program: it was still running after {limit} s. Most often a loop never ends:
+    see what should make its condition false.
+  too_much: >-
+    The check stopped your program: it printed more than {limit} characters. Most often a print is
+    inside a loop that never ends.
+  waits: >-
+    Your program waits for typing (input()), and the check cannot type. Take the values from the
+    function's parameters.
+  not_checked: 'not checked: the check was stopped at exercise {exercise}'
+  interrupted: You stopped the check. Nothing is broken; this check saved no result. Run it again when you are ready.
   done: All exercises are passed.
   none: This course has no exercises yet.
   unknown: '{ref}: no exercise there. Open the file of an exercise, or run: {tool} next'
   unsaved: 'The result is not saved: {why}'
+  unreadable: '{file}:{line}: Python cannot read this line: {text}'
+  slip_comma: 'Write a decimal number with a dot: {right}, not {wrong}.'
+  slip_unit: 'Write only the number, without the unit: remove {unit}.'
+  slip_quotes: 'Use straight quotes, " or '', not {quote}.'
+  slip_times: 'To multiply, write *, not x: 2 * 3.'
+  slip_other: 'Look at this line and the one above it for a missing bracket, quote or colon. Python says: {why}'
+  save: 'Change the line, save the file and check again: {tool} check {file}'
 steps:
   back: Back
   next: Next
@@ -408,3 +446,28 @@ steps:
   right: That is what happens.
   wrong: 'Something else happens:'
   none: Choose an answer first.
+tasks:
+  number: 'Task number {start}. Values: {values}.'
+  repeat: 'To repeat exactly this task, add ?start={start} to the address of the page.'
+  again: New values
+  command: 'To repeat exactly this task: {command}'
+  exercise: 'Task {number}: {title}'
+  check: Check
+  pick: Choose
+  uncaught: 'Your examples are right so far, but a wrong reading still passes them:'
+  row: 'Example {number}'
+  right: Right
+  wrong: Not yet
+  empty: No answer yet
+  hint: 'Hint:'
+  why: 'Why:'
+  passed: Everything is right.
+  not_yet: Not everything is right yet. Change the lines that are marked and check again.
+  count: 'Right lines: {right} of {all}.'
+  kept: Your answers are kept in this browser only.
+  noscript: The answer fields need a script. Answer on paper, or allow scripts on this page.
+readable:
+  free: '**Free.** Lessons: {lessons}; {time}.'
+  about: 'about {minutes} minutes'
+  unmeasured: 'the total time has not been measured'
+  class: 'You may use them in your own class, also shortened or translated: name {authors}, link to the course and to {licence}, and say what you changed.'
