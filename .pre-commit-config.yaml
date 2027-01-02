@@ -12,3 +12,18 @@ repos:
         additional_dependencies: ["evocaslab-tierline==0.5.0"]
         pass_filenames: false
         always_run: true
+      # The fixers of .github/workflows/autofix.yml, at the same pin: a file it would rewrite on a pull request (a
+      # re-recorded output, for one) is fixed at commit time, so no bot commit moves the head while the branch lands.
+      - id: trailing-whitespace
+        name: trailing whitespace
+        entry: trailing-whitespace-fixer
+        args: ["--markdown-linebreak-ext=md,jinja"]
+        language: python
+        additional_dependencies: ["pre-commit-hooks==6.0.0"]
+        types: [text]
+      - id: end-of-file
+        name: end of file
+        entry: end-of-file-fixer
+        language: python
+        additional_dependencies: ["pre-commit-hooks==6.0.0"]
+        types: [text]
