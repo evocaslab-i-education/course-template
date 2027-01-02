@@ -103,6 +103,96 @@ def test_a_long_wrong_choice_takes_the_warning_away(tmp_path: Path) -> None:
     assert not [warning for warning in warnings if "longest" in warning]
 
 
+def asked(count: int, right: str, wrong: str, first: int = 0) -> str:
+    """Return questions with one right and one wrong choice, the same text in both languages."""
+    return "".join(
+        f"  - id: q{at}\n"
+        # Quoted: a bare `?` ends a plain value inside `{...}`.
+        f'    prompt: {{en: "Which?", uk: "Що?"}}\n'
+        f"    choices:\n"
+        f"      - {{id: a, correct: true, text: {{en: {right}, uk: {right}}}, why: {{en: y, uk: y}}}}\n"
+        f"      - {{id: b, text: {{en: {wrong}, uk: {wrong}}}, why: {{en: n, uk: n}}}}\n"
+        for at in range(first, first + count)
+    )
+
+
+def lengths(tmp_path: Path, questions: str, setting: str = "") -> tuple[list[str], list[str]]:
+    """Return what `check` says about the length of the choices: errors, warnings."""
+    root = make(tmp_path, f"format: quiz/1\nquestions:\n{questions}")
+    file = root / "course.yaml"
+    _ = file.write_text(file.read_text(encoding="utf-8") + setting, "utf-8")
+    errors, warnings = course_check.check(root)
+    # A quiz that does not parse is not counted, and every share would be empty.
+    assert not [one for one in errors if "quiz.yaml" in one], errors
+    return (
+        [one for one in errors if "quiz lengths" in one or "quiz_length" in one],
+        [one for one in warnings if "quiz lengths" in one],
+    )
+
+
+BIASED = asked(19, "four", "sixsix") + asked(1, "a", "a long wrong one", first=19)
+FAIR = (
+    asked(8, "four", "sixsix")
+    + asked(8, "sixsix", "four", first=8)
+    + asked(4, "same", "size", first=16)
+)
+
+
+def test_a_biased_quiz_is_a_warning_with_the_largest_difference_first(tmp_path: Path) -> None:
+    errors, warnings = lengths(tmp_path, BIASED)
+    assert errors == []
+    assert [one.split(":")[1].strip() for one in warnings] == ["uk", "en"]
+    assert "strictly shortest in 20 of 20 questions (100 %, it has to be under 50 %)" in warnings[0]
+    assert "first: one/q19 (15), one/q0 (2)," in warnings[0]
+    assert warnings[0].endswith("and 10 more")
+
+
+def test_a_course_can_refuse_a_biased_quiz(tmp_path: Path) -> None:
+    errors, warnings = lengths(tmp_path, BIASED, "quiz_length: {fail: true}\n")
+    assert len(errors) == 2
+    assert warnings == []
+
+
+def test_the_longest_choice_is_counted_too(tmp_path: Path) -> None:
+    questions = asked(10, "sixsix", "four") + asked(10, "same", "size", first=10)
+    errors, warnings = lengths(tmp_path, questions, "quiz_length: {fail: true}\n")
+    assert "strictly longest in 10 of 20 questions (50 %" in errors[0]
+    assert warnings == []
+    assert lengths(tmp_path / "limit", questions, "quiz_length: {fail: true, limit: 51}\n") == ([], [])
+
+
+def test_a_fair_quiz_passes_and_its_shares_are_shown(tmp_path: Path) -> None:
+    assert lengths(tmp_path, FAIR, "quiz_length: {fail: true}\n") == ([], [])
+    root = tmp_path / "demo"
+    shares = course_check.quiz_lengths(root, course_check.load_all(root)[""]).shares
+    assert shares[1] == (
+        "quiz lengths: en: the right choice is strictly longest in 40 %"
+        " and strictly shortest in 40 % of 20 questions"
+    )
+
+
+def test_a_small_quiz_is_only_reported(tmp_path: Path) -> None:
+    assert lengths(tmp_path, asked(19, "four", "sixsix"), "quiz_length: {fail: true}\n") == ([], [])
+    root = tmp_path / "demo"
+    shares = course_check.quiz_lengths(root, course_check.load_all(root)[""]).shares
+    assert shares[1].endswith("shortest in 100 % of 19 questions (under 20: report only)")
+
+
+def test_two_right_choices_are_not_counted(tmp_path: Path) -> None:
+    both = asked(1, "four", "sixsix").replace("{id: b, ", "{id: b, correct: true, ")
+    root = make(tmp_path, f"format: quiz/1\nquestions:\n{both}")
+    assert quiz_errors(root) == []
+    assert course_check.quiz_lengths(root, course_check.load_all(root)[""]).shares == []
+
+
+@pytest.mark.parametrize("setting", ["true", "{limit: 0}", "{fail: 1}", "{limits: 40}"])
+def test_a_wrong_length_setting_is_refused(tmp_path: Path, setting: str) -> None:
+    errors, _ = lengths(tmp_path, FAIR, f"quiz_length: {setting}\n")
+    assert errors == [
+        "course.yaml: quiz_length: it holds `limit` (a number from 1 to 100) and `fail` (true or false)"
+    ]
+
+
 def test_two_questions_cannot_share_an_id(tmp_path: Path) -> None:
     second = QUIZ.partition("questions:\n")[2]
     errors = quiz_errors(make(tmp_path, QUIZ + second))

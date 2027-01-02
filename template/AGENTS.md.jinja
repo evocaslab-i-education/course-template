@@ -83,6 +83,7 @@ dev-flow: notes. The steps are in [docs/dev-flow.md](docs/dev-flow.md); the Atla
   `correct`, `text`, `why`, optional `pin`) and optional `rev`, `section` (the number of the `##` part of the text),
   `kind` (recall, apply, predict), `code`, `shuffle`. Texts are one per language, side by side. Raise `rev` when a
   question means something else. The answers are in the page source: a learning aid, not an exam.
+  The choices of one question have similar length and detail; never pad the right answer ([docs/quiz.md](docs/quiz.md)).
   A block whose text or files hold code asks at least one `output` or `line` question; `check` warns without one.
   A block page offers "I know this": the quiz first, and every answer right at the first try marks the block done
   (an `open` question by the learner's own rating). "My progress" names the learner's weakest blocks: three or more

@@ -7,6 +7,11 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- `check` shows per language how often the right quiz choice is strictly the longest and strictly the shortest, and
+  warns at 50 % or more with 20 questions or more, naming the worst ones. A course can make it an error with
+  `quiz_length: {fail: true}`. The authoring rule is in `docs/quiz.md`: the choices of one question have similar length
+  and detail; never pad the right answer (`B-270102-quiz-answer-length-gives-nothing-away`).
+  **To do in an existing course:** `copier update`; rewrite wrong choices where `check` warns, then turn `fail` on.
 - A new course's agent rules say it is public by default and that a client's course stays private.
   **To do in an existing course:** nothing; its `AGENTS.md` is its own.
 - `next` follows the blocks of every path, not only the first; the pool of an `order` question never shows the answer

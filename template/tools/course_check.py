@@ -42,7 +42,7 @@ from course_names import name_problems
 from course_optional import mark_problems, order_problems
 from course_pages import page_problems, unnamed
 from course_pictures import PICTURES_FILE, drawing_problems, picture_problems
-from course_quiz import quiz_problems, quiz_warnings
+from course_quiz import LengthCheck, length_check, quiz_problems, quiz_warnings
 from course_readable import readable_problems
 from course_readers import reader_warnings
 from course_rounds import gap_warnings, later, round_problems
@@ -504,9 +504,20 @@ def undrawn(root: Path, course: Course) -> tuple[list[str], list[str]]:
     return [problem for problems in drawn for problem in problems], []
 
 
+def quiz_lengths(root: Path, course: Course) -> LengthCheck:
+    """Return what the lengths of the quiz choices give away, over the course's own blocks."""
+    quizzes = [
+        (block["id"], local_files(root, block["id"]))
+        for block in course["blocks"]
+        if (root / "blocks" / block["id"] / QUIZ_FILE).is_file()
+    ]
+    return length_check(quizzes, course["languages"], course.get("quiz_length"))
+
+
 def check(root: Path) -> tuple[list[str], list[str]]:
     """Return (errors, warnings) of the whole course."""
     courses = load_all(root)
+    lengths = quiz_lengths(root, courses[""])
     unreadable, to_run = readable_problems(root, courses[""])
     errors, warnings = file_problems(root, courses)
     unnamed, nameless = skill_problems(courses[""])
@@ -525,7 +536,8 @@ def check(root: Path) -> tuple[list[str], list[str]]:
         + refused
         + failed
         + stale
-        + unreadable,
+        + unreadable
+        + lengths.errors,
         order
         + nameless
         + warnings
@@ -535,5 +547,6 @@ def check(root: Path) -> tuple[list[str], list[str]]:
         + avoided
         + to_run
         + undrawable
-        + uncompared,
+        + uncompared
+        + lengths.warnings,
     )
