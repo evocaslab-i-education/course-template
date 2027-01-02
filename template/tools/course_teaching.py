@@ -120,8 +120,13 @@ def new_terms(lines: list[Line], marks: dict[str, str], known: set[str]) -> list
         if marked(line, [marks["turn"], marks["guess"], marks["goal"]]):
             break
         if plain(marks["recall"]) not in plain(line.text):
-            found.update(dict.fromkeys(CODE.findall(line.text)))
+            found.update(dict.fromkeys(in_code(line.text)))
     return [term for term in found if term not in known]
+
+
+def in_code(text: str) -> list[str]:
+    """Return the words in code of a text."""
+    return cast("list[str]", CODE.findall(text))
 
 
 def read_text(root: Path, block: str, lang: str) -> str:
@@ -140,9 +145,7 @@ def known_terms(root: Path, course: Course, block: Block) -> set[str]:
         if name in blocks and name not in seen:
             seen.add(name)
             queue += blocks[name]["requires"]
-    return {
-        term for name in seen for term in CODE.findall(read_text(root, name, course["language"]))
-    }
+    return {term for name in seen for term in in_code(read_text(root, name, course["language"]))}
 
 
 def has_earlier(course: Course, block: Block) -> bool:
@@ -342,6 +345,18 @@ def trial_findings(root: Path, course: Course) -> tuple[list[str], list[str]]:
     return errors, warnings
 
 
+def row_text(course: str, one: Score) -> str:
+    """Return the line of a block in the list."""
+    cells = (
+        course,
+        one.block,
+        f"{one.followed}/{one.applicable}",
+        "yes" if one.tried else "no",
+        ", ".join(name for name, _ in one.missing) or "-",
+    )
+    return f"| {' | '.join(cells)} |\n"
+
+
 def table(roots: list[Path]) -> str:
     """Return the blocks of the courses by score, the lowest first, as Markdown."""
     rows = [(load(root)["course"], one) for root in roots for one in scores(root)]
@@ -356,8 +371,4 @@ def table(roots: list[Path]) -> str:
     )
     names = ("Course", "Block", "Rules", "Tried by a person", "Missing")
     head = f"| {' | '.join(names)} |\n{'| --- ' * len(names)}|\n"
-    return head + "".join(
-        f"| {course} | {one.block} | {one.followed}/{one.applicable} | "
-        f"{'yes' if one.tried else 'no'} | {', '.join(name for name, _ in one.missing) or '-'} |\n"
-        for course, one in rows
-    )
+    return head + "".join(row_text(course, one) for course, one in rows)
