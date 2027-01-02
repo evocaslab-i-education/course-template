@@ -75,6 +75,7 @@ from course_site import build_site
 from course_sources import dead_courses, dead_links, git_bytes, lock_is_current, pin, write_lock
 from course_study import Wanted, local_files, write_packs
 from course_tasks import run_task
+from course_teaching import table
 from course_translations import record_translation
 from course_tutor import DEFAULT_URL, Tutor, model_address
 
@@ -153,6 +154,7 @@ class Arguments(argparse.Namespace):
     online: bool = False
     file: Path = Path()
     right: Path | None = None
+    others: tuple[Path, ...] | list[Path] = ()
     names: tuple[str, ...] | list[str] = ()
 
 
@@ -308,6 +310,8 @@ def add_checks(add: Callable[..., argparse.ArgumentParser]) -> None:
     _ = wrong.add_argument(
         "--right", type=Path, metavar="FILE", help="try right answers instead: all must pass"
     )
+    ranked = add("teaching", help="the blocks by the teaching rules they follow, lowest first")
+    _ = ranked.add_argument("others", nargs="*", type=Path, help="more course folders")
     drawing = add("architecture", help="draw docs/architecture")
     _ = drawing.add_argument(
         "--check", dest="compare", action="store_true", help="compare, write nothing"
@@ -515,8 +519,9 @@ def run_check(args: Arguments) -> int:
         return run_architecture(args.root, compare=args.compare)
     if args.command in {"fixes", "samples", "answers", "mistakes"}:
         return run_code(args)
-    if args.command == "agent-help":
-        print(AGENT_HELP, end="")
+    if args.command in {"agent-help", "teaching"}:
+        listing = args.command == "teaching"
+        print(table([args.root, *args.others]) if listing else AGENT_HELP, end="")
         return 0
     if args.json:
         return check_json(args.root)
