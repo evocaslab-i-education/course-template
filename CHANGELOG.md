@@ -9,7 +9,10 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 - The content rules in `AGENTS.md` of a course say how to write a command that changes something, so that it does no
   harm in a wrong folder: a `pwd` check first, practice names of its own, a clean `git status` before a reset.
-  **To do in an existing course:** `copier update`, then read the commands of your lessons once with that rule.
+  **To do in an existing course:** copy the command safety rules from the template into your course’s `AGENTS.md`
+  and review the commands in your lessons against them.
+- A new course's agent rules say it is public by default and that a client's course stays private.
+  **To do in an existing course:** nothing; its `AGENTS.md` is its own.
 - `next` follows the blocks of every path, not only the first; the pool of an `order` question never shows the answer
   order; `check --json` gives a path order error the code `order`. **To do in an existing course:** `copier update`.
 - The list of code exercises on a block page shows each exercise's own number, the one `check <block>/<n>` takes. A
