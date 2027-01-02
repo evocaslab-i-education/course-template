@@ -22,3 +22,5 @@ The template and its course tool are released by a `vX.Y.Z` tag, with no environ
   pull request whose job `gate` passed. T3 after merge: the workflow `dev-flow`. T4 nightly: none.
 - Changelog: a user-visible change adds a line to `CHANGELOG.md`.
 - A refusal at commit or landing is fixed at its cause on the branch, then run again. Never `--no-verify` or `SKIP=`.
+- WIP is committed (T0) and pushed. An unlanded or WIP branch merges `origin/main` first, then continues, and lands
+  only by the dev flow.
