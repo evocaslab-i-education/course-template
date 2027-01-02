@@ -158,6 +158,7 @@ ASSETS = (
     "course_live.js",
     "course_progress.js",
     "course_schedule.js",
+    "course_share.js",
     "course_kinds.css",
     "course_kinds.js",
     "course_quiz.js",
@@ -414,9 +415,22 @@ def progress_box(lang: str, up: str) -> str:
         '<div class="weak"></div>\n'
         f'<p><button type="button" class="ui-chip export">{say["export"]}</button></p>\n'
         f'<p><label>{say["import"]} <input type="file" accept=".json,application/json">'
-        "</label></p>\n</details>\n"
+        f"</label></p>\n{share_box(lang)}</details>\n"
         '<p role="status"></p>\n<p class="live" role="status"></p>\n'
         '<div class="offer"></div>\n</section>\n'
+    )
+
+
+def share_box(lang: str) -> str:
+    """Return the preview and saving of a share file; course_share.js fills it, loaded on demand."""
+    say = words("share", lang)
+    return (
+        f'<div class="share" data-empty="{html.escape(say["empty"])}"'
+        f' data-saved="{html.escape(say["saved"])}">\n<p data-private>{say["about"]}</p>\n'
+        f'<p><button type="button" class="ui-chip show">{say["show"]}</button></p>\n'
+        '<div class="shown" hidden><pre tabindex="0"></pre>\n'
+        f'<p><button type="button" class="ui-chip save">{say["save"]}</button></p></div>\n'
+        "<p><output></output></p>\n</div>\n"
     )
 
 

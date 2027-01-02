@@ -93,6 +93,8 @@ dev-flow: notes. The steps are in [docs/dev-flow.md](docs/dev-flow.md); the Atla
   questions answered and some not right the last time, so a quiz of fewer than 3 questions never stands there.
   An answered question comes back after 1, 3, 7, 21 and 60 days on the page `due.<lang>.html`; only a higher
   `rev` starts its history again.
+  To see which block is weak, read the share files that learners chose to give: `course.py stops <folder>`
+  ([docs/stops.md](docs/stops.md)).
   `type` is `choice` unless set. `output`: `code`, `answer` (what it prints), `why`, optional `traps` (`answer`,
   `why`); spaces at line ends and empty lines at the end are ignored, and no tab is allowed in them.
   `number`: a number that the learner calculates (never for what code prints, which is `output`): `answer` (the number
