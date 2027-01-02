@@ -112,12 +112,13 @@
   const status = box.querySelector('[role="status"]');
   const file = shown.querySelector("pre");
 
-  show.addEventListener("click", () => {
+  const draw = () => {
     const share = shareOf(progress.events(), course, window.courseBlocks ?? [], window.courseQuizzed ?? []);
     file.textContent = share ? text(share) : "";
     shown.hidden = !share;
     status.textContent = share ? "" : say.empty;
-  });
+  };
+  show.addEventListener("click", draw);
   // What is saved is what is shown.
   shown.querySelector(".save").addEventListener("click", () => {
     const link = document.createElement("a");
@@ -132,5 +133,6 @@
     shown.hidden = true;
     status.textContent = "";
   });
-  box.hidden = false;
+  // This script comes with the first press of the button.
+  draw();
 })();

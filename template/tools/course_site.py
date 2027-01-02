@@ -119,7 +119,6 @@ PAGE = """<!doctype html>
 <script src="{up}course_progress.js" defer></script>
 <script src="{up}blocks.{lang}.js" defer></script>
 <script src="{up}course_updates.js" defer></script>
-<script src="{up}course_share.js" defer></script>
 <script src="{up}course.js" defer></script>
 </head>
 <body data-course="{id}">
@@ -423,7 +422,7 @@ def progress_box(lang: str, up: str) -> str:
 
 
 def share_box(lang: str) -> str:
-    """Return the preview and the saving of a share file; course_share.js fills and shows it."""
+    """Return the preview and saving of a share file; course_share.js fills it, loaded on demand."""
     say = words("share", lang)
     return (
         f'<div class="share" data-empty="{html.escape(say["empty"])}"'

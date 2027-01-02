@@ -129,6 +129,6 @@ def test_every_page_can_show_what_it_shares(tmp_path: Path) -> None:
     _ = course_site.build_site(tmp_path / "demo", tmp_path / "site")
     pages = [one.read_text("utf-8") for one in (tmp_path / "site").rglob("*.html")]
     logged = [one for one in pages if 'id="progress"' in one]
-    assert logged and all('<div class="share"' in one and "course_share.js" in one for one in logged)
+    assert logged and all('<div class="share"' in one for one in logged)
     assert any("sends nothing by itself" in one for one in logged)
     assert (tmp_path / "site" / "course_share.js").is_file()

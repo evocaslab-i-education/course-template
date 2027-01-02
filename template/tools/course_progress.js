@@ -486,6 +486,18 @@
   };
 
   box.querySelector(".export").addEventListener("click", download);
+  // course_share.js is loaded when it is asked for: a page does not pay for it before.
+  const share = box.querySelector(".share");
+  const ask = share.querySelector(".show");
+  const fetchShare = () => {
+    ask.removeEventListener("click", fetchShare);
+    const script = document.createElement("script");
+    script.src = new URL("course_share.js", src).href;
+    script.onerror = () => ask.addEventListener("click", fetchShare);
+    document.head.append(script);
+  };
+  ask.addEventListener("click", fetchShare);
+  share.hidden = false;
   const file = box.querySelector('input[type="file"]');
   file.addEventListener("change", async () => {
     const [chosen] = file.files;
