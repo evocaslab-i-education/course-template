@@ -7,6 +7,8 @@ commit (`_commit` in its `.copier-answers.yml`). A course made from the template
 
 ### Changed
 
+- A new course's agent rules say it is public by default and that a client's course stays private.
+  **To do in an existing course:** nothing; its `AGENTS.md` is its own.
 - `next` follows the blocks of every path, not only the first; the pool of an `order` question never shows the answer
   order; `check --json` gives a path order error the code `order`. **To do in an existing course:** `copier update`.
 - The list of code exercises on a block page shows each exercise's own number, the one `check <block>/<n>` takes. A
