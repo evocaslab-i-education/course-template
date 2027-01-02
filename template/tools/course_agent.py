@@ -10,6 +10,7 @@ import yaml
 from course_check import catalogue_problems, check, file_problems, skill_problems
 from course_map import LOCK_NAME, load_all
 from course_optional import order_problems
+from course_readers import reader_warnings
 from course_rounds import gap_warnings
 from course_terms import term_problems
 
@@ -31,7 +32,11 @@ Commands (all take --root DIR before the command, default: the current folder):
   site [--out D] [--strict] static pages in build/site
   pack [BLOCK | --path ID]  study packs for an AI tutor, in build/packs
   fixes                     run the tests: every `(fix)` exercise must still fail one
+  samples                   run the lessons' samples, compare with the shown output
+  answers                   warn about a shown code that solves an exercise
+  mistakes [--right FILE]   warn about a wrong answer that passes or gets no reason
   architecture [--check]    docs/architecture/*.svg from its pictures.yaml
+  translated LANG BLOCK...  these texts follow the source now (after comparing them)
   quiz --draft BLOCK        quiz.yaml from a block's self-check, with gaps to fill
   serve [--model NAME]      the site here, feedback from a local model (draft; runs on)
   lock [--check]            write course.lock.json from the pins, or compare
@@ -118,7 +123,7 @@ def findings(root: Path) -> list[Finding]:
                 for part in (*order_problems(courses), gap_warnings(courses))
                 for message in part
             },
-            "block": {*files[0], *files[1]},
+            "block": {*files[0], *files[1], *reader_warnings(root, courses)},
             "words": {message for part in term_problems(root, courses[""]) for message in part},
         }
     except broken as error:

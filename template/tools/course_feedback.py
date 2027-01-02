@@ -19,8 +19,6 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 FORM = "lesson.yml"
-# Both languages on every page, whatever its own: who reports may read either.
-SHOWN_IN = ("en", "uk")
 # `copier` writes it; its `owner` and `name` are the repository of the course.
 ANSWERS = ".copier-answers.yml"
 REPOSITORY = re.compile(r"[A-Za-z0-9-]+/[A-Za-z0-9._-]+")
@@ -72,9 +70,10 @@ def repository_problems(root: Path, course: Course) -> list[str]:
     return [f"course.yaml: a public course needs {needed}"]
 
 
-def bilingual(key: str) -> str:
-    """Return a text of the site in each of the languages it is shown in."""
-    return " · ".join(words("site", lang)[key] for lang in SHOWN_IN)
+def in_all(key: str, course: Course) -> str:
+    """Return a text of the site in every language of the course; English comes first."""
+    languages = sorted(course["languages"], key=lambda lang: lang != "en")
+    return " · ".join(words("site", lang)[key] for lang in languages)
 
 
 def report_line(root: Path, course: Course, lesson: str, version: int, address: str) -> str:
@@ -88,11 +87,11 @@ def report_line(root: Path, course: Course, lesson: str, version: int, address: 
     page = course.get("site", "") + address
     query = {"template": FORM, "lesson": lesson, "version": version, "page": page}
     form = f"https://github.com/{name}/issues/new?{urlencode(query, quote_via=quote)}"
-    links = [(form, bilingual("report"))]
+    links = [(form, in_all("report", course))]
     if email := course.get("feedback_email"):
         subject = {"subject": f"{course['course']}: {lesson} (version {version})"}
         mail = f"mailto:{email}?{urlencode(subject, quote_via=quote)}"
-        links.append((mail, bilingual("by_mail")))
+        links.append((mail, in_all("by_mail", course)))
     shown = " · ".join(
         f'<a href="{html.escape(url)}">{html.escape(text)}</a>' for url, text in links
     )

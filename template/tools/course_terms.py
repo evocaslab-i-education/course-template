@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, cast
 
 import yaml
+from course_map import WORDS
 from course_markdown import QUIZ_FILE
 from course_steps import STEPS_FILE
 from markdown_it import MarkdownIt
@@ -24,7 +25,9 @@ if TYPE_CHECKING:
 
 TERMS = Path(__file__).with_name("course_terms.yaml")
 COURSE_FILE = "course.yaml"
-ENTRY_KEYS = {"term", "uk", "en", "avoid_uk", "avoid_en", "why"}
+# Every language that has a word file may have its own phrases.
+CODES = sorted(file.stem for file in WORDS.glob("*.yaml"))
+ENTRY_KEYS = {"term", "why", *CODES, *(f"avoid_{code}" for code in CODES)}
 # What stands where code, an address or a file name was: no phrase reaches across it.
 CUT = "\x00"
 APOSTROPHES = "['\u2019\u02bc]"

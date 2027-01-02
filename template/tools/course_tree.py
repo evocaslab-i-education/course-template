@@ -12,6 +12,7 @@ import textwrap
 from typing import TYPE_CHECKING, NamedTuple, NotRequired, TypedDict, cast
 
 from course_changes import changes_of, updated_badge
+from course_closed import block_anchor
 from course_map import (
     Block,
     Change,
@@ -23,10 +24,12 @@ from course_map import (
     closure,
     find_block,
     identities,
+    moved_names,
     resolve,
     skill_titles,
     words,
 )
+from course_markdown import sentence_html
 from course_optional import CORE, OPTIONAL, is_optional, moments
 
 if TYPE_CHECKING:
@@ -67,6 +70,7 @@ class TreeNode(TypedDict):
     # The blocks that make an optional one useful, by their id here; a hint, no order.
     needed_by: list[Moment]
     provides: list[str]
+    # Empty for a block of a course that is not public yet.
     url: dict[str, str]
 
 
@@ -128,6 +132,27 @@ def old_keys(course: Course, block: Block) -> list[str]:
     blocks = [block.get("slot", block["id"]), *block.get("aliases", [])]
     keys = dict.fromkeys(f"{c}/{b}" for c in courses for b in blocks)
     return [key for key in keys if key != progress_key(course, block)]
+
+
+def was_keys(courses: Courses, node: Node) -> list[str]:
+    """Return every earlier name of a block's progress: of a rename, and of a move (`moved`).
+
+    A course in `uses` gives up only names of its own; it cannot claim those of a third one.
+    """
+    course, block = courses[node[0]], cast("Block", find_block(courses, node))
+    now, keys = progress_key(course, block), old_keys(course, block)
+    for key, source in courses.items():
+        for old, target in moved_names(source).items():
+            foreign = "/" in old
+            found = None if key and foreign else resolve(courses, key, target)
+            if found is None:
+                continue
+            there = cast("Block", find_block(courses, found))
+            if progress_key(courses[found[0]], there) != now:
+                continue
+            names = [source["course"], *source.get("aliases", [])]
+            keys += [old] if foreign else [f"{name}/{old}" for name in names]
+    return [key for key in dict.fromkeys(keys) if key != now]
 
 
 def steps(requires: dict[str, list[str]]) -> dict[str, int]:
@@ -218,7 +243,7 @@ def tree_data(courses: Courses, url: Callable[[Node, str], str], commit: str | N
             {
                 "id": name,
                 "progress": progress_key(course, block),
-                "was": old_keys(course, block),
+                "was": was_keys(courses, node),
                 "course": course["course"],
                 "title": {lang: block["title"].get(lang, block["id"]) for lang in languages},
                 "kind": block["kind"],
@@ -231,10 +256,20 @@ def tree_data(courses: Courses, url: Callable[[Node, str], str], commit: str | N
                 "importance": OPTIONAL if is_optional(block) else CORE,
                 "needed_by": shown_moments(node),
                 "provides": block["provides"],
-                "url": {lang: url(node, lang) for lang in languages},
+                "url": {lang: page for lang in languages if (page := url(node, lang))},
             }
         )
     return tree
+
+
+def node_link(node: TreeNode, lang: str, name: str = "") -> str:
+    """Return a link to a block from the root of the site, or its title when it has no page."""
+    return block_anchor(node["title"][lang], node["url"].get(lang, ""), lang, name)
+
+
+def box_url(node: TreeNode, lang: str) -> str:
+    """Return where a box of the drawing leads: a block without a page to its line in the list."""
+    return node["url"].get(lang) or f"tree.{lang}.html#block-{node['id']}"
 
 
 def layout(tree: Tree) -> dict[str, Place]:
@@ -338,7 +373,7 @@ def drawing(tree: Tree, lang: str) -> str:
         # A box of another course has square corners, an optional one a dashed edge.
         corner = 0 if node["course"] != tree["course"] else 8
         box = (
-            f'<a href="{html.escape(node["url"][lang])}" tabindex="-1" class="box{linked}"'
+            f'<a href="{html.escape(box_url(node, lang))}" tabindex="-1" class="box{linked}"'
             f' data-block="{html.escape(node["progress"])}">'
             f'<rect x="{x:g}" y="{y:g}" width="{BOX_WIDTH}" height="{BOX_HEIGHT}" rx="{corner}"/>'
             f"<text>{text}</text>"
@@ -361,8 +396,7 @@ def optional_line(by_id: dict[str, TreeNode], node: TreeNode, lang: str) -> str:
     """Return the line that says when an optional block is useful, with links to those blocks."""
     say = words("tree", lang)
     reasons = " ".join(
-        html.escape(moment["when"].get(lang, ""))
-        + f' (<a href="{html.escape(other["url"][lang])}">{html.escape(other["title"][lang])}</a>)'
+        sentence_html(moment["when"].get(lang, "")) + f" ({node_link(other, lang)})"
         for moment in node["needed_by"]
         for other in [by_id[moment["block"]]]
     )
@@ -377,7 +411,7 @@ def list_item(tree: Tree, node: TreeNode, lang: str, about: About) -> str:
     title = html.escape(node["title"][lang])
     needs = [by_id[name] for name in node["requires"]]
     parts = [
-        f'<a class="title" href="{html.escape(node["url"][lang])}">{title}</a>',
+        node_link(node, lang, "title"),
         '<span class="state" hidden></span>',
         updated_badge(lang),
         '<span class="ui-badge relation" hidden></span>',
@@ -388,10 +422,7 @@ def list_item(tree: Tree, node: TreeNode, lang: str, about: About) -> str:
     if node["course"] != tree["course"]:
         details.append(f"{say['course']}: {html.escape(node['course'])}")
     if needs:
-        links = ", ".join(
-            f'<a href="{html.escape(n["url"][lang])}">{html.escape(n["title"][lang])}</a>'
-            for n in needs
-        )
+        links = ", ".join(node_link(n, lang) for n in needs)
         details.append(f"{say['needs']}: {links}")
     gives = ", ".join(tree["skills"][skill][lang] for skill in node["provides"])
     details.append(f"{say['gives']}: {html.escape(gives)}")
@@ -425,13 +456,10 @@ def key_lines(tree: Tree, lang: str) -> str:
     do, and shows the legend together with the marks.
     """
     say = words("tree", lang)
-    core = [node for node in tree["nodes"] if node["importance"] != OPTIONAL] or tree["nodes"]
+    with_page = [node for node in tree["nodes"] if node["url"].get(lang)]
+    core = [node for node in with_page if node["importance"] != OPTIONAL] or with_page
     start = "".join(
-        (
-            f'<p id="start">{say["start"]}: <a href="{html.escape(node["url"][lang])}">'
-            f"{html.escape(node['title'][lang])}</a></p>\n"
-        )
-        for node in core[:1]
+        f'<p id="start">{say["start"]}: {node_link(node, lang)}</p>\n' for node in core[:1]
     )
     marks = "".join(
         f'<li><span class="sign-{state}" aria-hidden="true"></span> {say[state]}</li>'

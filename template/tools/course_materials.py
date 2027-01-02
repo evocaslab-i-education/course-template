@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, NamedTuple, cast
 from course_changes import is_day, whole
 from course_fetch import url_problem
 from course_map import Block, all_words, words
+from course_markdown import sentence_html
 from course_time import Counted, count_markdown, reading_minutes, span
 
 if TYPE_CHECKING:
@@ -290,7 +291,7 @@ def material_item(material: Material, lang: str, numbers: dict[str, Numbers]) ->
     return (
         f'<li><a href="{html.escape(material.url)}" rel="noreferrer">'
         f"{html.escape(material.title)}</a> ({html.escape(', '.join(facts))}): "
-        f"{html.escape(material.why.get(lang, ''))}</li>"
+        f"{sentence_html(material.why.get(lang, ''))}</li>"
     )
 
 

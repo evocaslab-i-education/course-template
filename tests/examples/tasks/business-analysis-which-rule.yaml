@@ -1,0 +1,32 @@
+format: task/1
+kind: choose
+title: {uk: "Яке правило про цей випадок", en: "Which rule covers this case"}
+prompt: {uk: "Повернули зламаний інструмент: {tool}. Знос: {wear}. Сказали одразу: {reported}. Уперше: {first}.", en: "A broken tool came back: {tool}. Wear: {wear}. Reported at once: {reported}. First time: {first}."}
+data:
+  wear: {pick: [&y {uk: "так", en: "yes"}, &n {uk: "ні", en: "no"}]}
+  reported: {pick: [*y, *n]}
+  first: {pick: [*y, *n]}
+  tool: {pick: [{uk: "дриль", en: "drill"}, {uk: "пилка", en: "saw"}, {uk: "драбина", en: "ladder"}]}
+calc:
+  rule:
+    op: match
+    table:
+        - when: {wear: {is: *y}}
+          then: wear
+        - when: {wear: {is: *n}, reported: {is: *n}}
+          then: silent
+        - when: {wear: {is: *n}, reported: {is: *y}, first: {is: *n}}
+          then: again
+        - when: {wear: {is: *n}, reported: {is: *y}, first: {is: *y}}
+          then: once
+options:
+  - {id: wear, text: {uk: "Звичайний знос: платить бібліотека", en: "Ordinary wear: the library pays"}}
+  - {id: silent, text: {uk: "Не знос і не сказали одразу: платить той, хто брав", en: "Not wear and not reported at once: the borrower pays"}}
+  - {id: again, text: {uk: "Не знос, сказали одразу, але не вперше: платить той, хто брав", en: "Not wear, reported, but not the first time: the borrower pays"}}
+  - {id: once, text: {uk: "Не знос, сказали одразу і вперше: платить бібліотека", en: "Not wear, reported and the first time: the library pays"}}
+lines:
+  - id: rule
+    text: {uk: "Яке правило вирішує цей випадок?", en: "Which rule decides this case?"}
+    answer: "{rule}"
+    hint: {uk: "Спершу спитайте, чи це знос, потім чи сказали одразу.", en: "Ask first whether it is wear, then whether it was reported."}
+    why: {uk: "Підходить лише те правило, всі умови якого справджуються.", en: "Only the rule whose conditions all hold fits."}

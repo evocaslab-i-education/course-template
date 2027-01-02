@@ -10,18 +10,6 @@
       .map((line) => line.replace(/[ \t]+$/, "")).join("\n").replace(/\n+$/, "");
   const same = (typed, expected) => clean(typed) === clean(expected);
 
-  // As number_of_text in course_quiz.py: a decimal point or comma, groups of three digits, then one of the
-  // declared units or none. null for anything else.
-  const bare = (unit) => unit.normalize("NFC").replace(/[\s·⋅∙*]/g, "").replace(/\.$/, "");
-  const value = (typed, units) => {
-    const text = typed.normalize("NFC").trim().replace(/\s/g, " ").replace(/\u2212/g, "-");
-    const found = /^([+-]?(?:(?:[0-9]{1,3}(?: [0-9]{3})+|[0-9]+)(?:[.,][0-9]*)?|[.,][0-9]+))\s*(.*)$/.exec(text);
-    if (!found) return null;
-    const unit = bare(found[2]);
-    if (unit && !units.map(bare).includes(unit)) return null;
-    return Number(found[1].replace(/ /g, "").replace(",", "."));
-  };
-
   // The mixed start of the lines `shown`: shuffled again while those that belong already stand in the `right`
   // order. `order` is the shuffle of course_quiz.js. Lines that are all the same cannot be mixed.
   const mix = (order, seed, name, shown, right) => {
@@ -34,7 +22,38 @@
     return at;
   };
 
-  if (typeof module !== "undefined") module.exports = { same, mix, value };
+  // As in course_number.py.
+  const SPACES = /[ \t\r\n\u00a0\u202f\u2009]+/g;
+  const FROM = "авекмнорстухіАВЕКМНОРСТУХІ";
+  const TO = "abekmhopctyxiABEKMHOPCTYXI";
+  const latin = (text) => [...text].map((c) => (FROM.includes(c) ? TO[FROM.indexOf(c)] : c)).join("");
+  const split = (typed) => {
+    const text = String(typed).normalize("NFC").replace(SPACES, " ").replace(/^ | $/g, "").replace("\u2212", "-");
+    const found = /^([+-]?(?:[0-9]+(?: [0-9]{3})*(?:[.,][0-9]*)?|[.,][0-9]+)) ?([^0-9 ].*)?$/.exec(text);
+    if (!found) return [null, ""];
+    return [Number(found[1].replaceAll(" ", "").replace(",", ".")), found[2] || ""];
+  };
+  const bare = (unit) => latin(unit.normalize("NFC").replace(/[\s·⋅∙*]/g, "").replace(/\.$/, ""));
+  const quantity = (typed) => {
+    const [number, unit] = split(typed);
+    return [number, latin(unit.toLowerCase()).replace(/\.+$/, "")];
+  };
+
+  // As `readings` in course_number.py.
+  const readings = (typed) => {
+    const number = split(typed)[0];
+    if (number === null) return [];
+    const text = String(typed).replace(SPACES, " ").replace("\u2212", "-").replace(/^ /, "");
+    const found = /^-?[1-9][0-9]{0,2},[0-9]{3}/.exec(text);
+    return found ? [number, Number(found[0].replace(",", ""))] : [number];
+  };
+
+  // As `number_of_text` in course_quiz.py: null for no number or a unit that is not declared.
+  const value = (typed, units) => {
+    const [number, unit] = split(typed);
+    return number === null || (unit && !units.map(bare).includes(bare(unit))) ? null : number;
+  };
+  if (typeof module !== "undefined") module.exports = { same, mix, value, quantity, readings };
   if (typeof window === "undefined") return;
 
   // Each type returns {nodes, label, missing, read}. `read` gives null while there is no answer, else
@@ -92,11 +111,17 @@
       read() {
         if (!input.value.trim()) return null;
         const found = [...question.querySelector(".answers").children];
-        const units = (question.querySelector(".expected").dataset.units || "").split("|").filter(Boolean);
+        const right = found.find((item) => item.classList.contains("expected"));
+        const units = right.dataset.units.split("|").filter(Boolean);
         const typed = value(input.value, units);
-        const mine = found.find((item) => typed !== null && typed === value(item.querySelector("code").textContent, []));
-        const rank = (item) => (item === mine ? 0 : item.classList.contains("expected") ? 1 : 2);
+        const wrongUnit = typed === null && split(input.value)[0] !== null;
+        const close = Number(right.dataset.tolerance) + 1e-9;
+        const meant = typed === null ? [] : readings(input.value);
+        const near = (item) => meant.some((r) => Math.abs(r - quantity(item.dataset.value)[0]) <= close);
+        const mine = near(right) ? right : found.find(near);
+        const rank = (item) => (item === mine ? 0 : item === right ? 1 : 2);
         const why = element("ul", "", { class: "answers" });
+        if (wrongUnit) why.append(element("li", say.numberunit, { class: "yours" }));
         for (const item of [...found].sort((a, b) => rank(a) - rank(b))) {
           const copy = element("li");
           if (item === mine) copy.append(element("p", say.yours, { class: "yours" }));
@@ -104,7 +129,7 @@
           why.append(copy);
         }
         input.readOnly = true;
-        return { why, result: mine?.classList.contains("expected") ? "right" : "wrong" };
+        return { why, result: mine === right ? "right" : "wrong" };
       },
     };
   };

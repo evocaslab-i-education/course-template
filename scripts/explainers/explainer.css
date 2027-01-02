@@ -1,0 +1,35 @@
+header,main,nav,footer{max-width:40rem;margin:auto;padding:.75rem 1rem}
+header{display:flex;flex-wrap:wrap;gap:.5rem 1rem;justify-content:space-between;align-items:center}
+h1{font-size:1.15rem;line-height:1.3;margin:0;flex:1 1 14rem;min-width:0}
+h2{font-size:1.3rem;line-height:1.25;margin:.25rem 0 .5rem;outline:0}
+p{margin:.5rem 0}
+svg{display:block;width:100%;max-width:30rem;height:auto;margin:.5rem auto;font:13px system-ui,sans-serif}
+i{font-style:normal}.c{text-anchor:middle}
+.defs{position:absolute;width:0;height:0;margin:0}
+text{fill:var(--ink)}.m{font-family:ui-monospace,Menlo,Consolas,monospace}.mu{fill:var(--muted)}
+.box{fill:var(--card);stroke:var(--line);stroke-width:1.5}.hot{fill:var(--tint);stroke:var(--accent);stroke-width:2.5}
+.gone{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-dasharray:4 4}
+.ln{stroke:var(--line);stroke-width:1.5;fill:none}.hl{stroke:var(--accent);stroke-width:2.5;fill:none}
+pre{background:var(--sunk);border-radius:.5rem;padding:.6rem .75rem;margin:.6rem 0;white-space:pre-wrap;overflow-wrap:anywhere}
+table{border-collapse:collapse;margin:.6rem 0}td,th{border:1px solid var(--line);padding:.2rem .45rem;text-align:left;overflow-wrap:anywhere}
+h2:focus-visible{outline:0}.q{font-weight:600;margin-top:.75rem}
+.js .os{display:grid;gap:.5rem;counter-reset:o;list-style:none;padding:0}
+.os button{width:100%;text-align:left;counter-increment:o}.os button:before{content:counter(o) ". "}
+.done .ok{border:2px solid var(--ok);font-weight:700}.done .ok:after{content:" ✓"}
+.done .os [aria-pressed=true]:not(.ok){border:2px solid var(--bad)}.done .os [aria-pressed=true]:not(.ok):after{content:" ✗"}
+.a{scroll-margin-bottom:5.5rem;border-left:4px solid var(--accent);padding-left:.75rem;margin-top:.75rem}
+summary{min-height:2.75rem;padding:.6rem 0;cursor:pointer;font-weight:600}.again{margin:.25rem 0}
+nav{position:sticky;bottom:0;background:var(--paper);border-top:1px solid var(--line);display:none;gap:.75rem;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#at{order:-1;flex-basis:100%;text-align:center}nav button{flex:1 1 6rem;min-width:0}
+/* Large text or a low window: the bar would cover the step. */
+@media (max-height:30em){nav{position:static}}#next{background:var(--accent);color:var(--paper);border-color:var(--accent);font-weight:700}
+button:disabled{opacity:.45;cursor:default}
+footer{font-size:.875rem;color:var(--muted)}footer a{color:inherit}
+.js nav{display:flex}.js section:not(.on),.js section:not(.done) .late,.js section:not(.done) .a,.js .done .early,.js summary,.js .w li:not(.on){display:none}
+.js .w{list-style:none;padding:0}section{margin-bottom:1rem}details::details-content{display:block}details:not([open])::details-content{display:none}
+@media (prefers-reduced-motion:no-preference){.js .late .mv{animation:mv .7s ease-out}.js .late .ap{animation:ap .4s ease-out backwards}
+@keyframes mv{from{transform:translate(var(--dx,0),var(--dy,0))}}@keyframes ap{from{opacity:0}}}
+@media print{:root,[data-theme]{color-scheme:light}@page{size:A4;margin:12mm}body{font-size:10pt;background:#fff}
+nav,.langs,.early,.v,summary,.again,.w{display:none!important}.js section,.js section .a,.js section .late{display:block!important}details::details-content{display:block!important;content-visibility:visible!important}
+.js .late .mv,.js .late .ap{animation:none}header,main,footer{max-width:none}section{break-inside:avoid;border-bottom:1px solid var(--line);padding-bottom:3mm}svg{max-width:95mm}h2{font-size:13pt}
+.js .os{display:block}.os button{display:block;border:0!important;padding:0;min-height:0;background:none;font-weight:400}.os button:after{content:""!important}}

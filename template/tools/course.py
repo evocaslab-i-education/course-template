@@ -12,15 +12,22 @@ Usage:
     course.py hint [EXERCISE | --saved]   one more hint of an exercise, never its solution
     course.py agent-help                  commands, exit codes and the JSON shape, for an AI agent
     course.py fixes [--root DIR]          run the tests: every `(fix)` exercise must still fail one
+    course.py samples [--root DIR]        run the lessons' samples, compare with the shown output
+    course.py answers [--root DIR]        warn about a shown code that solves an exercise
+    course.py mistakes [--right FILE]     warn about a wrong answer that passes or gets no reason
     course.py site [--root DIR] [--out D] static HTML in build/site, one tree per language
     course.py pack [BLOCK | --path ID]    study packs for an AI tutor, in build/packs
     course.py architecture [--check]      draw docs/architecture from its pictures.yaml
+    course.py readable [--check]          make pictures and the README readable on GitHub
+    course.py translated LANG BLOCK...    these texts follow the source now: `check` warns later
     course.py quiz --draft BLOCK          quiz.yaml from a block's self-check, with gaps to fill
+    course.py task BLOCK/N --answers FILE check answers for the page (docs/tasks.md)
     course.py serve [--model NAME]        the site on 127.0.0.1 with feedback from a local model
     course.py mcp [--setup --lang uk]     tools for an AI client, MCP over stdio
     course.py pin ALIAS COMMIT            move a `uses` source to a commit
     course.py lock [--check]              write course.lock.json from the pins, or compare
-    course.py links                       open the public `see` links without signing in
+    course.py public [--online]           what is declared public agrees with its pin, and opens
+    course.py links                       open the public courses and `see` links without signing in
     course.py materials [--update]        count the materials' pages, report dead and changed links
     course.py changelog TAG [SINCE]       the release section from the commits' `changelog:` lines
     course.py roadmap check FILE          a roadmap over several courses (`roadmap/1`)
@@ -42,24 +49,33 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from course_agent import AGENT_HELP, check_json
+from course_answers import shown_answers
 from course_architecture import architecture
 from course_check import check
+from course_feedback import repository
 from course_fixes import fix_problems
 from course_map import LOCK_NAME, load, load_all
 from course_markdown import QUIZ_FILE
 from course_mcp import serve_mcp, setup_text
 from course_measure import measure
+from course_mistakes import mistakes, right_answers
+from course_public import public_claims
 from course_quiz import draft
+from course_readable import readable
 from course_roadmap import build as build_roadmap
 from course_roadmap import check as check_roadmap
 from course_roadmap import lock_file
 from course_roadmap import lock_is_current as roadmap_lock_is_current
 from course_roadmap import write_lock as write_roadmap_lock
 from course_run import work
+from course_samples import run_samples
 from course_serve import DEFAULT_PORT, serve
+from course_simple import nothing_to_try
 from course_site import build_site
-from course_sources import dead_links, git_bytes, lock_is_current, pin, write_lock
+from course_sources import dead_courses, dead_links, git_bytes, lock_is_current, pin, write_lock
 from course_study import Wanted, local_files, write_packs
+from course_tasks import run_task
+from course_translations import record_translation
 from course_tutor import DEFAULT_URL, Tutor, model_address
 
 CHANGE_LINE = re.compile(r"^changelog:[ \t]*(?P<text>.+?)\s*$", re.IGNORECASE | re.MULTILINE)
@@ -101,7 +117,7 @@ def changelog(root: Path, tag: str, since: str) -> str:
 
 
 # The commands that `run_tool` runs.
-TOOL_COMMANDS = {"pack", "quiz", "serve", "mcp", "next", "hint", "roadmap"}
+TOOL_COMMANDS = {"pack", "quiz", "serve", "mcp", "next", "hint", "roadmap", "task"}
 
 
 class Arguments(argparse.Namespace):
@@ -114,6 +130,9 @@ class Arguments(argparse.Namespace):
     since: str = ""
     alias: str = ""
     block: str = ""
+    answers: str = ""
+    why: bool = False
+    start: int = 1
     path: str = ""
     lang: str = ""
     commit: str = ""
@@ -131,7 +150,10 @@ class Arguments(argparse.Namespace):
     saved: bool = False
     action: str = ""
     update: bool = False
+    online: bool = False
     file: Path = Path()
+    right: Path | None = None
+    names: tuple[str, ...] | list[str] = ()
 
 
 def add_exercise(parser: argparse.ArgumentParser) -> None:
@@ -215,6 +237,30 @@ def run_materials(root: Path, *, update: bool) -> int:
     return report(found.problems, f"{line}, {len(found.problems)} errors")
 
 
+def run_code(args: Arguments) -> int:
+    """Run `fixes`, `samples`, `answers` or `mistakes`, which start programs of the course."""
+    if args.command == "mistakes":
+        tried = right_answers(args.root, args.right) if args.right else mistakes(args.root)
+        for warning in tried.warnings:
+            print(f"warning: {warning}", file=sys.stderr)
+        counts = f"{tried.answers} answers tried, {len(tried.warnings)} warnings"
+        return report([], f"course mistakes: {counts}")
+    if args.command == "answers":
+        shown = shown_answers(args.root)
+        for line in [*shown.skipped, *(f"warning: {one}" for one in shown.warnings)]:
+            print(line, file=sys.stderr)
+        left = f"{len(shown.skipped)} blocks not tried, {len(shown.warnings)} warnings"
+        return report([], f"course answers: {shown.tried} exercises tried, {left}")
+    if args.command == "fixes":
+        broken, total = fix_problems(args.root)
+        return report(broken, f"course fixes: {total} exercises, {len(broken)} errors")
+    found = run_samples(args.root)
+    for line in found.skipped:
+        print(line, file=sys.stderr)
+    counts = f"{found.ran} run, {len(found.skipped)} not run, {len(found.problems)} errors"
+    return report(found.problems, f"course samples: {counts}")
+
+
 def run_architecture(root: Path, *, compare: bool) -> int:
     """Draw the pictures of the architecture page, or compare them."""
     errors, warnings = architecture(root, compare=compare)
@@ -254,7 +300,14 @@ def run_draft(root: Path, name: str) -> int:
 
 def add_checks(add: Callable[..., argparse.ArgumentParser]) -> None:
     """Declare the commands that check one thing of the repo."""
+    add_task(add("task", help="check the answers of an exercise of the page"))
     _ = add("fixes", help="run the tests of the `(fix)` exercises: one must fail")
+    _ = add("samples", help="run the samples of the lessons, compare with the shown output")
+    _ = add("answers", help="warn about a code of a lesson or quiz that solves an exercise")
+    wrong = add("mistakes", help="warn about a wrong answer that passes or gets no reason")
+    _ = wrong.add_argument(
+        "--right", type=Path, metavar="FILE", help="try right answers instead: all must pass"
+    )
     drawing = add("architecture", help="draw docs/architecture")
     _ = drawing.add_argument(
         "--check", dest="compare", action="store_true", help="compare, write nothing"
@@ -262,8 +315,16 @@ def add_checks(add: Callable[..., argparse.ArgumentParser]) -> None:
 
 
 def add_link_commands(add: Callable[..., argparse.ArgumentParser]) -> None:
-    """Declare the commands that open links: `links` and `materials`."""
-    _ = add("links", help="open the public `see` links without signing in")
+    """Declare `readable` and the commands that open links: `public`, `links` and `materials`."""
+    shown = add("readable", help="make pictures and the README readable on GitHub")
+    _ = shown.add_argument(
+        "--check", dest="compare", action="store_true", help="compare, write nothing"
+    )
+    claims = add("public", help="compare what is declared public with the pins")
+    _ = claims.add_argument(
+        "--online", action="store_true", help="also open each one as a visitor (before a deploy)"
+    )
+    _ = add("links", help="open the public courses and `see` links without signing in")
     parser = add("materials", help="count the materials' pages, report dead and changed links")
     _ = parser.add_argument(
         "--update", action="store_true", help="take the new numbers of the changed pages"
@@ -294,6 +355,22 @@ def run_mcp(args: Arguments) -> int:
     return 0
 
 
+def run_block_tool(args: Arguments) -> int:
+    """Draft a quiz, or check the answers of an exercise of the page."""
+    if args.command == "quiz":
+        return run_draft(args.root, args.draft)
+    return run_task(args.root, args.exercise, args.lang, args.answers, told=(args.why, args.start))
+
+
+def add_task(task: argparse.ArgumentParser) -> None:
+    """Add the options of `task`."""
+    _ = task.add_argument("exercise", help="<block>/<number>")
+    _ = task.add_argument("--answers", required=True, help="a YAML or JSON file: line: answer")
+    _ = task.add_argument("--start", type=int, default=1, help="which task, with changing data")
+    _ = task.add_argument("--why", action="store_true", help="give the reasons, not only hints")
+    _ = task.add_argument("--lang", default="", help="default: the language of the course")
+
+
 def run_tool(args: Arguments) -> int:
     """Run a command that helps a learner or an author."""
     if args.command in {"check", "next", "hint"}:
@@ -302,8 +379,8 @@ def run_tool(args: Arguments) -> int:
         return run_roadmap(args)
     if args.command == "pack":
         return run_pack(args)
-    if args.command == "quiz":
-        return run_draft(args.root, args.draft)
+    if args.command in {"quiz", "task"}:
+        return run_block_tool(args)
     if args.command == "mcp":
         return run_mcp(args)
     tutor = Tutor(model_address(args.model_url), args.model, args.timeout)
@@ -342,6 +419,7 @@ def main(argv: list[str] | None = None) -> int:
     _ = pack.add_argument("--out", type=Path, help="default: build/packs/<lang>")
     quiz = commands.add_parser("quiz", help="start a quiz from the self-check of a block")
     _ = quiz.add_argument("--draft", required=True, metavar="BLOCK")
+    add_translated(commands.add_parser("translated", help="translations follow their source now"))
     add_serve(commands.add_parser("serve", help="the site here, with a local model (a draft)"))
     add_mcp(commands.add_parser("mcp", help="tools for an AI client (MCP over stdio)"))
     move = commands.add_parser("pin", help="move a `uses` source to a commit")
@@ -366,38 +444,84 @@ def main(argv: list[str] | None = None) -> int:
         out = args.out or args.root / "build" / "site"
         print(f"site: {build_site(args.root, out, strict=args.strict)} pages in {out}")
         return 0
-    if args.command in {"changelog", "pin"}:
-        if args.command == "pin":
-            pin(args.root, args.alias, args.commit)
-        else:
-            print(changelog(args.root, args.tag, args.since), end="")
-        return 0
+    if args.command in {"changelog", "pin", "translated"}:
+        return run_record(args)
     exercise = args.command == "check" and bool(args.exercise or args.saved)
     if exercise or args.command in TOOL_COMMANDS:
         return run_tool(args)
-    if args.command == "lock":
-        return run_lock(args.root, compare=args.compare, skip_unreadable=args.skip_unreadable)
-    if args.command == "links":
-        dead = dead_links(load(args.root))
-        return report(dead, f"course links: {len(dead)} errors")
+    if args.command in {"lock", "readable"}:
+        return run_written(args)
+    if args.command in {"links", "public"}:
+        links = args.command == "links"
+        return run_links(args.root) if links else run_public(args.root, online=args.online)
     return run_check(args)
 
 
+def add_translated(parser: argparse.ArgumentParser) -> None:
+    """Declare the arguments of `translated`."""
+    _ = parser.add_argument("lang", help="the language of the translation")
+    _ = parser.add_argument("names", nargs="+", metavar="BLOCK", help="or course.yaml")
+
+
+def run_record(args: Arguments) -> int:
+    """Run `pin` or `translated`, or print the section of a release."""
+    if args.command == "pin":
+        pin(args.root, args.alias, args.commit)
+    elif args.command == "translated":
+        count = record_translation(args.root, load(args.root), args.lang, list(args.names))
+        print(f"course translated: {count} files recorded for {args.lang}")
+    else:
+        print(changelog(args.root, args.tag, args.since), end="")
+    return 0
+
+
+def run_written(args: Arguments) -> int:
+    """Write the files of `lock` or `readable`, or compare them."""
+    if args.command == "readable":
+        return run_readable(args.root, compare=args.compare)
+    return run_lock(args.root, compare=args.compare, skip_unreadable=args.skip_unreadable)
+
+
+def run_readable(root: Path, *, compare: bool) -> int:
+    """Write what a reader on GitHub needs, or list what is not up to date."""
+    stale = readable(root, write=not compare)
+    if compare:
+        return report([f"{name}: stale" for name in stale], f"course readable: {len(stale)} stale")
+    print("\n".join([*stale, f"course readable: {len(stale)} files written"]))
+    return 0
+
+
+def run_public(root: Path, *, online: bool) -> int:
+    """Check what the course and its lock call public; say what is not proven."""
+    found = public_claims(root, online=online)
+    for line in found.unproven:
+        print(f"not proven: {line}", file=sys.stderr)
+    counts = f"{found.declared} declared public, {len(found.problems)} errors"
+    return report(found.problems, f"course public: {counts}, {len(found.unproven)} not proven")
+
+
+def run_links(root: Path) -> int:
+    """Open what the course calls public, as a visitor: the only check that asks the network."""
+    courses = load_all(root)
+    dead = dead_courses(courses, repository(root, courses[""])) + dead_links(courses[""])
+    return report(dead, f"course links: {len(dead)} errors")
+
+
 def run_check(args: Arguments) -> int:
-    """Run `check`, `fixes`, `materials` or `architecture`, or print `agent-help`."""
+    """Run `check`, the course's code, `materials` or `architecture`, or print `agent-help`."""
     if args.command == "materials":
         return run_materials(args.root, update=args.update)
     if args.command == "architecture":
         return run_architecture(args.root, compare=args.compare)
-    if args.command == "fixes":
-        broken, total = fix_problems(args.root)
-        return report(broken, f"course fixes: {total} exercises, {len(broken)} errors")
+    if args.command in {"fixes", "samples", "answers", "mistakes"}:
+        return run_code(args)
     if args.command == "agent-help":
         print(AGENT_HELP, end="")
         return 0
     if args.json:
         return check_json(args.root)
     errors, warnings = check(args.root)
+    warnings += nothing_to_try(args.root)
     for warning in warnings:
         print(f"warning: {warning}", file=sys.stderr)
     return report(errors, f"course check: {len(errors)} errors, {len(warnings)} warnings")

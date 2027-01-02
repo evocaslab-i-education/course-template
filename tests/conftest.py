@@ -58,6 +58,9 @@ def no_atlas_and_no_network(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> 
     monkeypatch.setattr(course_atlas, "PIN", pin)
     monkeypatch.setattr(course_atlas, "download", download)
     monkeypatch.delenv("COURSE_ATLAS", raising=False)
+    # The checker answers in the language of the machine: a test sets its own.
+    for name in ("COURSE_LANG", "LC_ALL", "LC_MESSAGES", "LANG"):
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("COURSE_CACHE", str(tmp_path / "cache"))
 
 

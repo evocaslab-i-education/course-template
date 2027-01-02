@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import html
 import re
 from typing import NamedTuple
 
 # The quiz of a block (course_quiz.py).
 QUIZ_FILE = "quiz.yaml"
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+
+
+def sentence_html(text: str) -> str:
+    """Return a sentence of course.yaml as HTML, with the words in backticks as code."""
+    return re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(text))
 
 
 class Item(NamedTuple):

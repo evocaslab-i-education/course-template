@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, TypedDict, cast
 
 from course_map import words
 from course_optional import OPTIONAL
-from course_tree import ends
+from course_tree import box_url, ends
 
 if TYPE_CHECKING:
     from http.client import HTTPResponse
@@ -151,7 +151,7 @@ def workspace(tree: Tree, root: Path, lang: str) -> dict[str, TreeNode]:
             "name": "\n".join(lines),
             # A `terminal` is a pill, a `step` a rectangle: the shape says it, not the colour alone.
             "tags": ["terminal" if optional else "step"],
-            "links": [{"kind": "page", "ref": node["url"][lang]}],
+            "links": [{"kind": "page", "ref": box_url(node, lang)}],
         }
         write(f"elements/{name}.yaml", element)
         solid = [ids[other] for other in node["requires"]]

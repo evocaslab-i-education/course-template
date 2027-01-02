@@ -2,7 +2,7 @@
 "use strict";
 
 (() => {
-  const fold = (text) => text.toLocaleLowerCase().replace(/[’ʼ]/g, "'");
+  const fold = (text) => text.toLocaleLowerCase().replace(/[’ʼ]/g, "'").replaceAll("ё", "е");
 
   // Every word of the query has to stand in the title or the text; blocks that hold them in the title come first.
   const search = (index, query) => {

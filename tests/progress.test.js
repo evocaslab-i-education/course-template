@@ -36,6 +36,23 @@ const answer = { type: "answer", q: "c/one#q", rev: 1, result: "right", seed: 7,
 const log = (...events) => JSON.stringify({ format: "course-progress/2", events });
 const event = { id: "x", at: "2026-12-24T10:00:00Z", day: "2026-12-24", type: "block", block: "c/one", done: true };
 
+test("a file from before a move still counts, and nothing in it is renamed", () => {
+  const names = ["git/one", "demo/one"];
+  const store = progress.createStore(storage(), clock());
+  store.importText(log({ ...event, block: "demo/one" }));
+  assert.strictEqual(store.marks()(names), true);
+  // A mark that a page from before the move adds later, and one from the page after it.
+  store.mark("demo/one", [], false);
+  assert.strictEqual(store.marks()(names), false);
+  store.mark("git/one", ["demo/one"], true);
+  assert.strictEqual(store.marks()(names), true);
+  // An older site that comes back after the move knows only the old name; its marks were never rewritten.
+  assert.deepStrictEqual(
+    JSON.parse(store.exportText()).events.map(({ block }) => block),
+    ["demo/one", "demo/one", "git/one"],
+  );
+});
+
 test("merge gives the same result in both orders", () => {
   for (const vector of vectors) {
     const ab = progress.merge(vector.a, vector.b);

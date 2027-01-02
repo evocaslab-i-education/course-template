@@ -6,16 +6,19 @@ The first program of the course.
 
 ## How to run
 
+{% if owner %}Run them in the course folder. How to get it: [Start here](https://github.com/{{ owner }}/{{ name }}#start-here).{% else %}Run them in the course folder, the one with `course.yaml`; `README.md` there says how to set it up.{% endif %}
+
 ```bash
 {% if toolchain == 'python' %}uv run python blocks/intro/ex_hello.py
-uv run pytest blocks/intro
+uv run pytest blocks/intro/test_ex_hello.py
 {% else %}cargo run -p intro
 cargo test -p intro
 {% endif %}```
 
 ## Exercise
 
-Open `blocks/intro/{% if toolchain == 'python' %}ex_goodbye_exercise.py{% else %}code/src/lib.rs{% endif %}` and write the body of `goodbye`. Then check it with the
+Open `blocks/intro/{% if toolchain == 'python' %}ex_goodbye_exercise.py{% else %}code/src/lib.rs{% endif %}` and write the body of `goodbye`: it returns the
+text `Goodbye!`. Then check it with the
 "course: check this exercise" button of your editor, or in a terminal:
 
 ```bash

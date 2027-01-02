@@ -1,17 +1,18 @@
 """Shared courses: reading them with git at their pins, the lock, and moving a pin."""
 
+import http.client
 import io
 import json
 import os
 import subprocess
 import sys
 import tarfile
-import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, cast
 
+from course_closed import shown_sources
 from course_map import (
     COMMIT,
     LOCK_NAME,
@@ -51,6 +52,34 @@ def git_bytes(folder: Path, *arguments: str) -> bytes | None:
     return result.stdout if result.returncode == 0 else None
 
 
+def cached(key: str) -> Path | None:
+    """Return a bare repository that holds `<repo>@<commit>` already; nothing is fetched."""
+    repo, _, commit = key.partition("@")
+    if not REPO.match(repo) or not COMMIT.match(commit):
+        return None
+    folder = cache_folder(repo)
+    if folder.is_dir() and git_bytes(folder, "cat-file", "-e", f"{commit}^{{commit}}") is not None:
+        return folder
+    return None
+
+
+def cache_folder(repo: str) -> Path:
+    """Return the place of a repository in the cache."""
+    cache = os.environ.get("COURSE_CACHE") or str(Path.home() / ".cache" / "course-tool")
+    return Path(cache) / f"{repo}.git"
+
+
+def denied(key: str, repository: Path) -> str | None:
+    """Return why a course that the lock calls public is not, by its own words at the pin."""
+    repo, _, commit = key.partition("@")
+    text = git_bytes(repository, "show", f"{commit}:course.yaml")
+    course = cast("object", parse_course(text.decode("utf-8"))) if text is not None else None
+    said = cast("dict[str, object]", course).get("visibility") if isinstance(course, dict) else None
+    if said == "public":
+        return None
+    return f"{repo}: the lock says public, its course.yaml at {commit[:12]} does not"
+
+
 def fetch(key: str) -> Path | None:
     """Return a bare repository that holds `<repo>@<commit>`, cached or fetched.
 
@@ -60,9 +89,8 @@ def fetch(key: str) -> Path | None:
     repo, _, commit = key.partition("@")
     if not REPO.match(repo) or not COMMIT.match(commit):
         return None
-    cache = os.environ.get("COURSE_CACHE") or str(Path.home() / ".cache" / "course-tool")
-    folder = Path(cache) / f"{repo}.git"
-    if folder.is_dir() and git_bytes(folder, "cat-file", "-e", f"{commit}^{{commit}}") is not None:
+    folder = cache_folder(repo)
+    if cached(key):
         return folder
     try:
         folder.mkdir(parents=True, exist_ok=True)
@@ -132,6 +160,7 @@ def read_source(key: str, *, linked: bool = False) -> Course:
         "authors",
         "uses",
         "skills",
+        "moved",
         "blocks",
     }
     return cast(
@@ -161,7 +190,8 @@ def lock_text(course: Course, known: Courses | None = None, *, linked: bool = Fa
                     print(f"warning: not compared, no access: {key}", file=sys.stderr)
                     sources[key] = cast("Courses", known)[key]
                 todo.append(sources[key])
-    sources = dict(sorted(sources.items()))
+    # A roadmap names blocks in its stages, which only it knows.
+    sources = dict(sorted((sources if linked else shown_sources(course, sources)).items()))
     lock: Lock = {"lock": LOCK_VERSION, "digest": lock_digest(sources), "sources": sources}
     return json.dumps(lock, ensure_ascii=False, indent=2) + "\n"
 
@@ -231,27 +261,44 @@ def pin(root: Path, alias: str, commit: str) -> None:
     print(f"review: https://github.com/{repo}/compare/{old}...{commit}")
 
 
+def public_addresses(courses: Courses, repository: str | None) -> list[str]:
+    """Return the address of every course here that calls itself public, sources included."""
+    own = [f"https://github.com/{repository}"] if repository else []
+    found = own if courses[""].get("visibility") == "public" else []
+    for key, source in courses.items():
+        repo, _, commit = key.partition("@")
+        if key and source.get("visibility") == "public":
+            found.append(f"https://github.com/{repo}/tree/{commit}")
+    return found
+
+
+def dead_courses(courses: Courses, repository: str | None) -> list[str]:
+    """Return the courses that call themselves public and do not open for a visitor."""
+    found = map(dead_address, public_addresses(courses, repository))
+    return [f"a course declared public does not open: {problem}" for problem in found if problem]
+
+
 def dead_links(course: Course) -> list[str]:
     """Return the public `see` links that do not open for a visitor who is not signed in."""
-    dead: list[str] = []
     links = [link for block in course["blocks"] for link in block.get("see", [])]
-    for url in sorted(
-        {link.get("url", "") for link in links if link.get("visibility") == "public"}
-    ):
-        if not url.startswith("https://"):
-            dead.append(f"{url or 'a public link without a url'}: not https")
-            continue
-        request = urllib.request.Request(url, headers={"User-Agent": "course-tool"})  # noqa: S310 - https only
-        try:
-            with cast(
-                "HTTPResponse",
-                urllib.request.urlopen(request, timeout=20),  # noqa: S310 - https only
-            ) as answer:
-                final = answer.url
-        except (urllib.error.URLError, TimeoutError) as error:
-            dead.append(f"{url}: {error}")
-            continue
-        # A sign-in page answers 200 on another host.
-        if urllib.parse.urlsplit(final).hostname != urllib.parse.urlsplit(url).hostname:
-            dead.append(f"{url}: leads to {final}")
-    return dead
+    urls = {link.get("url", "") for link in links if link.get("visibility") == "public"}
+    return [problem for url in sorted(urls) if (problem := dead_address(url))]
+
+
+def dead_address(url: str) -> str | None:
+    """Return why an address does not open for a visitor who is not signed in, or None."""
+    if not url.startswith("https://"):
+        return f"{url or 'a public link without a url'}: not https"
+    request = urllib.request.Request(url, headers={"User-Agent": "course-tool"})  # noqa: S310 - https only
+    try:
+        with cast(
+            "HTTPResponse",
+            urllib.request.urlopen(request, timeout=20),  # noqa: S310 - https only
+        ) as answer:
+            final = answer.url
+    except (OSError, http.client.HTTPException) as error:  # a cut answer is not an OSError
+        return f"{url}: {error}"
+    # A sign-in page answers 200 on another host.
+    if urllib.parse.urlsplit(final).hostname != urllib.parse.urlsplit(url).hostname:
+        return f"{url}: leads to {final}"
+    return None

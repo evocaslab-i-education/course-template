@@ -581,11 +581,13 @@ def test_check_names_what_a_ready_block_lacks(root: Path) -> None:
         "one: not ready for study without AI, it lacks: a runnable example; "
         "exercises with automatic checks; self-check (uk, en); hints (uk, en)"
     )
-    assert course_check.check(root) == ([], [lacks])
+    # The exercises of this course are only in the code: test_course_readers.py.
+    told = [f"two/{lang}.md: the task of exercise 1, 2 is not on the page, only in the code" for lang in ("uk", "en")]
+    assert course_check.check(root) == ([], [lacks, *told])
     change(root, "status: draft", "status: ready")
-    assert course_check.check(root) == ([lacks], [])
+    assert course_check.check(root) == ([lacks], told)
     change(root, "status: ready", "status: stub")
-    assert course_check.check(root) == ([], [])
+    assert course_check.check(root) == ([], told)
 
 
 @pytest.mark.parametrize(

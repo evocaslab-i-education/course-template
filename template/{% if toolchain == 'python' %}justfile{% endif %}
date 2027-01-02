@@ -12,17 +12,17 @@ sync:
 
 # Lint and format-check the Python files.
 lint:
-    uv run ruff check --no-fix .
-    uv run ruff format --check .
+    uv run --group authors ruff check --no-fix .
+    uv run --group authors ruff format --check .
 
 # Fix what ruff can fix by itself.
 fix:
-    uv run ruff check --fix .
-    uv run ruff format .
+    uv run --group authors ruff check --fix .
+    uv run --group authors ruff format .
 
 # Strict type check.
 types:
-    uv run basedpyright
+    uv run --group authors basedpyright
 
 # Run the tests and the examples' tests.
 test:
@@ -30,14 +30,18 @@ test:
 
 # Install the git commit hook (prek runs the hook list on the changed files at commit).
 hooks:
-    uv run prek install --scope repo
+    uv run --group authors prek install --scope repo
 
 # The full gate: what CI runs. Every hook on all files, then the tests, then the site build.
 check:
-    uv run prek run --all-files
+    uv run --group authors prek run --all-files
     uv run pytest
     uv run --script tools/course.py fixes
+    uv run --script tools/course.py samples
+    uv run --script tools/course.py answers
+    uv run --script tools/course.py mistakes
     uv run --script tools/course.py lock --check --skip-unreadable
+    uv run --script tools/course.py public
     uv run --script tools/course.py site
 
 # Lint the Markdown files.
@@ -47,6 +51,18 @@ docs:
 # Count the pages of the extra materials, report dead and changed links: just materials [--update].
 materials *args:
     uv run --script tools/course.py materials "$@"
+
+# Try what each lesson and quiz shows as the answer of its exercises; a hit is a warning.
+answers:
+    uv run --script tools/course.py answers
+
+# Try the wrong answers of each mistakes.yaml; one that passes or gets no reason is a warning (--right FILE: the reverse).
+mistakes *args:
+    uv run --script tools/course.py mistakes "$@"
+
+# Run the samples of the lessons and compare what they print with the shown output.
+samples:
+    uv run --script tools/course.py samples
 
 # Check course.yaml, the blocks and the paths.
 course:

@@ -1,0 +1,88 @@
+sqlite 3.53.1
+> SELECT customers.name, orders.item FROM customers JOIN orders ON orders.customer_id = customers.id
+   ['name', 'item']
+   ('Olena', 'tea')
+   ('Olena', 'cake')
+   ('Taras', 'coffee')
+> SELECT customers.name, orders.item FROM customers LEFT JOIN orders ON orders.customer_id = customers.id
+   ['name', 'item']
+   ('Olena', 'cake')
+   ('Olena', 'tea')
+   ('Taras', 'coffee')
+   ('Iryna', None)
+> SELECT count(*) FROM customers JOIN orders
+   ['count(*)']
+   (12,)
+> SELECT NULL = 1, NULL = NULL, NULL IS NULL
+   ['NULL = 1', 'NULL = NULL', 'NULL IS NULL']
+   (None, None, 1)
+> SELECT customers.name FROM customers LEFT JOIN orders ON orders.customer_id = customers.id WHERE orders.id IS NULL
+   ['name']
+   ('Iryna',)
+> SELECT customers.name, count(*), count(orders.id) FROM customers LEFT JOIN orders ON orders.customer_id = customers.id GROUP BY customers.id, customers.name
+   ['name', 'count(*)', 'count(orders.id)']
+   ('Olena', 2, 2)
+   ('Taras', 1, 1)
+   ('Iryna', 1, 0)
+> BEGIN
+> UPDATE books SET price = 1 WHERE id = 1
+   changed 1
+> SELECT price FROM books WHERE id = 1
+   ['price']
+   (1,)
+> ROLLBACK
+> SELECT price FROM books WHERE id = 1
+   ['price']
+   (320,)
+> ROLLBACK
+   ERROR cannot rollback - no transaction is active
+> SELECT count(*) FROM books WHERE genre = 'novel'
+   ['count(*)']
+   (2,)
+> UPDATE books SET price = price + 10 WHERE genre = 'novel'
+   changed 2
+> CREATE TABLE books_copy AS SELECT * FROM books
+> SELECT count(*) FROM books_copy
+   ['count(*)']
+   (3,)
+> ALTER TABLE books ADD COLUMN pages INTEGER
+> ALTER TABLE books RENAME COLUMN pages TO sheets
+> SELECT title FROM books WHERE sheets IS NULL ORDER BY price DESC LIMIT 2
+   ['title']
+   ('Paper Compass',)
+   ('The Salt Orchard',)
+> SELECT genre, count(*) AS books, max(price) AS dearest FROM books GROUP BY genre
+   ['genre', 'books', 'dearest']
+   ('novel', 2, 330)
+   ('travel', 1, 410)
+> CREATE INDEX books_price ON books (price)
+> EXPLAIN QUERY PLAN SELECT id FROM books WHERE price = 330
+   ['id', 'parent', 'notused', 'detail']
+   (2, 0, 52, 'SEARCH books USING COVERING INDEX books_price (price=?)')
+== added
+> SELECT customers.name, orders.item FROM customers JOIN orders ON orders.customer_id = customers.id ORDER BY customers.id, orders.id
+   ['name', 'item']
+   ('Olena', 'tea')
+   ('Olena', 'cake')
+   ('Taras', 'coffee')
+> SELECT customers.name, orders.item FROM customers LEFT JOIN orders ON orders.customer_id = customers.id ORDER BY customers.id, orders.id
+   ['name', 'item']
+   ('Olena', 'tea')
+   ('Olena', 'cake')
+   ('Taras', 'coffee')
+   ('Iryna', None)
+> SELECT customers.name FROM customers LEFT JOIN orders ON orders.customer_id = customers.id WHERE orders.id = NULL
+   ['name']
+> SELECT customers.name, count(*), count(orders.id) FROM customers LEFT JOIN orders ON orders.customer_id = customers.id GROUP BY customers.id, customers.name ORDER BY customers.id
+   ['name', 'count(*)', 'count(orders.id)']
+   ('Olena', 2, 2)
+   ('Taras', 1, 1)
+   ('Iryna', 1, 0)
+> INSERT INTO books_copy VALUES (9, 'Lost and Found', 90, 'novel')
+   changed 1
+> INSERT INTO books (id, title, price, genre) SELECT * FROM books_copy WHERE id NOT IN (SELECT id FROM books)
+   changed 1
+> SELECT count(*) FROM books
+   ['count(*)']
+   (4,)
+copy.db holds (4,)

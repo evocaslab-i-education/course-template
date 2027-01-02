@@ -17,6 +17,9 @@ FORMAT = "course/1"
 WORDS = Path(__file__).with_name("course_words")
 PLACE = re.compile(r"\{[a-z]+\}")
 SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*\Z")
+# The two sides of an entry of `moved`.
+MOVED_NAME = re.compile(r"(?:[a-z0-9]+(?:-[a-z0-9]+)*/)?[a-z0-9]+(?:-[a-z0-9]+)*")
+MOVED_TO = re.compile(r"(?:[a-z0-9]+(?:-[a-z0-9]+)*:)?[a-z0-9]+(?:-[a-z0-9]+)*")
 LOCK_NAME = "course.lock.json"
 LOCK_VERSION = 2
 REPO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+\Z")
@@ -30,6 +33,11 @@ REF_VERSION = re.compile(r"[1-9][0-9]*|[0-9]+\.[0-9]+\.[0-9]+")
 REFERENCE = re.compile(
     r"(?P<name>[^@?#]*)(@(?P<version>[^?#]*))?(\?(?P<query>[^#]*))?(#(?P<anchor>.*))?", re.DOTALL
 )
+LICENCE_URLS = {
+    "CC-BY-SA-4.0": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "CC-BY-4.0": "https://creativecommons.org/licenses/by/4.0/",
+    "CC0-1.0": "https://creativecommons.org/publicdomain/zero/1.0/",
+}
 
 
 class Ref(NamedTuple):
@@ -169,10 +177,14 @@ class Block(TypedDict):
     # `core` (the default) or `optional`; an optional block names what makes it useful.
     importance: NotRequired[str]
     needed_by: NotRequired[list[Moment]]
+    # Seconds one test of its exercises may run in `course.py check`, when 10 are too few.
+    check_seconds: NotRequired[int]
     # How long the block takes a learner, about.
     minutes: NotRequired[int]
     # Extra materials and the author's time estimates: course_materials.py reads and checks them.
     materials: NotRequired[object]
+    # Own HTML pages and their scripts: course_pages.py reads and checks them.
+    pages: NotRequired[object]
     time: NotRequired[object]
     # A topic that comes back: the block that taught enough to use it, and what this one adds.
     deepens: NotRequired[Round]
@@ -209,6 +221,10 @@ class Course(TypedDict):
     version: NotRequired[str]
     # Old names of a renamed course.
     aliases: NotRequired[list[str]]
+    # Names of blocks that are gone, with the progress kept under them: course_names.py checks it.
+    retired: NotRequired[list[str]]
+    # Old names of progress and the block where it counts now: course_moved.py checks it.
+    moved: NotRequired[dict[str, str]]
     visibility: NotRequired[str]
     licence: NotRequired[str]
     authors: NotRequired[str]
@@ -217,6 +233,8 @@ class Course(TypedDict):
     terms: NotRequired[object]
     # The name of each skill of `provides`, per language.
     skills: NotRequired[dict[str, dict[str, str]]]
+    # Words in code that show a skill, beside the capitals of its name: course_readers.py.
+    skill_signs: NotRequired[dict[str, list[str]]]
     # The address of the published site, for links that must be complete (`hreflang`).
     site: NotRequired[str]
     # `owner/name` on GitHub and an address for reports without an account: course_feedback.py.
@@ -310,6 +328,19 @@ def load(root: Path) -> Course:
     return parse_course((root / "course.yaml").read_text(encoding="utf-8"))
 
 
+def moved_names(course: Course) -> dict[str, str]:
+    """Return the well-formed entries of `moved`: `<block>` or `<course>/<block>` to a block."""
+    entries = cast("object", course.get("moved", {}))
+    if not isinstance(entries, dict):
+        return {}
+    return {
+        old: target
+        for old, target in cast("dict[object, object]", entries).items()
+        if isinstance(old, str) and MOVED_NAME.fullmatch(old)
+        if isinstance(target, str) and MOVED_TO.fullmatch(target)
+    }
+
+
 def source_key(source: Source) -> str:
     """Return the name of a source in the lock."""
     return f"{source['repo']}@{source['commit']}"
@@ -325,6 +356,8 @@ def source_problem(key: str, course: Course, *, linked: bool = False) -> str | N
         return f"{key!r} is not <owner>/<repo>@<commit>"
     if course.get("format") != FORMAT:
         return f"{key}: not a {FORMAT} course"
+    # A closed course is only named too: none of its text is shown.
+    linked = linked or course.get("visibility") != "public"
     if not linked and not (course.get("licence") and course.get("authors")):
         return f"{key}: a shared course names its `licence` and `authors` in course.yaml"
     try:
@@ -429,7 +462,14 @@ def ref_problem(courses: Courses, ref: str, key: str = "") -> str | None:
         return f"{ref} is not a block"
     if parsed.anchor or parsed.lang or parsed.variant:
         return f"{ref}: a whole block is named here, without ? and #"
-    return None if resolve(courses, key, ref) else f"unknown block {ref}"
+    if resolve(courses, key, ref):
+        return None
+    source = courses[key].get("uses", {}).get(parsed.alias)
+    locked = source and {"repo", "commit"} <= source.keys() and source_key(source) in courses
+    # The lock holds only the blocks of a closed course that were named when it was written.
+    if source and locked and is_closed(courses, (source_key(source), parsed.id)):
+        return f"unknown block {ref}, or not in the lock yet: run `course.py lock`"
+    return f"unknown block {ref}"
 
 
 def closure(courses: Courses, refs: list[str]) -> list[Node]:
@@ -493,6 +533,11 @@ def text_url(key: str, name: str, lang: str) -> str:
     return f"https://github.com/{repo}/blob/{commit}/blocks/{name}/{lang}.md"
 
 
+def is_closed(courses: Courses, node: Node) -> bool:
+    """Tell whether a block comes from a course that does not call itself public (yet)."""
+    return bool(node[0]) and courses[node[0]].get("visibility") != "public"
+
+
 def need_box(course: Course, block: Block, lang: str, courses: Courses | None = None) -> str:
     """Return the expected "you need first" line of a block in one language."""
     say = words("block", lang)
@@ -505,6 +550,9 @@ def need_box(course: Course, block: Block, lang: str, courses: Courses | None = 
         node = resolve(courses, "", ref)
         required = find_block(courses, node) if node else None
         title = required["title"].get(lang, ref) if required else ref
+        if node and is_closed(courses, node):
+            links.append(f"{title} ({words('access', lang)['not_yet']})")
+            continue
         name = node[1] if node else ref
         url = text_url(*node, lang) if node and node[0] else f"../{name}/{lang}.md"
         links.append(f"[{title}]({url})")
