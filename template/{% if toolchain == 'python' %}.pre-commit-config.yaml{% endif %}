@@ -58,17 +58,17 @@ repos:
 
     -   id: ruff-check
         name: ruff check
-        entry: uv run ruff check --no-fix
+        entry: uv run --group authors ruff check --no-fix
         language: system
         types: [python]
     -   id: ruff-format
         name: ruff format
-        entry: uv run ruff format --check
+        entry: uv run --group authors ruff format --check
         language: system
         types: [python]
     -   id: basedpyright
         name: basedpyright (strict)
-        entry: uv run basedpyright
+        entry: uv run --group authors basedpyright
         language: system
         types: [python]
         pass_filenames: false

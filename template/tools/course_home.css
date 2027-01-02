@@ -62,7 +62,17 @@ li[data-state="weak"] .state { border-width: 2px; border-color: var(--ui-danger)
   .paths li { grid-template-columns: 2rem minmax(0, 1fr); }
   .state { grid-row: auto; grid-column: 2; justify-self: start; }
 }
+#now { display: grid; gap: 1rem 2rem; margin: 0; }
+#now[hidden], #now [hidden] { display: none; }
+#now h2 { margin-block: 0 0.5rem; font-size: 1.1rem; }
+#now ul { margin: 0; padding: 0; list-style: none; }
+#now li { overflow-wrap: anywhere; }
+#now a { display: inline-block; padding-block: 0.6rem; }
+#now small { display: block; margin-block-start: -0.5rem; line-height: 1.3; color: var(--ui-muted); }
+#now p { margin: 0; }
+
 @media (min-width: 62rem) {
   .start-page { grid-template-columns: minmax(0, 1fr) 20rem; column-gap: 3rem; }
-  .hero { grid-column: 1 / -1; }
+  .hero, #now { grid-column: 1 / -1; }
+  #now { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

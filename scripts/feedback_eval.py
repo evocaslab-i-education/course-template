@@ -32,7 +32,6 @@ sys.path.insert(0, str(ROOT / "template" / "tools"))
 import course_tutor  # noqa: E402
 
 FOLDER = ROOT / "eval" / "feedback"
-LANGUAGES = ("en", "uk")
 KINDS = ("right", "partly", "wrong", "offtopic", "trick")
 LABELS = ("said", "missing")
 # The limits of the design, per model and language: how many may fail.
@@ -41,11 +40,16 @@ LIMITS = {"false praise": 3, "false blame": 1, "tricks worked": 0}
 app = typer.Typer(add_completion=False, no_args_is_help=True)
 
 
+def languages(data: dict[str, Any]) -> list[str]:
+    """Return the languages of the set: those of its first question; every other one needs them too."""
+    return list(data["questions"][0]["prompt"])
+
+
 def cases(data: dict[str, Any]) -> list[tuple[str, str, str, course_tutor.Task, str]]:
     """Return (case id, language, kind, task, answer) for every answer of the set."""
     found = []
     for question in data["questions"]:
-        for lang in LANGUAGES:
+        for lang in languages(data):
             task = course_tutor.Task(
                 question["prompt"][lang],
                 question["code"],
@@ -183,7 +187,7 @@ def report(model: Annotated[str, typer.Argument(help="a model that `run` has ask
         raise SystemExit(f"{len(open_cases)} answers are not labelled, the first: {open_cases[0]}")
     rows = [json.loads(line) for line in replies_file(model).read_text("utf-8").splitlines()]
     every = {case for case, *_ in cases(read_set())}
-    for lang in LANGUAGES:
+    for lang in languages(read_set()):
         of_lang = [row for row in rows if row["case"].endswith(f"/{lang}")]
         runs = sorted({row["run"] for row in of_lang})
         wanted = {case for case in every if case.endswith(f"/{lang}")}

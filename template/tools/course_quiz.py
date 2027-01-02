@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, NamedTuple, cast
 import yaml
 from course_map import SLUG, words
 from course_markdown import FENCE, QUIZ_FILE, fenced, headings, study_items
+from course_number import bare, readings, split
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -30,13 +31,13 @@ QUESTION_KEYS = {"id", "rev", "section", "kind", "type", "prompt", "code", "shuf
 TYPE_KEYS = {
     "choice": {"choices"},
     "output": {"answer", "why", "traps"},
-    "number": {"answer", "why", "traps", "unit"},
+    "number": {"answer", "why", "traps", "unit", "tolerance"},
     "line": {"choices"},
     "order": {"lines", "extra", "why"},
     "open": {"answer", "points"},
 }
 # The types that `course_kinds.js` shows.
-RARER = {"output", "number", "order", "open"}
+RARER = {"output", "order", "open", "number"}
 CHOICE_KEYS = {"id", "correct", "pin", "text", "why"}
 LINE_KEYS = {"line", "correct", "why"}
 FEWEST_CHOICES = 2
@@ -93,8 +94,11 @@ class Question(NamedTuple):
     wrong: list[Wrong]
     lines: list[str]
     points: list[dict[str, str]]
-    # `number`: the unit per language, empty without one.
-    unit: dict[str, str]
+    # `number`: the accepted spellings of the unit, the one shown in each language, and how far a
+    # typed number may be from the answer.
+    unit: tuple[str, ...] = ()
+    unit_shown: dict[str, str] | None = None
+    tolerance: float = 0
 
 
 class Quiz(NamedTuple):
@@ -214,27 +218,20 @@ def same_output(text: str) -> str:
     return "\n".join(line.rstrip(" \t") for line in lines).rstrip("\n")
 
 
-# A number as a person writes it: a decimal point or comma, groups of three digits, then a unit.
-NUMBER = re.compile(
-    r"([+-]?(?:(?:[0-9]{1,3}(?: [0-9]{3})+|[0-9]+)(?:[.,][0-9]*)?|[.,][0-9]+))\s*(.*)", re.DOTALL
-)
-
-
-def bare_unit(unit: str) -> str:
-    """Return a unit without the spaces, multiplication dots and the last full stop."""
-    return re.sub(r"[\s·⋅∙*]", "", unicodedata.normalize("NFC", unit)).removesuffix(".")
-
-
 def number_of_text(text: str, units: list[str]) -> float | None:
     """Return a typed number as the page reads it (`value` in course_kinds.js), else None."""
-    text = unicodedata.normalize("NFC", text).strip()
-    found = NUMBER.fullmatch(re.sub(r"\s", " ", text).replace("\u2212", "-"))
-    if found is None:
+    value, unit = split(text)
+    if value is None or (unit and bare(unit) not in map(bare, units)):
         return None
-    unit = bare_unit(found[2])
-    if unit and unit not in map(bare_unit, units):
-        return None
-    return float(found[1].replace(" ", "").replace(",", "."))
+    return value
+
+
+def right_number(question: Question, text: str) -> bool:
+    """Say whether a typed text means the answer of a `number` question."""
+    wanted = number_of_text(question.output, [])
+    if wanted is None or number_of_text(text, list(question.unit)) is None:
+        return False
+    return any(abs(read - wanted) <= question.tolerance + 1e-9 for read in readings(text))
 
 
 def plain(value: object, where: str, problems: list[str]) -> str:
@@ -357,7 +354,7 @@ def as_number(value: object, where: str, problems: list[str]) -> str:
     """Return the number of an answer or a trap as text, without a unit."""
     text = str(value).strip() if type(value) in {int, float, str} else ""
     if number_of_text(text, []) is None:
-        problems.append(f"{where}: not a number (the unit goes to `unit`)")
+        problems.append(f"{where}: not a number; the answer is a number, its unit stands in `unit`")
     return text
 
 
@@ -368,18 +365,30 @@ def parse_number(
     languages: list[str],
     problems: list[str],
 ) -> Question:
-    """Read the answer, the unit and the traps of a `number` question."""
+    """Read the answer, the unit, the tolerance and the traps of a `number` question."""
     if question.code:
         problems.append(f"{where}: a number question has no code")
     answer = as_number(values.get("answer"), f"{where}: answer", problems)
-    unit: dict[str, str] = {}
+    # One spelling for all languages, a list of accepted spellings, or the unit of each language.
     given = values.get("unit")
+    shown: dict[str, str] = {}
     if isinstance(given, str):
-        unit = dict.fromkeys(languages, given.strip())
+        spellings = [given.strip()]
+    elif isinstance(given, list):
+        spellings = [str(item).strip() for item in cast("list[object]", given)]
     elif given is not None:
-        unit = texts(values, "unit", where, languages, problems)
-    if any("|" in one for one in unit.values()):
+        shown = texts(values, "unit", where, languages, problems)
+        spellings = list(shown.values())
+    else:
+        spellings = []
+    if spellings and not shown:
+        shown = dict.fromkeys(languages, spellings[0])
+    if any("|" in one for one in spellings):
         problems.append(f"{where}: unit has a `|`")
+    tolerance = values.get("tolerance", 0)
+    if not isinstance(tolerance, int | float) or tolerance < 0:
+        problems.append(f"{where}: tolerance is a number, 0 or more")
+        tolerance = 0
     wrong: list[Wrong] = []
     for at, item in enumerate(optional(values, "traps", where, problems), 1):
         place = f"{where}: trap {at}"
@@ -390,7 +399,14 @@ def parse_number(
         if same is not None and same == number_of_text(answer, []):
             problems.append(f"{place}: the same as the answer")
     why = texts(values, "why", where, languages, problems)
-    return question._replace(output=answer, unit=unit, wrong=wrong, why=why)
+    return question._replace(
+        output=answer,
+        unit=tuple(dict.fromkeys(spellings)),
+        unit_shown=shown,
+        tolerance=tolerance,
+        wrong=wrong,
+        why=why,
+    )
 
 
 def parse_order(
@@ -504,7 +520,6 @@ def parse_question(
         wrong=[],
         lines=[],
         points=[],
-        unit={},
     )
     question = parse_typed(question, values, where, languages, problems)
     problems += [
@@ -673,21 +688,29 @@ def shown_number(value: str, unit: str) -> str:
     return f"<code>{html.escape(value)}</code> {html.escape(unit)}".rstrip()
 
 
+def unit_in(question: Question, lang: str) -> str:
+    """Return the unit as a language shows it, empty without one."""
+    return (question.unit_shown or {}).get(lang, "")
+
+
 def number_parts(question: Question, lang: str, render: Renderers) -> tuple[str, str]:
     """Return the right and the known wrong numbers; no words about code."""
     say = words("quiz", lang)
-    unit = question.unit.get(lang, "")
-    units = html.escape("|".join(dict.fromkeys(question.unit.values())))
+    unit = unit_in(question, lang)
+    units = html.escape("|".join(question.unit))
     traps = "".join(
         (
-            f'<li class="trap"><p><strong>{say["wrong"]}:</strong> '
-            f"{shown_number(trap.text, unit)}</p><p>{render.line(trap.why[lang])}</p></li>"
+            f'<li class="trap" data-value="{html.escape(trap.text)}">'
+            f"<p><strong>{say['wrong']}:</strong> {shown_number(trap.text, unit)}</p>"
+            f"<p>{render.line(trap.why[lang])}</p></li>"
         )
         for trap in question.wrong
     )
     expected = (
-        f'<li class="expected" data-units="{units}"><p><strong>{say["solution"]}</strong> '
-        f"{shown_number(question.output, unit)}</p><p>{render.line(question.why[lang])}</p></li>"
+        f'<li class="expected" data-value="{html.escape(question.output)}"'
+        f' data-units="{units}" data-tolerance="{question.tolerance}">'
+        f"<p><strong>{say['solution']}</strong> {shown_number(question.output, unit)}</p>"
+        f"<p>{render.line(question.why[lang])}</p></li>"
     )
     return "", f'<ul class="answers">{expected}{traps}</ul>'
 
@@ -910,7 +933,7 @@ def pack_choices(question: Question, lang: str) -> list[str]:
 def number_answers(question: Question, lang: str) -> list[str]:
     """Return the right and the known wrong numbers of a question as paragraphs."""
     say = words("quiz", lang)
-    unit = question.unit.get(lang, "")
+    unit = unit_in(question, lang)
     paragraphs = [f"{say['solution']} {question.output} {unit}".rstrip(), question.why[lang]]
     for trap in question.wrong:
         paragraphs += [f"{say['wrong']}: {trap.text} {unit}".rstrip(), trap.why[lang]]

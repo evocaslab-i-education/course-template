@@ -1,4 +1,5 @@
 # This repo's path from commit to main as an Atlas model (docs/dev-flow.md). Hand-written.
+# The workflow `learner` (weekly and by hand) is not a gate, so it is no tier here.
 format: atlas/0
 workspace: dev-flow
 title: "course-template dev flow: tiers and checks"

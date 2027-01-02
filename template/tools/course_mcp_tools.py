@@ -21,9 +21,9 @@ from course_exercises import exercises, text_solutions
 from course_map import SLUG, load, words
 from course_markdown import QUIZ_FILE, fenced, study_items
 from course_pictures import in_words
-from course_quiz import number_answers, number_of_text, parse_quiz, same_output
+from course_quiz import number_answers, parse_quiz, right_number, same_output
 from course_study import HINTS, local_files
-from course_tree import old_keys, progress_key
+from course_tree import progress_key, was_keys
 from course_tutor import marked
 
 if TYPE_CHECKING:
@@ -228,9 +228,7 @@ def judged(question: Question, arguments: dict[str, object]) -> tuple[str | None
         if question.type == "open":
             return None, None
         if question.type == "number":
-            units = list(question.unit.values())
-            right = number_of_text(text, units) == number_of_text(question.output, [])
-            return ("right" if right else "wrong"), None
+            return ("right" if right_number(question, text) else "wrong"), None
         return ("right" if same_output(text) == same_output(question.output) else "wrong"), None
     if (
         text is not None
@@ -481,7 +479,8 @@ class Course:
         now = datetime.now(UTC)
         day = now.astimezone().date().isoformat()
         key = progress_key(self.course, block)
-        names = {f"{name}#{question.id}" for name in [key, *old_keys(self.course, block)]}
+        was = was_keys({"": self.course}, ("", block["id"]))
+        names = {f"{name}#{question.id}" for name in [key, *was]}
         if any(
             event.get("q") in names and event.get("day") == day and event.get("rev") == question.rev
             for event in events

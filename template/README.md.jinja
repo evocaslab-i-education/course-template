@@ -1,48 +1,61 @@
 # {{ title }}
 
-Course materials in Ukrainian and English. The course is a catalogue of atomic blocks (`blocks/<id>/`) with paths in
-`course.yaml` (format `course/1`).
+<!-- Say here, in one sentence each: what a reader can do at the end, and what they must know first. -->
 
-## Set up your computer
+## Start here
 
-{% if toolchain == 'python' -%}
-```bash
-git clone https://github.com/{{ owner }}/{{ name }}.git
-cd {{ name }}
-setup/setup.sh --apply
-```
+These steps end with the first exercise checked on your machine.
 
-On Windows: `powershell -ExecutionPolicy Bypass -File setup\setup.ps1 -Apply`. Without a flag the script is a dry run
-that changes nothing.
-{%- else -%}
-Install [rustup](https://rustup.rs), [uv](https://docs.astral.sh/uv/getting-started/installation/) and `just`
-(`uv tool install rust-just`), then:
+1. Get the course folder.
+{%- if owner %}
 
-```bash
-git clone https://github.com/{{ owner }}/{{ name }}.git
-cd {{ name }}
-just check
-```
+   ```bash
+   git clone https://github.com/{{ owner }}/{{ name }}.git
+   cd {{ name }}
+   ```
+{%- else %} Open a terminal in the folder that holds this file and `course.yaml`.
 {%- endif %}
 
-`just check` runs the full gate and `just site` builds the pages into `build/site/`.
-To read without a network, download the zip from the first page of the site, unpack it and open `index.html`.
-A school can host the site itself: `just host` serves it on port 8080 of the machine (needs Docker), or copy
-`build/site/` to any web server. The pages are static files and collect nothing.
+{% if toolchain == 'python' -%}
+2. Install the tools (you need `git` already). On Linux or macOS:
 
-## Exercises
+   ```bash
+   setup/setup.sh --apply
+   ```
 
-Check an exercise with the run button of VS Code, Zed or a JetBrains IDE, or with
-`uv run --script tools/course.py check <block>`: [docs/editors.md](docs/editors.md).
+   On Windows: `powershell -ExecutionPolicy Bypass -File setup\setup.ps1 -Apply`. Without the flag the script only lists
+   what it would change.
+{%- else -%}
+2. Install [rustup](https://rustup.rs), [uv](https://docs.astral.sh/uv/getting-started/installation/) and a linker
+   (Ubuntu: `sudo apt install build-essential`; macOS: `xcode-select --install`; Windows: the Visual Studio Build Tools,
+   which rustup offers to install).
+{%- endif %}
 
-## Layout
+3. Open `blocks/intro/{% if toolchain == 'python' %}ex_goodbye_exercise.py{% else %}code/src/lib.rs{% endif %}`, write the body of `goodbye` and check it:
 
-| Path | What |
-| --- | --- |
-| `course.yaml` | the course map: blocks and paths |
-| `blocks/<id>/` | one atomic block: `uk.md`, `en.md`, examples, exercises, `self-check.<lang>.md`, `hints.<lang>.md`, `quiz.yaml`, `explainer.yaml` (a program to step through), `pictures.yaml` (diagrams in the text) |
-| `course.lock.json` | written by `just lock`: the map of each shared course at its pin (only if one is used) |
-| `tools/course.py` | the structure check, the site and the changelog (its parts are `tools/course_*.py`; its words are `tools/course_words/<lang>.yaml`, its look is evocaslab/ui, MIT, in `tools/course_ui/`) |
+   ```bash
+   uv run --script tools/course.py check intro/1
+   ```
+
+   The answer names the exercise and says whether it passed. It is in your system's language when the course has it;
+   add `--lang en` to choose.
+
+Then read on: `blocks/intro/en.md`. The check runs the exercise's code on your machine.
+
+## Report a mistake
+
+{% if owner -%}
+[Open an issue](https://github.com/{{ owner }}/{{ name }}/issues/new/choose) and say which block and what is wrong.
+<!-- Without a GitHub account: add an address here and as `feedback_email` in course.yaml. -->
+{%- else -%}
+<!-- Say here where to report: an issue link and an address for people without an account. -->
+Tell the person who gave you the course which block and what is wrong.
+{%- endif %}
+
+## Reuse
+
+Code: [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your choice. Course texts (the Markdown files):
+[CC BY 4.0](LICENSE-CONTENT). Names and logos are not licensed: all rights reserved.
 
 ## Study with or without AI
 
@@ -58,10 +71,25 @@ rules for the tutor; its exercises are left unsolved as far as the tool can chec
 the site offers the same file. The technology tree of the site shows what each block opens; your progress stays in your
 browser.
 
-## Licence
+## Work on the course
 
-Code: [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your choice. Course texts (the Markdown files):
-[CC BY 4.0](LICENSE-CONTENT). Names and logos are not licensed: all rights reserved.
+Course materials as a catalogue of atomic blocks (`blocks/<id>/`) with paths in `course.yaml` (format `course/1`).
+
+`just check` runs the full gate and `just site` builds the pages into `build/site/`.
+To read without a network, download the zip from the first page of the site, unpack it and open `index.html`.
+A school can host the site itself: `just host` serves it on port 8080 of the machine (needs Docker), or copy
+`build/site/` to any web server. The pages are static files and collect nothing.
+
+An exercise is also checked with the run button of VS Code, Zed or a JetBrains IDE: [docs/editors.md](docs/editors.md).
+
+## Layout
+
+| Path | What |
+| --- | --- |
+| `course.yaml` | the course map: blocks and paths |
+| `blocks/<id>/` | one atomic block: `uk.md`, `en.md`, examples, exercises, `self-check.<lang>.md`, `hints.<lang>.md`, `quiz.yaml`, `explainer.yaml` (a program to step through), `pictures.yaml` (diagrams in the text) |
+| `course.lock.json` | written by `just lock`: the map of each shared course at its pin (only if one is used) |
+| `tools/course.py` | the structure check, the site and the changelog (its parts are `tools/course_*.py`; its words are `tools/course_words/<lang>.yaml`, its look is evocaslab/ui, MIT, in `tools/course_ui/`) |
 
 ## How this is built
 

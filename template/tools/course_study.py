@@ -15,6 +15,7 @@ from typing import NamedTuple, cast
 
 from course_exercises import (
     CODE_SUFFIXES,
+    MISTAKES_FILE,
     exercise_tests,
     exercises,
     marking_problems,
@@ -28,6 +29,7 @@ from course_map import (
     Node,
     all_refs,
     find_block,
+    is_closed,
     label,
     ref_problem,
     resolve,
@@ -280,7 +282,8 @@ def needs_lines(root: Path, courses: Courses, node: Node, lang: str) -> list[str
         if target is None:
             continue
         block = cast("Block", find_block(courses, target))
-        text = (block_files(root, target) or {}).get(f"{lang}.md", b"").decode("utf-8")
+        files = None if is_closed(courses, target) else block_files(root, target)
+        text = (files or {}).get(f"{lang}.md", b"").decode("utf-8")
         line = first_sentence(summary(text)) or ", ".join(
             skill_titles(courses[target[0]], block, lang)
         )
@@ -297,7 +300,8 @@ def code_groups(files: dict[str, bytes]) -> tuple[dict[str, list[str]], list[str
     for name, content in files.items():
         suffix = PurePosixPath(name).suffix
         # The text of the pack says the pictures in words.
-        if suffix == ".md" or name in {QUIZ_FILE, PICTURES_FILE}:
+        # The wrong answers of mistakes.yaml give an exercise away.
+        if suffix == ".md" or name in {QUIZ_FILE, PICTURES_FILE, MISTAKES_FILE}:
             continue
         odd = not SHELL_PATH.fullmatch(name)
         # An explainer holds the answers of its questions and means nothing without its pictures.
@@ -315,7 +319,7 @@ def pack_text(root: Path, courses: Courses, node: Node, lang: str) -> str | None
 
     Outside the markers stand only the tool's own words, checked names and the check command.
     """
-    files = block_files(root, node)
+    files = None if is_closed(courses, node) else block_files(root, node)
     if files is None or f"{lang}.md" not in files:
         return None
     problems = marking_problems(files) + solution_problems(files)
@@ -379,6 +383,8 @@ def index_text(
         if node in done:
             text = done[node].text
             cells = f"[{name}]({pack_name(courses, node)}) | {len(text)} | {estimated_tokens(text)}"
+        elif is_closed(courses, node):
+            cells = f"{name} ({words('access', lang)['not_yet']}) | | "
         else:
             shown = f"[{name}]({text_url(*node, lang)})" if node[0] else name
             cells = f"{shown} ({say['no_access']}) | | "

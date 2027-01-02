@@ -20,13 +20,16 @@
   let chosen = "";
   let opener = null;
 
-  const linkTo = (block) => {
+  // A block of a course that is not public yet has a title without an address.
+  const point = (link, block) => {
     const title = itemOf(block).querySelector(".title");
-    const link = document.createElement("a");
-    link.href = title.getAttribute("href");
+    if (title.hasAttribute("href")) link.href = title.getAttribute("href");
+    else link.removeAttribute("href");
     link.textContent = title.textContent;
     return link;
   };
+  const linkTo = (block) => point(document.createElement("a"), block);
+  const hasPage = (block) => Boolean(itemOf(block)?.querySelector(".title[href]"));
 
   // Light up the way: numbers on what is missing, thick lines before the block, dashed ones after it.
   const showWay = () => {
@@ -83,7 +86,9 @@
     const next = window.courseBlocks.filter((block) => block.needs.includes(chosen)).map((block) => linkTo(block.names[0]));
     panel.querySelector(".panel-after span").replaceChildren(...next.flatMap((one, i) => (i ? [", ", one] : [one])));
     panel.querySelector(".panel-after").hidden = !next.length;
-    panel.querySelector(".button").href = link.href;
+    const go = panel.querySelector(".button");
+    go.href = link.href;
+    go.hidden = !link.href;
   };
 
   // Scroll the drawing sideways to a box that is not wholly in its frame.
@@ -135,18 +140,17 @@
       }
     }
     // Start here: the first core block to do, else any block to do; with nothing left, no line.
-    const open = items.filter((item) => item.dataset.state === "available");
+    // A block without a page is no place to start, and does not keep the ones after it waiting here.
+    const open = items.filter(({ dataset }) => {
+      const required = dataset.needs.split(" ").filter(Boolean);
+      return dataset.state !== "done" && hasPage(dataset.block) && required.every((need) => saved[need] === "done" || !hasPage(need));
+    });
     const next = open.find((item) => !("optional" in item.dataset)) ?? open[0];
     tree.dataset.next = next?.dataset.block ?? "";
     const start = document.getElementById("start");
     if (start) {
       start.hidden = !next;
-      if (next) {
-        const title = next.querySelector(".title");
-        const link = start.querySelector("a");
-        link.href = title.getAttribute("href");
-        link.textContent = title.textContent;
-      }
+      if (next) point(start.querySelector("a"), next.dataset.block);
     }
     document.getElementById("count").textContent = tree.dataset.count
       .replace("{done}", String(done.core))

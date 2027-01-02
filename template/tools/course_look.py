@@ -87,10 +87,12 @@ COLOURED = {
 # How a language of a code block is called; any other shows its own name.
 LANGUAGE_NAMES = {
     "bash": "Bash",
+    "dockerignore": ".dockerignore",
     "dockerfile": "Dockerfile",
     "gitignore": ".gitignore",
     "html": "HTML",
     "json": "JSON",
+    "markdown": "Markdown",
     "powershell": "PowerShell",
     "python": "Python",
     "rust": "Rust",
@@ -99,6 +101,8 @@ LANGUAGE_NAMES = {
     "toml": "TOML",
     "yaml": "YAML",
 }
+# What a learner runs; a `text` block after it is what it prints.
+RUNNABLE = {"bash", "javascript", "js", "powershell", "python", "rust", "sh", "shell", "sql"}
 CODE = re.compile(r'<pre tabindex="0"><code class="language-([^"]+)">(.*?)</code></pre>', re.DOTALL)
 HEADING = re.compile(r"<h2>(.*?)</h2>")
 # A heading, or the edge of something that can hold one: a quote, a list.
@@ -178,19 +182,23 @@ def highlighted(code: str, language: str) -> str:
 def framed_code(body: str, lang: str, prefix: str = "code") -> str:
     """Frame each code block that names its language: a label, a copy button and colours.
 
-    `text` is what a program prints: it gets a label and no button.
+    `text` is what a program prints when it is the next block after something to run, under the same
+    heading, as for `course.py samples`; else it is a drawing or a file. `output` and `console` are
+    always output. None of them gets a button.
     """
     say = words("site", lang)
-    count = 0
+    count, before, end = 0, "", 0
 
     def frame(match: re.Match[str]) -> str:
-        nonlocal count
+        nonlocal count, before, end
         count += 1
         language, code = match[1], html.unescape(match[2])
         name, button = f"{prefix}-{count}", ""
         label = LANGUAGE_NAMES.get(language, language)
+        ran = before in RUNNABLE and not re.search(r"<h[1-6]\b", body[end : match.start()])
+        before, end = language, match.end()
         if language in {"text", "console", "output"}:
-            label = say["output"]
+            label = say["output"] if ran or language != "text" else say["plain_text"]
         else:
             spoken = html.escape(f"{say['copy_code']}: {label}")
             button = (

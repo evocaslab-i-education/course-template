@@ -62,7 +62,7 @@ It reads only the file and its lock. `course roadmap lock <file> --check` compar
 ## The pages
 
 `site` writes `index.<language>.html` (the roadmap) and, under `courses/<course>/`, the site of each course that it
-names, built from the course at its pin. So the three levels have one look: the roadmap, the technology tree of a
+names and that is public, built from the course at its pin. So the three levels have one look: the roadmap, the technology tree of a
 course and the block. It needs read access to the courses. Of a course only `course.yaml`, its lock and `blocks/`
 are used; a file in a block that a browser could run (a page, a script, an SVG) is left out with a warning.
 
@@ -72,6 +72,11 @@ roadmap names (at any commit). Else nothing is built: name the repository in `us
 
 The quizzes of a stage are its check for a learner who knows the topic already: the page links to each. Without an
 account every course keeps its own progress in the browser; the roadmap page shows none.
+
+The folder can go to any web server, so a course is built only when its own `course.yaml` says `visibility: public` at
+the pin. The blocks of any other course stand on the page by title with "not public yet", without a link, and the
+command names the course in a warning. The lock beside the roadmap still holds its whole map (no texts): keep a
+roadmap that names private courses in a private repository.
 
 ## Rules for a reader
 

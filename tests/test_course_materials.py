@@ -152,7 +152,7 @@ def test_the_page_shows_three_times_and_optional_apart(tmp_path: Path) -> None:
     _ = course_site.build_site(root, tmp_path / "site")
     page = (tmp_path / "site" / "blocks" / "one" / "en.html").read_text("utf-8")
     assert "<span>Reading: 15 to 25 min</span>" in page
-    assert "<span>Practice: 20 to 30 min</span>" in page
+    assert "<span>Practice (our estimate): 20 to 30 min</span>" in page
     assert "<span>Optional: 20 to 30 min</span>" in page
     assert "45 min" not in page
     needed, optional = page[page.index(">Extra materials<") :].split(">Optional</h3>")

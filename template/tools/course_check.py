@@ -10,6 +10,7 @@ from course_atlas import atlas
 from course_changes import change_problems
 from course_exercises import marking_problems, solution_problems
 from course_feedback import public_problems, repository_problems
+from course_front import front_warnings
 from course_map import (
     COMMIT,
     FORMAT,
@@ -26,6 +27,7 @@ from course_map import (
     closure,
     find_block,
     identities,
+    is_closed,
     label,
     load_all,
     need_box,
@@ -36,13 +38,20 @@ from course_map import (
 )
 from course_markdown import QUIZ_FILE
 from course_materials import materials_problems, read_numbers, untimed
+from course_names import name_problems
 from course_optional import mark_problems, order_problems
+from course_pages import page_problems, unnamed
 from course_pictures import PICTURES_FILE, drawing_problems, picture_problems
 from course_quiz import quiz_problems, quiz_warnings
+from course_readable import readable_problems
+from course_readers import reader_warnings
 from course_rounds import gap_warnings, later, round_problems
+from course_simple import simple_problems, simple_warnings
 from course_steps import steps_problems
 from course_study import local_files, missing_for_ready, study_problems
+from course_tasks import task_problems
 from course_terms import term_problems
+from course_translations import translation_problems
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -50,6 +59,8 @@ if TYPE_CHECKING:
 KINDS = {"lesson", "practice", "setup", "reference"}
 STATUSES = {"stub", "draft", "ready"}
 COVERAGE = {"covered", "partial", "missing"}
+# Seconds a block may ask for one test of its exercises.
+LONGEST_CHECK = 600
 SOURCE_SUFFIXES = {".md", ".py", ".rs", ".toml", ".txt", ".sh", ".ps1"}
 FOREIGN_REF = re.compile(r"\.\./([a-z0-9-]+)/([^)\s]*)")
 # The address of a published site; pages are named below it, so it ends with a slash.
@@ -129,11 +140,6 @@ def uses_problems(courses: Courses) -> list[str]:
                     f"{where}uses {alias}: {LOCK_NAME} has no {target}; run `course.py lock`"
                 )
                 continue
-            public = course.get("visibility") == "public"
-            if public and courses[target].get("visibility") != "public":
-                problems.append(
-                    f"{where}uses {alias}: a public course uses {repo}, which is not marked public"
-                )
             name = courses[target]["course"]
             if names.setdefault(name, repo) != repo:
                 problems.append(f"{repo} and {names[name]} are both named {name}")
@@ -183,6 +189,8 @@ def licence_problems(courses: Courses) -> list[str]:
         return [f"course.yaml: unknown licence {own} (known: {', '.join(sorted(LICENCE_MIX))})"]
     problems: list[str] = []
     for node in closure(courses, all_refs(course)):
+        if is_closed(courses, node):
+            continue
         block = cast("Block", find_block(courses, node))
         licence = block.get("licence") or courses[node[0]].get("licence", "")
         if licence not in LICENCE_MIX[own]:
@@ -245,6 +253,14 @@ def minutes_problems(block: Block, name: str) -> list[str]:
     return [f"{name}: minutes is not a whole number above 0: {minutes!r}"]
 
 
+def limit_problems(block: Block, name: str) -> list[str]:
+    """Return what is wrong in the time limit of a block's exercises."""
+    seconds = cast("object", block.get("check_seconds", 1))
+    if isinstance(seconds, int) and not isinstance(seconds, bool) and 0 < seconds <= LONGEST_CHECK:
+        return []
+    return [f"{name}: check_seconds is not a whole number from 1 to {LONGEST_CHECK}: {seconds!r}"]
+
+
 def block_problems(courses: Courses) -> list[str]:
     """Return what is wrong in the block entries of course.yaml."""
     course = courses[""]
@@ -297,6 +313,7 @@ def shown_problems(course: Course) -> list[str]:
                 problems.append(f"course.yaml: {key} has no line of text in {lang}")
     for block in course["blocks"]:
         problems += minutes_problems(block, block["id"])
+        problems += limit_problems(block, block["id"])
     return problems
 
 
@@ -396,8 +413,8 @@ def skill_problems(course: Course) -> tuple[list[str], list[str]]:
 def file_problems(root: Path, courses: Courses) -> tuple[list[str], list[str]]:
     """Return (errors, warnings) about the block folders."""
     course = courses[""]
-    errors: list[str] = []
-    warnings = untranslated(course)
+    errors, warnings = translation_problems(root, course)
+    warnings += untranslated(course)
     listed = {block["id"] for block in course["blocks"]}
     on_disk = {path.name for path in (root / "blocks").iterdir() if path.is_dir()}
     errors += [f"{name}: folder is not in course.yaml" for name in sorted(on_disk - listed)]
@@ -422,9 +439,14 @@ def file_problems(root: Path, courses: Courses) -> tuple[list[str], list[str]]:
                 errors.append(f"{block['id']}/{lang}.md: stale 'you need first' box")
         errors += foreign_references(root, courses, block)
         errors += coverage_problems(root, block)
+        errors += page_problems(root, block, block["id"])
+        warnings += unnamed(root, block, block["id"])
         files = local_files(root, block["id"])
+        errors += simple_problems(block["id"], files, course["languages"])
+        warnings += simple_warnings(block["id"], files, course["languages"])
         errors += study_problems(block, files, course["languages"])
         errors += quiz_problems(block["id"], files, course["languages"])
+        errors += task_problems(block["id"], files, course["languages"])
         warnings += quiz_warnings(block["id"], files, course["languages"])
         errors += steps_problems(block["id"], files, course["languages"])
         errors += picture_problems(block["id"], files, course["languages"])
@@ -485,6 +507,7 @@ def undrawn(root: Path, course: Course) -> tuple[list[str], list[str]]:
 def check(root: Path) -> tuple[list[str], list[str]]:
     """Return (errors, warnings) of the whole course."""
     courses = load_all(root)
+    unreadable, to_run = readable_problems(root, courses[""])
     errors, warnings = file_problems(root, courses)
     unnamed, nameless = skill_problems(courses[""])
     refused, avoided = term_problems(root, courses[""])
@@ -494,12 +517,23 @@ def check(root: Path) -> tuple[list[str], list[str]]:
     timeless, waiting = time_problems(root, courses)
     return (
         catalogue_problems(courses)
+        + name_problems(root, courses)
         + repository_problems(root, courses[""])
         + unnamed
         + errors
         + timeless
         + refused
         + failed
-        + stale,
-        order + nameless + warnings + waiting + avoided + undrawable + uncompared,
+        + stale
+        + unreadable,
+        order
+        + nameless
+        + warnings
+        + reader_warnings(root, courses)
+        + front_warnings(root, courses[""])
+        + waiting
+        + avoided
+        + to_run
+        + undrawable
+        + uncompared,
     )

@@ -41,5 +41,10 @@ toolchain:
 
 owner:
   type: str
-  help: GitHub owner
-  default: evocaslab-i-education
+  help: GitHub owner of the course; empty when it is not on GitHub yet
+  default: ""
+
+authors:
+  type: str
+  help: Who holds the copyright and is named as author; empty to fill in later
+  default: "{{ 'EvoCASLab' if owner == 'evocaslab-i-education' else '' }}"
