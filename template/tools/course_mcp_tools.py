@@ -21,9 +21,9 @@ from course_exercises import exercises, text_solutions
 from course_map import SLUG, load, words
 from course_markdown import QUIZ_FILE, fenced, study_items
 from course_pictures import in_words
-from course_quiz import parse_quiz, same_output
+from course_quiz import number_answers, parse_quiz, right_number, same_output
 from course_study import HINTS, local_files
-from course_tree import old_keys, progress_key
+from course_tree import progress_key, was_keys
 from course_tutor import marked
 
 if TYPE_CHECKING:
@@ -212,6 +212,8 @@ def shown_question(quiz: Quiz, question: Question, key: str, lang: str) -> str:
         parts.append(fenced("\n".join(lines_shown(question, key))))
     elif question.type == "output":
         parts.append(say["rules"])
+    elif question.type == "number":
+        parts.append(say["amount"])
     return "\n\n".join(parts)
 
 
@@ -219,12 +221,14 @@ def judged(question: Question, arguments: dict[str, object]) -> tuple[str | None
     """Return the verdict that code can give, or None for an open answer, and the ids picked."""
     picks = cast("list[str] | None", arguments.get("picks"))
     text = cast("str | None", arguments.get("text"))
-    if question.type in {"open", "output"}:
+    if question.type in {"open", "output", "number"}:
         if picks is not None or text is None or not text.strip() or len(text) > LONGEST_ANSWER:
             message = f"give the learner's answer as `text`, up to {LONGEST_ANSWER} characters"
             raise RefusedError(message)
         if question.type == "open":
             return None, None
+        if question.type == "number":
+            return ("right" if right_number(question, text) else "wrong"), None
         return ("right" if same_output(text) == same_output(question.output) else "wrong"), None
     if (
         text is not None
@@ -256,6 +260,8 @@ def revealed(question: Question, lang: str) -> str:
     if question.type == "open":
         points = "\n".join(f"- {point[lang]}" for point in question.points)
         return "\n\n".join([say["model"], question.model[lang], say["points"], points])
+    if question.type == "number":
+        return "\n\n".join(number_answers(question, lang))
     if question.type == "output":
         parts = [say["expected"], fenced(question.output), question.why[lang]]
         for trap in question.wrong:
@@ -473,7 +479,8 @@ class Course:
         now = datetime.now(UTC)
         day = now.astimezone().date().isoformat()
         key = progress_key(self.course, block)
-        names = {f"{name}#{question.id}" for name in [key, *old_keys(self.course, block)]}
+        was = was_keys({"": self.course}, ("", block["id"]))
+        names = {f"{name}#{question.id}" for name in [key, *was]}
         if any(
             event.get("q") in names and event.get("day") == day and event.get("rev") == question.rev
             for event in events

@@ -38,8 +38,15 @@ parse:
 architecture *flags:
     uv run --script scripts/architecture.py "$@"
 
+# Lint and type-check the course tool itself, with the rules of a course.
+engine-check:
+    uvx ruff@0.15.0 check --config engine/ruff.toml template/tools engine/course engine/course_alias.py scripts/switch_engine.py
+    uvx ruff@0.15.0 format --config engine/ruff.toml --check template/tools engine/course engine/course_alias.py scripts/switch_engine.py
+    uv run --no-project --with basedpyright==1.37.4 --with markdown-it-py --with pygments --with pytest \
+        --with pyyaml --with types-pygments --with types-pyyaml basedpyright --project engine/pyrightconfig.json
+
 # The full gate: what CI runs.
-check: parse (architecture "--check") test install-check render
+check: parse (architecture "--check") engine-check test install-check render
 
 # Scan for risks before publishing (needs `ommascan` on PATH and OMMASCAN_RULES, its rules folder).
 scan:
@@ -47,3 +54,13 @@ scan:
 
 # A second name of the full gate, the same in all our repos.
 q-check: check
+
+# Tag v<version> locally after the gate; pushing the tag is separate.
+release-tag version:
+    scripts/release/tag.sh "$1"
+
+# Check this repo with needs
+[group('quality')]
+[metadata('manual')]
+q-needs-check:
+    uvx --from evocaslab-needs==0.2.0 needs lint

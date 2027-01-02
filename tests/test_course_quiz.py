@@ -4,12 +4,15 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
+from typing import cast
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "template" / "tools"))
 
 import course_check
+import course_quiz
 import course_site
 from test_course_links import block, manifest, write_course
 
@@ -279,6 +282,18 @@ def test_a_block_with_code_and_only_choices_is_a_warning(tmp_path: Path, code: s
     assert NO_READING not in errors
     _ = (folder / "quiz.yaml").write_text(QUIZ + LINE_QUESTION, "utf-8")
     assert NO_READING not in course_check.check(root)[1]
+
+
+def test_the_pool_of_an_order_question_never_shows_the_answer() -> None:
+    lines, why = ["first", "second"], {"en": "why", "uk": "why"}
+    render = cast("course_quiz.Renderers", SimpleNamespace(line=str))
+    for number in range(60):
+        question = course_quiz.Question(
+            id=f"q{number}", rev=1, section=None, prompt=why, code="", shuffle=False, choices=[], type="order",
+            output="", model={}, why=why, wrong=[course_quiz.Wrong("stray", why)], lines=lines, points=[], unit={},
+        )  # fmt: skip
+        pool = course_quiz.order_parts(question, "en", render)[0]
+        assert pool.index("second") < pool.index("first"), question.id
 
 
 def test_a_course_without_a_quiz_has_no_due_page(tmp_path: Path) -> None:

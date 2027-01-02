@@ -11,6 +11,7 @@ from datetime import date
 from typing import cast
 
 from course_map import Block, Change, Course, words
+from course_markdown import sentence_html
 
 # What a learner who finished the block does about it: nothing; have a look; repeat that part.
 CHANGE_KINDS = ("fix", "added", "changed")
@@ -130,7 +131,7 @@ def kind_badge(kind: str, lang: str) -> str:
 
 def change_text(change: Change, lang: str) -> str:
     """Return the sentence of a change as HTML."""
-    return html.escape(change["text"].get(lang, ""))
+    return sentence_html(change["text"].get(lang, ""))
 
 
 def history_section(changes: list[Change], lang: str) -> str:

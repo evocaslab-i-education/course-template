@@ -65,17 +65,26 @@ SECOND = """  - id: two-right
 """
 
 
+LANGUAGES = ("uk", "en", "ru")
+
+
+def with_russian(text: str) -> str:
+    """Give each text of a course file a Russian one: the Ukrainian words again, only the length matters."""
+    text = text.replace("languages: [uk, en]", "languages: [uk, en, ru]")
+    return re.sub(r"""\buk: ("[^"]*"|'[^']*'|[^,}\n"']+)""", r"uk: \1, ru: \1", text)
+
+
 def build(work: Path) -> Path:
-    """Write the demo course and its site."""
+    """Write the demo course in three languages and its site."""
     course = work / "course"
     shutil.rmtree(course, ignore_errors=True)
-    write_course(course, manifest("demo", block("one") + block("two", "one")))
-    for lang in ("uk", "en"):
+    write_course(course, with_russian(manifest("demo", block("one") + block("two", "one"))))
+    for lang in LANGUAGES:
         file = course / "blocks" / "one" / f"{lang}.md"
         _ = file.write_text(file.read_text("utf-8") + "\n## Part\n\nText.\n", "utf-8")
-    _ = (course / "blocks" / "one" / "quiz.yaml").write_text(QUIZ + SECOND, "utf-8")
+    _ = (course / "blocks" / "one" / "quiz.yaml").write_text(with_russian(QUIZ + SECOND), "utf-8")
     _ = (course / "blocks" / "two" / "quiz.yaml").write_text(
-        "format: quiz/1\nshuffle: false\nquestions:\n" + KINDS, "utf-8"
+        with_russian("format: quiz/1\nshuffle: false\nquestions:\n" + KINDS), "utf-8"
     )
     out = work / "site"
     _ = course_site.build_site(course, out)
@@ -750,9 +759,9 @@ def updated(browser: Browser, work: Path, errors: list[str]) -> None:
 
 
 def looks(browser: Browser, base: str, work: Path, errors: list[str]) -> None:
-    """Light and dark, both languages, a screen of 320 px: nothing scrolls sideways."""
+    """Light and dark, every language, a screen of 320 px: nothing scrolls sideways."""
     for scheme in ("light", "dark"):
-        for lang in ("en", "uk"):
+        for lang in LANGUAGES:
             context = browser.new_context(
                 color_scheme=scheme, viewport={"width": 320, "height": 800}
             )
@@ -770,6 +779,38 @@ def looks(browser: Browser, base: str, work: Path, errors: list[str]) -> None:
                 )
                 page.locator(".run > button:not([hidden]):not([type=submit])").click()
             context.close()
+
+
+def long_words(browser: Browser, work: Path, errors: list[str]) -> None:
+    """A long course title and a long word in a block's title on a phone: all is shown, nothing scrolls sideways."""
+    course, title = work / "long-course", "Presenting: charts, dashboards and slides that people act on"
+    shutil.rmtree(course, ignore_errors=True)
+    long = "'Спостережуваність-і-найнеймовірніший-заголовок'"
+    blocks = (block("one") + block("two", "one")).replace("uk: 'two UK'", f"uk: {long}")
+    assert long in blocks
+    path = "\n  - {id: standard, title: {uk: S, en: S}, blocks: [one, two]}"
+    write_course(
+        course, manifest("demo", blocks, path, f"title: {{uk: '{title}', en: '{title}'}}\n")
+    )
+    _ = course_site.build_site(course, work / "long-site")
+    base = serve(work / "long-site")
+    context = browser.new_context(viewport={"width": 375, "height": 812})
+    page = watched(context.new_page(), errors)
+    for name in ("index", "blocks/one/", "blocks/two/"):
+        for lang in ("uk", "en"):
+            address = f"{name}{'.' if name == 'index' else ''}{lang}.html"
+            _ = page.goto(f"{base}/{address}")
+            assert overflow(page) <= 0, f"{address}: sideways {overflow(page)}px"
+            cut = page.locator("header .home").evaluate(
+                "e => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1"
+            )
+            assert not cut, f"{address}: the title in the bar is cut off"
+            box = page.locator("header .ui-lang")
+            assert box.locator("a").count() == 2
+            cut = box.evaluate("e => e.scrollWidth > e.clientWidth + 1")
+            assert not cut, f"{address}: the switch of languages is cut off"
+    _ = page.screenshot(path=work / "long-words.png")
+    context.close()
 
 
 def due_today(browser: Browser, base: str, work: Path, errors: list[str]) -> None:
@@ -1125,7 +1166,9 @@ def main() -> None:
         updated(browser, work, errors)
         print("updated since it was finished: ok")
         looks(browser, base, work, errors)
-        print("320 px, light and dark, en and uk: ok")
+        print("320 px, light and dark, every language: ok")
+        long_words(browser, work, errors)
+        print("long titles on a phone: ok")
         answer_log(browser, base, work, errors)
         print("export, two imports, a bad file, clear: ok")
         old_marks(browser, base, errors)

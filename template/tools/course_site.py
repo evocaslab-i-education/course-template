@@ -15,8 +15,9 @@ from typing import NamedTuple, cast
 from course_around import around_parts, blocks_script, news_body, node_of
 from course_atlas import atlas, atlas_drawing
 from course_check import catalogue_problems
+from course_closed import block_anchor
 from course_exercises import exercises
-from course_feedback import report_line, repository_problems
+from course_feedback import report_line, repository, repository_problems
 from course_home import Card, Home, Route, duration, home_body
 from course_look import (
     Entry,
@@ -30,6 +31,7 @@ from course_look import (
     without_need,
 )
 from course_map import (
+    LICENCE_URLS,
     Block,
     Course,
     CoursePath,
@@ -39,6 +41,7 @@ from course_map import (
     closure,
     course_title,
     find_block,
+    is_closed,
     label,
     load_all,
     parse_ref,
@@ -46,10 +49,11 @@ from course_map import (
     text_url,
     words,
 )
-from course_markdown import QUIZ_FILE, study_items
+from course_markdown import QUIZ_FILE, sentence_html, study_items
 from course_materials import block_times, materials_section, read_numbers, time_lines
 from course_offline import Found, found_page, search_script, zip_site
 from course_optional import deeper
+from course_pages import left_out, page_problems
 from course_pictures import PICTURES_FILE, parse_pictures, with_pictures
 from course_quiz import (
     Placed,
@@ -65,7 +69,8 @@ from course_quiz import (
     warm_section,
 )
 from course_rounds import earlier, later
-from course_sources import archive_files, fetch, git_bytes
+from course_simple import simple_parts
+from course_sources import archive_files, denied, fetch, git_bytes
 from course_steps import STEPS_FILE, parse_explainer, steps_script, steps_section
 from course_study import (
     STUDY_FILES,
@@ -74,15 +79,16 @@ from course_study import (
     local_files,
     pack_text,
 )
+from course_tasks import task_files, tasks_section
 from course_tree import (
     About,
     TreeNode,
     drawing,
-    old_keys,
     progress_key,
     tree_body,
     tree_data,
     was_data,
+    was_keys,
 )
 from markdown_it import MarkdownIt
 
@@ -94,11 +100,6 @@ SCHEME = re.compile(r"([^/?#]*?):")
 SHARED_SUFFIXES = {
     *{".py", ".rs", ".toml", ".txt", ".sh", ".ps1", ".json", ".csv", ".yaml", ".yml", ".lock"},
     *{".png", ".jpg", ".jpeg", ".gif", ".webp"},
-}
-LICENCE_URLS = {
-    "CC-BY-SA-4.0": "https://creativecommons.org/licenses/by-sa/4.0/",
-    "CC-BY-4.0": "https://creativecommons.org/licenses/by/4.0/",
-    "CC0-1.0": "https://creativecommons.org/publicdomain/zero/1.0/",
 }
 PAGE = """<!doctype html>
 <html lang="{lang}"{start}>
@@ -139,7 +140,7 @@ PAGE = """<!doctype html>
 <footer>
 <a href="{up}index.{lang}.html">{course}</a>
 {nav}
-</footer>
+{front}</footer>
 </body>
 </html>
 """
@@ -163,8 +164,13 @@ ASSETS = (
     "course_results.js",
     "course_search.js",
     "course_steps.js",
+    "course_tasks.css",
+    "course_tasks.js",
     "course_updates.js",
 )
+# An answer that a text folds: `<details>`, `<summary>` and the rest, as rendered (HTML is escaped).
+FOLD_START = r"<p>&lt;details&gt;\s*(?:</p>\s*<p>)?&lt;summary&gt;(.*?)&lt;/summary&gt;</p>"
+FOLD = re.compile(FOLD_START + r"(.*?)<p>&lt;/details&gt;</p>", re.DOTALL)
 # The static files of evocaslab/ui at the tag that kit.json names; `just ui-update` replaces them.
 KIT = Path(__file__).with_name("course_ui")
 
@@ -183,11 +189,34 @@ def inside(out: Path, path: Path) -> Path:
     return path
 
 
+def folded(body: str) -> str:
+    """Give a closed answer in a text its tags back: `<details>` and `<summary>`, no other HTML."""
+    return FOLD.sub(r"<details><summary>\1</summary>\2</details>", body)
+
+
+def study_links(body: str, entries: list[Entry], lang: str) -> str:
+    """Lead the links to a self-check and to hints to the page that shows them.
+
+    On the site they are parts of the page of their block, not pages of their own.
+    """
+    say = words("site", lang)
+    for name in STUDY_FILES:
+        # The last one: a lesson can have a heading with the same words.
+        found = [entry.anchor for entry in entries if entry.title == say[name]]
+        if found:
+            body = body.replace(f'href="{name}.{lang}.html"', f'href="#{html.escape(found[-1])}"')
+        other = re.compile(
+            rf'href="((?:\.\./)+[^":#]*/){re.escape(name)}\.([a-z-]+)\.html(?:#[^"]*)?"'
+        )
+        body = other.sub(r'href="\1\2.html"', body)
+    return body
+
+
 def render(markdown: str, pages: dict[str, str] | None = None) -> str:
     """Render a block text; links to block texts point to their pages (`pages`: address -> page)."""
     parser = MarkdownIt("commonmark", {"html": False}).enable("table")
     parser.validateLink = is_safe_link
-    body = cast("str", parser.render(markdown))
+    body = folded(simple_parts(parser, markdown))
     # Wide code and tables scroll in their own box: the keyboard must reach it (WCAG 2.1.1).
     body = re.sub(r"<(pre|table)>", r'<\1 tabindex="0">', body)
     body = re.sub(r'href="(?![a-z]+:)([^"#]*)\.md(#[^"]*)?"', r'href="\1.html\2"', body)
@@ -272,7 +301,7 @@ def shared_texts(
     unreachable: set[str] = set()
     for node in closure(courses, all_refs(courses[""])):
         key = node[0]
-        if not key or key in unreachable:
+        if not key or key in unreachable or is_closed(courses, node):
             continue
         repository = fetch(key)
         if repository is None:
@@ -283,6 +312,9 @@ def shared_texts(
                 file=sys.stderr,
             )
             continue
+        # Offline and here, because a text that is out does not come back.
+        if problem := denied(key, repository):
+            raise SystemExit(problem)
         target = inside(out, out / shared_folder(courses, node))
         refused = copy_shared_files(archive_files(repository, node), target)
         if refused:
@@ -429,7 +461,25 @@ def page(site: SiteBuild, sheet: Sheet, body: str, *, start: bool = False) -> st
         body=body,
         progress=progress_box(sheet.lang, sheet.up),
         up=sheet.up,
+        front=front_line(site, sheet.lang),
     )
+
+
+def front_line(site: SiteBuild, lang: str) -> str:
+    """Return the source, licence and report link; only a public course names its repository."""
+    course = site.courses[""]
+    say = words("site", lang)
+    name = repository(site.root, course) if course.get("visibility") == "public" else None
+    links: list[str] = []
+    if name:
+        links.append(anchor(f"https://github.com/{name}", say["repository"]))
+    if licence := course.get("licence"):
+        text = say["licensed"].format(licence=licence)
+        url = LICENCE_URLS.get(licence)
+        links.append(anchor(url, text) if url else html.escape(text))
+    if name:
+        links.append(anchor(f"https://github.com/{name}/issues/new/choose", say["report"]))
+    return f'<p class="front">{" · ".join(links)}</p>\n' if links else ""
 
 
 def study_section(files: dict[str, bytes], lang: str) -> str:
@@ -556,7 +606,7 @@ def placed_quiz(
     return Placed(
         quiz,
         progress_key(course, block),
-        old_keys(course, block),
+        was_keys(site.courses, node),
         block["title"].get(lang, block["id"]),
         f"{folder}/{lang}.html",
     )
@@ -612,7 +662,7 @@ def warm_up(site: SiteBuild, node: Node, lang: str, up: str) -> tuple[str, list[
     placed = Placed(
         quiz,
         progress_key(course, block),
-        old_keys(course, block),
+        was_keys(site.courses, target),
         "",
         block_url(site, target, lang),
     )
@@ -638,7 +688,9 @@ def exercise_box(site: SiteBuild, node: Node, lang: str, files: dict[str, bytes]
         line = text.count("\n", 0, at.start()) + 1 if at else 1
         shown = html.escape(file)
         name, state = html.escape(item.name), say["exercise_open"]
-        start = f'<li data-n="{item.number}" data-file="{shown}" data-line="{line}">'
+        # `value`: a number may belong to a task on the page only, and the list would count over it.
+        place = f'data-file="{shown}" data-line="{line}"'
+        start = f'<li value="{item.number}" data-n="{item.number}" {place}>'
         what = f'<code>{name}</code>: <span class="state">{state}</span>'
         rows.append(f"{start}{what}<br><code>{shown}:{line}</code></li>")
     data = {
@@ -649,19 +701,22 @@ def exercise_box(site: SiteBuild, node: Node, lang: str, files: dict[str, bytes]
         "zed": say["open_zed"],
     }
     told = " ".join(f'data-{key}="{html.escape(value)}"' for key, value in data.items())
-    how = say["exercise_how"].replace("{command}", f"tools/course.py check {block['id']}/1")
+    # The tool speaks the course's language unless it is told another one.
+    flag = "" if lang == course["language"] else f" --lang {lang}"
+    how = say["exercise_how"].replace("{command}", f"tools/course.py check {block['id']}/1{flag}")
     return (
         f"<h2>{say['exercises']}</h2>\n"
         f'<div id="exercises" data-block="{html.escape(progress_key(course, block))}"'
-        f"{was_data(old_keys(course, block))} {told}>\n"
-        f"<p>{html.escape(how)}</p>\n<ol>{''.join(rows)}</ol>\n</div>\n"
+        f"{was_data(was_keys(site.courses, node))} {told}>\n"
+        f"<p>{sentence_html(how)}</p>\n<ol>{''.join(rows)}</ol>\n</div>\n"
         f'<script src="{up}course_results.js" defer></script>\n'
     )
 
 
-def done_box(course: Course, block: Block, lang: str) -> str:
+def done_box(courses: Courses, node: Node, lang: str) -> str:
     """Return the box that marks a block done; the script shows it."""
-    key, was = html.escape(progress_key(course, block)), was_data(old_keys(course, block))
+    block = cast("Block", find_block(courses, node))
+    key, was = html.escape(progress_key(courses[node[0]], block)), was_data(was_keys(courses, node))
     return (
         f'<p id="mark-done" data-block="{key}"{was} hidden><label><input type="checkbox">'
         f" {words('site', lang)['done']}</label></p>\n"
@@ -715,9 +770,12 @@ def write_block_page(
     lesson = few_boxes(marked_notes(framed_code(rest, lang), lang), 1 if warm else 2)
     lesson = pictured(site, node, lang, files, lesson)
     body += outline.add(lesson) + outline.keep(explained)
-    body += outline.add(extra_materials(site, block, lang)) + outline.add(
-        enough_section(site, node, lang, up)
-    )
+    for part in (
+        extra_materials(site, block, lang),
+        enough_section(site, node, lang, up),
+        tasks_section(node[1], files, (lang, course["languages"]), up),
+    ):
+        body += outline.add(part)
     if placed:
         site.quizzes.setdefault(lang, []).append(placed)
         body += outline.keep(quiz_section(placed, lang, RENDER))
@@ -725,7 +783,7 @@ def write_block_page(
     if asked:
         body += scripts(up, asked)
     source = site.courses[node[0]]
-    site.blocks.update([progress_key(source, block), *old_keys(source, block)])
+    site.blocks.update([progress_key(source, block), *was_keys(site.courses, node)])
     body += outline.add(
         exercise_box(site, node, lang, files, up)
         + framed_code(study_section(files, lang), lang, "study")
@@ -736,7 +794,7 @@ def write_block_page(
     if pack is not None:
         body += pack_box(pack, node[1], lang)
         _ = inside(target, target / f"pack.{lang}.md").write_text(pack, encoding="utf-8")
-    body += done_box(source, block, lang) + outline.keep(opens)
+    body += done_box(site.courses, node, lang) + outline.keep(opens)
     body += pagers(site, node, lang, up)
     body += outline.add(deeper_section(site, node, lang, up) + see_section(block, lang))
     body += end
@@ -750,6 +808,7 @@ def write_block_page(
             "course_around.css",
             *(["course_pictures.css"] if PICTURES_FILE in files else []),
             *(["course_steps.css"] if explained else []),
+            *(["course_tasks.css"] if task_files(files) else []),
         ),
     )
     crumbs = (
@@ -759,6 +818,7 @@ def write_block_page(
     )
     listed = contents(outline.entries, lang)
     body = f'<article class="lesson">\n{crumbs}{head}{top}{listed}{body}</article>\n'
+    body = study_links(body, outline.entries, lang)
     _ = inside(target, target / f"{lang}.html").write_text(
         page(site, sheet, body), encoding="utf-8"
     )
@@ -821,7 +881,12 @@ def pagers(site: SiteBuild, node: Node, lang: str, up: str) -> str:
 
 
 def block_url(site: SiteBuild, node: Node, lang: str) -> str:
-    """Return the page of a block from the root of the site, or its source when it has none."""
+    """Return the page of a block from the root of the site, or its source when it has none.
+
+    Empty for a block of a course that is not public yet.
+    """
+    if is_closed(site.courses, node):
+        return ""
     if not node[0]:
         return f"blocks/{node[1]}/{lang}.html"
     address = text_url(*node, lang)
@@ -832,15 +897,14 @@ def block_link(site: SiteBuild, node: Node, lang: str, up: str) -> str:
     """Return a link to a block with its title."""
     title = cast("Block", find_block(site.courses, node))["title"].get(lang, node[1])
     url = block_url(site, node, lang)
-    return anchor(url if url.startswith("https:") else up + url, title)
+    return block_anchor(title, url if not url or url.startswith("https:") else up + url, lang)
 
 
 def link_list(site: SiteBuild, found: list[tuple[Node, str]], lang: str, up: str) -> str:
     """Return a list of blocks, each with a sentence."""
     items: list[str] = []
     for other, text in found:
-        sentence = re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(text))
-        items.append(f"<li>{block_link(site, other, lang, up)}: {sentence}</li>")
+        items.append(f"<li>{block_link(site, other, lang, up)}: {sentence_html(text)}</li>")
     return f"<ul>{''.join(items)}</ul>\n"
 
 
@@ -866,7 +930,7 @@ def again_note(site: SiteBuild, node: Node, lang: str, up: str) -> str:
     if found is None:
         return ""
     link = block_link(site, found[0], lang, up)
-    text = words("site", lang)["again"].format(block=link, adds=html.escape(found[1]))
+    text = words("site", lang)["again"].format(block=link, adds=sentence_html(found[1]))
     return f"<p>{text}</p>\n"
 
 
@@ -987,7 +1051,7 @@ def card(site: SiteBuild, node: Node, lang: str) -> Card:
         block_title(site.courses, node, lang),
         block_url(site, node, lang),
         progress_key(course, block),
-        was_data(old_keys(course, block)),
+        was_data(was_keys(site.courses, node)),
         site.notes.get((node, lang), ""),
         [block_title(site.courses, need, lang) for need in needs if need],
         block.get("minutes", 0),
@@ -1063,7 +1127,7 @@ def copy_kit(out: Path) -> None:
     _ = shutil.copyfile(KIT / "LICENSE", out / "LICENSE")
 
 
-def prepare(root: Path, out: Path) -> None:
+def prepare(root: Path, out: Path, blocks: list[Block]) -> None:
     """Clear the folder of the site and copy the example files, the style and the script."""
     marker = out / ".course-site"
     if out.exists():
@@ -1072,10 +1136,12 @@ def prepare(root: Path, out: Path) -> None:
             message = f"{out} is not empty and not an earlier site build"
             raise SystemExit(message)
         shutil.rmtree(out)
+    hidden = shutil.ignore_patterns("*.md", "__pycache__", "target", ".*")
+    pages = left_out(root, list(blocks))
     _ = shutil.copytree(
         root / "blocks",
         out / "blocks",
-        ignore=shutil.ignore_patterns("*.md", "__pycache__", "target", ".*"),
+        ignore=lambda folder, names: set(hidden(folder, names)) | pages(str(folder), names),
     )
     _ = marker.write_text("built by tools/course.py site\n", encoding="utf-8")
     for asset in ASSETS:
@@ -1105,13 +1171,16 @@ def build(root: Path, out: Path, *, strict: bool = False) -> tuple[SiteBuild, in
     courses = load_all(root)
     course = courses[""]
     problems = catalogue_problems(courses) + repository_problems(root, course) if strict else []
+    # A page runs on the course host: one that the check refuses never gets there.
+    problems += [p for b in course["blocks"] for p in page_problems(root, b, b["id"])]
     if problems:
         raise SystemExit("\n".join(problems))
     # Before the site is written: its own files must not count as changes.
     commit = head_commit(root)
-    prepare(root, out)
+    prepare(root, out, course["blocks"])
     texts = shared_texts(courses, out, strict=strict)
-    wanted = [node for node in closure(courses, all_refs(course)) if node[0]]
+    reached = closure(courses, all_refs(course))
+    wanted = [node for node in reached if node[0] and not is_closed(courses, node)]
     if strict and any((node, lang) not in texts for node in wanted for lang in course["languages"]):
         message = "site: a shared block has no text (see the warnings)"
         raise SystemExit(message)

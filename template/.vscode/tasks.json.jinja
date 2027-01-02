@@ -39,13 +39,13 @@
     {
       "label": "ruff: check",
       "type": "shell",
-      "command": "uv run ruff check --fix .",
+      "command": "uv run --group authors ruff check --fix .",
       "problemMatcher": []
     },
     {
       "label": "ruff: format",
       "type": "shell",
-      "command": "uv run ruff format .",
+      "command": "uv run --group authors ruff format .",
       "problemMatcher": []
     },
     {
@@ -57,7 +57,7 @@
     {
       "label": "basedpyright",
       "type": "shell",
-      "command": "uv run basedpyright",
+      "command": "uv run --group authors basedpyright",
       "problemMatcher": []
     },
     {

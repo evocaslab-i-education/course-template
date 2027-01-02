@@ -1,0 +1,52 @@
+[
+  {
+    "task": {
+      "kind": "choose",
+      "lines": [
+        {"id": "A", "many": true, "answer": ["2", "5"], "also": ["3"], "hint": "h", "why": "w", "wrong": {"1": "special"}},
+        {"id": "B", "answer": "none", "hint": "h", "why": "w"}
+      ]
+    },
+    "cases": [
+      {"answers": {"A": ["5", "2"], "B": "none"}, "states": ["right", "right"]},
+      {"answers": {"а": [2, 3, 5], "в": " NONE "}, "states": ["right", "right"]},
+      {"answers": {"A": ["1", "2", "5"], "B": ["none", "2"]}, "states": ["wrong", "wrong"]},
+      {"answers": {"A": [], "B": ""}, "states": ["empty", "empty"]},
+      {"answers": {"A": ["2"]}, "states": ["wrong", "empty"]}
+    ]
+  },
+  {
+    "task": {
+      "kind": "text",
+      "lines": [{"id": "1", "answer": ["Копія на п'ятницю", "friday  copy"], "hint": "h", "why": "w"}]
+    },
+    "cases": [
+      {"answers": {"1": "  КОПІЯ   на п’ятницю "}, "states": ["right"]},
+      {"answers": {"1": "Кoпiя на п'ятницю"}, "states": ["right"]},
+      {"answers": {"1": "Friday\u00a0Copy"}, "states": ["right"]},
+      {"answers": {"1": "friday"}, "states": ["wrong"]},
+      {"answers": {"1": "   "}, "states": ["empty"]}
+    ]
+  },
+  {
+    "task": {
+      "kind": "examples",
+      "rows": 3,
+      "step": 100,
+      "rule": [{"upto": 1000, "value": 0}, {"upto": 5000, "per": 10}, {"value": 500}],
+      "messages": {"number": "n", "value": "v"},
+      "catch": [
+        {"from": 1000, "to": 1000, "hint": "edge", "why": "w1"},
+        {"from": 5100, "to": 999999999, "hint": "cap", "why": "w2"}
+      ]
+    },
+    "cases": [
+      {"answers": {"rows": [["1000", "0"], ["6 000", "500"], ["", ""]]}, "states": ["right", "right"]},
+      {"answers": {"rows": [["1000", "100"]]}, "states": ["wrong"]},
+      {"answers": {"rows": [["1050", "105"], ["1,000", "0"], ["1000", ""]]}, "states": ["wrong", "wrong", "wrong"]},
+      {"answers": {"rows": [["300", "0"]]}, "states": ["right", "wrong", "wrong"]},
+      {"answers": {"rows": []}, "states": ["empty"]},
+      {"answers": {"rows": [["-100", "0"]]}, "states": ["wrong"]}
+    ]
+  }
+]

@@ -1,0 +1,29 @@
+# An example for a computer science course: the number of bits of each line never changes.
+format: task/1
+kind: text
+title: {uk: "Числа у двійковій системі", en: "Numbers in binary"}
+prompt: {uk: "Переведіть кожне число.", en: "Convert each number."}
+data:
+  a: {from: 9, to: 15}
+  b: {from: 17, to: 31}
+  c: {from: 33, to: 63}
+calc:
+  a2: {op: binary, of: a}
+  b2: {op: binary, of: b}
+  c2: {op: binary, of: c}
+lines:
+  - id: "a"
+    text: {uk: "Запишіть {a} у двійковій системі", en: "Write {a} in binary"}
+    answer: ["{a2}"]
+    hint: {uk: "Складайте степені двійки: ..., 16, 8, 4, 2, 1. Почніть із найбільшого, що вміщається.", en: "Add powers of two: ..., 16, 8, 4, 2, 1. Start with the largest that fits."}
+    why: {uk: "Кожна цифра каже, чи ввійшла в суму своя степінь двійки.", en: "Each digit says whether its power of two is in the sum."}
+  - id: "b"
+    text: {uk: "Запишіть {b} у двійковій системі", en: "Write {b} in binary"}
+    answer: ["{b2}"]
+    hint: {uk: "Складайте степені двійки: ..., 16, 8, 4, 2, 1. Почніть із найбільшого, що вміщається.", en: "Add powers of two: ..., 16, 8, 4, 2, 1. Start with the largest that fits."}
+    why: {uk: "Кожна цифра каже, чи ввійшла в суму своя степінь двійки.", en: "Each digit says whether its power of two is in the sum."}
+  - id: "c"
+    text: {uk: "Запишіть {c} у двійковій системі", en: "Write {c} in binary"}
+    answer: ["{c2}"]
+    hint: {uk: "Складайте степені двійки: ..., 16, 8, 4, 2, 1. Почніть із найбільшого, що вміщається.", en: "Add powers of two: ..., 16, 8, 4, 2, 1. Start with the largest that fits."}
+    why: {uk: "Кожна цифра каже, чи ввійшла в суму своя степінь двійки.", en: "Each digit says whether its power of two is in the sum."}

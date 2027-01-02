@@ -43,9 +43,14 @@ MOST_WIDTH = 385
 # A wide screen has room for larger text.
 LARGER = 1.2
 
-ASKED = re.compile(r"\[([^\[\]]+)\]\(pictures\.yaml#([a-z0-9-]+)\)[ \t\r]*")
-MENTION = "](pictures.yaml"
-SHOWN = re.compile(r'<p><a href="pictures\.yaml#([a-z0-9-]+)">(.*?)</a></p>', re.DOTALL)
+# `readable` points a link at the words for readers on GitHub: the same picture.
+TARGET = r"pictures(?:\.yaml|-[a-z]+\.md)"
+ASKED = re.compile(rf"\[([^\[\]]+)\]\({TARGET}#([a-z0-9-]+)\)[ \t\r]*")
+MENTION = re.compile(rf"\]\({TARGET}")
+# The site has turned a link to a `.md` file into its `.html` by then.
+SHOWN = re.compile(
+    rf"""<p><a href="(?:{TARGET}|pictures-[a-z]+\.html)#([a-z0-9-]+)">(.*?)</a></p>""", re.DOTALL
+)
 HEAD = re.compile(
     r"""<svg\s[^>]*?viewBox="0\s0\s([0-9.]+)\s([0-9.]+)"[^>]*>
     (?:<title[^>]*>.*?</title>)?(?:<desc[^>]*>.*?</desc>)?""",
@@ -223,7 +228,7 @@ def asked(text: str) -> tuple[list[str], list[str]]:
             fence = mark[1]
         elif mark and mark[1].startswith(fence) and not line.strip(" `~"):
             fence = ""
-        if fence or MENTION not in line:
+        if fence or not MENTION.search(line):
             continue
         found = ASKED.fullmatch(line)
         if found and not lines[at - 1].strip() and not lines[at + 1].strip():

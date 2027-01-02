@@ -71,7 +71,8 @@ def commit(root: Path) -> str:
     return git(root, "rev-parse", "HEAD")
 
 
-SHARED_HEAD = "licence: CC-BY-SA-4.0\nauthors: Acme <authors>\n"
+TEXTS_HEAD = "licence: CC-BY-SA-4.0\nauthors: Acme <authors>\n"
+SHARED_HEAD = f"visibility: public\n{TEXTS_HEAD}"
 
 
 @pytest.fixture
@@ -99,7 +100,7 @@ def pinned(remotes: Path) -> str:
 
 
 def consumer(root: Path, sha: str, *, head: str = "", path: str = "git:first-commit, own") -> Path:
-    uses = f"{SHARED_HEAD}uses:\n  git: {{repo: {GIT}, commit: {sha}}}\n"
+    uses = f"{TEXTS_HEAD}uses:\n  git: {{repo: {GIT}, commit: {sha}}}\n"
     paths = f"\n  - {{id: standard, title: {{uk: S, en: S}}, blocks: [{path}]}}"
     write_course(root, manifest("demo", block("own", "git:first-commit"), paths, uses + head))
     return root
@@ -206,14 +207,9 @@ def test_two_versions_of_a_block_in_one_path_fail(tmp_path: Path, remotes: Path,
     assert expected in errors_of(root)
 
 
-def test_a_public_course_needs_public_sources(demo: Path) -> None:
-    change(demo, "language: uk\n", "language: uk\nvisibility: public\n")
-    assert f"uses git: a public course uses {GIT}, which is not marked public" in errors_of(demo)
-
-
 def test_a_source_must_name_its_licence_and_authors(tmp_path: Path, remotes: Path) -> None:
     shared = remotes / f"{GIT}.git"
-    write_course(shared, manifest("git-course", block("first-commit")))
+    write_course(shared, manifest("git-course", block("first-commit"), head="visibility: public\n"))
     root = consumer(tmp_path / "demo", commit(shared))
     with pytest.raises(SystemExit, match="licence"):
         course_sources.write_lock(root)
@@ -822,3 +818,23 @@ def test_blocks_with_the_same_id_in_two_courses_are_different(
     change(root, "uses:\n", f"uses:\n  other: {{repo: acme/other, commit: {commit(other)}}}\n")
     course_sources.write_lock(root)
     assert errors_of(root) == []
+
+
+def test_a_public_link_that_is_not_https_is_dead_and_never_opened(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    urls = ("file:///etc/passwd", "http://example.org/p", "")
+    links = ", ".join(
+        f"{{ref: 'skill:P-{number}', title: {{uk: Про, en: About}}, visibility: public"
+        + (f", url: '{url}'}}" if url else "}")
+        for number, url in enumerate(urls)
+    )
+    write_course(tmp_path / "demo", manifest("demo", block("own", more=f", see: [{links}]")))
+    opened = MagicMock(side_effect=AssertionError("such a link is never opened"))
+    monkeypatch.setattr("urllib.request.urlopen", opened)
+    assert course_sources.dead_links(course_map.load(tmp_path / "demo")) == [
+        "a public link without a url: not https",
+        "file:///etc/passwd: not https",
+        "http://example.org/p: not https",
+    ]
+    opened.assert_not_called()

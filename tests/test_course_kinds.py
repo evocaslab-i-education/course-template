@@ -1,5 +1,6 @@
 """The question types `output`, `line`, `order` and `open`, and the converter of an old self-check."""
 
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -11,6 +12,8 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "template" / "tools"))
 
 import course
 import course_check
+import course_mcp_tools
+import course_quiz
 import course_site
 from test_course_quiz import QUIZ, make, quiz_errors
 
@@ -192,3 +195,62 @@ def test_the_scripts_of_the_types_in_node() -> None:
         check=False,
     )
     assert done.returncode == 0, done.stdout + done.stderr
+
+
+NUMBER = """  - id: how-much
+    type: number
+    prompt: {en: "An iron of 1200 W heats for 15 minutes. How much energy?", uk: "Праска на 1200 Вт гріє 15 хвилин. Скільки енергії?"}
+    answer: 300
+    unit: {en: "Wh", uk: "Вт·год"}
+    why: {en: "A quarter of 1200.", uk: "Чверть від 1200."}
+    traps:
+      - answer: "18000"
+        why: {en: "Minutes are not hours.", uk: "Хвилини — не години."}
+"""
+
+
+@pytest.mark.parametrize("case", json.loads((Path(__file__).parent / "vectors" / "numbers.json").read_text("utf-8")))
+def test_a_typed_number_reads_as_in_the_page(case: dict[str, object]) -> None:
+    assert course_quiz.number_of_text(str(case["typed"]), ["Wh", "Вт·год"]) == case["value"]
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "expected"),
+    [
+        ("    answer: 300\n", "    answer: 300 Wh\n", "how-much: answer: not a number"),
+        ("    answer: 300\n", "", "how-much: answer: not a number"),
+        ('answer: "18000"', 'answer: "300,0"', "trap 1: the same as the answer"),
+        ('answer: "18000"', 'answer: "lots"', "trap 1: answer: not a number"),
+        ("    answer: 300\n", '    answer: 300\n    code: "x"\n', "how-much: a number question has no code"),
+        ('uk: "Вт·год"}', 'ru: "x"}', "how-much: no unit.uk"),
+    ],
+)
+def test_check_refuses_a_broken_number(tmp_path: Path, old: str, new: str, expected: str) -> None:
+    assert old in NUMBER
+    errors = quiz_errors(make(tmp_path, QUIZ + NUMBER.replace(old, new, 1)))
+    assert any(expected in error for error in errors), errors
+
+
+@pytest.mark.parametrize(
+    ("lang", "right", "unit"), [("en", "The right answer:", "Wh"), ("uk", "Правильна відповідь:", "Вт·год")]
+)
+def test_a_number_question_shows_no_code_words(tmp_path: Path, lang: str, right: str, unit: str) -> None:
+    assert quiz_errors(make(tmp_path / "check", QUIZ + NUMBER)) == []
+    page = page_of(tmp_path, f"blocks/one/{lang}.html", QUIZ + NUMBER)
+    item = page.split('<li data-id="how-much"')[1].split("</details>")[0]
+    assert right in item
+    assert f"<code>300</code> {unit}" in item
+    assert 'data-units="Wh|Вт·год"' in item
+    for word in ("<pre", "The code prints", "Код надрукує", 'class="rules"'):
+        assert word not in item
+    assert "course_kinds.js" in page
+
+
+def test_an_assistant_judges_a_number_and_keeps_output_exact() -> None:
+    quiz, problems = course_quiz.parse_quiz((QUIZ + NUMBER + KINDS).encode(), ["en", "uk"])
+    assert problems == []
+    assert quiz is not None
+    by_id = {question.id: question for question in quiz.questions}
+    for typed, verdict in ((" 300,0 Вт·год ", "right"), ("300", "right"), ("300 W", "wrong"), ("30", "wrong")):
+        assert course_mcp_tools.judged(by_id["how-much"], {"text": typed})[0] == verdict, typed
+    assert course_mcp_tools.judged(by_id["what-prints"], {"text": " a <b>\n  c"})[0] == "wrong"

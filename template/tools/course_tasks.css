@@ -1,0 +1,81 @@
+/* Exercises answered on the page (course_tasks.js). One column, so it fits a phone. */
+.task-line {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+  margin: 0 0 1rem;
+  padding: 0.6rem 0 0.6rem 0.75rem;
+  border: 0;
+  border-left: 3px solid var(--ui-border-strong);
+}
+
+.task-line legend {
+  float: left;
+  padding: 0;
+}
+
+.task-line legend + * {
+  clear: left;
+}
+
+.task-line label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.task-line > label:not(:has(input)) {
+  display: block;
+}
+
+.task-row label {
+  flex-wrap: wrap;
+}
+
+.task-line select,
+.task-line input[type="text"] {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 2.75rem;
+  font: inherit;
+}
+
+.task form button {
+  min-height: 2.75rem;
+  font: inherit;
+}
+
+.task-line[data-state="right"] {
+  border-left-style: double;
+  border-left-width: 6px;
+}
+
+.task-line[data-state="wrong"] {
+  border-left-style: dashed;
+  border-left-width: 6px;
+}
+
+.task-message,
+.task-kept {
+  margin: 0;
+}
+
+.task-message:empty {
+  display: none;
+}
+
+.task-line input[type="checkbox"],
+.task-line input[type="radio"] {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+/* Code and tables of a task scroll on a narrow screen instead of widening the page. */
+.task pre,
+.task table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}

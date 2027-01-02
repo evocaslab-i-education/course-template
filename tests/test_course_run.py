@@ -15,6 +15,8 @@ import course
 import course_fixes
 import course_run
 import course_serve
+import course_site
+import course_slips
 import course_tutor
 import pytest
 from test_course_links import block, manifest, write_course
@@ -253,9 +255,226 @@ def test_a_passed_exercise_is_on_the_served_page(
         server.server_close()
     assert f'<meta name="course-results" content="{course_serve.RESULTS}">' in page
     assert 'data-block="demo/one"' in page
-    assert 'data-n="2" data-file="blocks/one/ex_numbers.py" data-line="6"' in page
+    # The list shows the exercise's own number, not its place in the list.
+    assert '<li value="2" data-n="2" data-file="blocks/one/ex_numbers.py" data-line="6">' in page
     assert "../../course_results.js" in page
     assert served["root"] == root.resolve().as_posix()
     assert [(event["q"], event["result"]) for event in served["events"]] == [
         ("demo/one#exercise-1", "right")
     ]
+
+
+UK_HALF = "адресу вже змінили, але збережена відповідь ще чинна, тому запит повертає старе " * 4
+EN_HALF = "the address has changed, but the kept answer is still valid"
+
+
+def fails_with(root: Path, message: str) -> None:
+    test = f"def test_exercise_1_doubles() -> None:\n    assert 1 == 2, {message!r}\n"
+    _ = (root / "blocks/one/test_ex_numbers_exercise.py").write_text(test, "utf-8")
+
+
+@pytest.mark.parametrize("between", [" ", "\n", "\n\n"])
+def test_a_long_message_is_whole_and_in_the_chosen_language(
+    root: Path, capsys: pytest.CaptureFixture[str], between: str
+) -> None:
+    fails_with(root, f"UA: {UK_HALF}{between}EN: {EN_HALF}.")
+    out = run(root, capsys, "check", "one/1")[1]
+    assert f": AssertionError: {EN_HALF}.\n" in out
+    assert "адресу" not in out
+    assert course.main(["--root", str(root), "check", "one/1", "--lang", "uk"]) == 1
+    out = capsys.readouterr().out
+    assert f": AssertionError: {UK_HALF.strip()}\n" in out
+    assert EN_HALF not in out
+
+
+@pytest.mark.parametrize(
+    ("message", "english"),
+    [
+        ("UA: ні. EN: no.", "no."),
+        ("EN: no. UA: ні.", "no."),
+        ("UA : ні\nEN :\nno", "no"),
+        ("UA:ні / EN:no", "no"),
+        ("EN: no | UA: ні", "no"),
+        ("'a' != 'b'. UA: ні. EN: no.", "'a' != 'b'. no."),
+        ("'EN: x' != 'y'. UA: ні. EN: no.", "'EN: x' != 'y'. no."),
+        ("only EN: no", "only EN: no"),
+        ("UA: тільки", "UA: тільки"),
+        ("TOKEN: a, then QUA: b", "TOKEN: a, then QUA: b"),
+        ("two\nplain lines", "two\nplain lines"),
+    ],
+)
+def test_the_marks_of_a_message(message: str, english: str) -> None:
+    assert course_run.in_language(message, "en") == english
+
+
+def test_a_message_beyond_the_limit_is_cut_at_a_word_and_says_so() -> None:
+    cut = course_run.shortened("слово " * 1000)
+    assert len(cut) <= course_run.LONGEST_MESSAGE + 2
+    assert cut.endswith("слово …")
+    assert course_run.shortened("x" * 5000) == "x" * course_run.LONGEST_MESSAGE + " …"
+    assert course_run.shortened("short") == "short"
+
+
+def test_the_message_ends_before_the_reasons_of_the_test() -> None:
+    body = (
+        "_______ test_exercise_1_x _______\n"
+        "blocks/one/test_x.py:3: in test_exercise_1_x\n"
+        "E   ValueError: UA: погано.\n"
+        "E   EN: bad.\n"
+        "E   Why: a price is never below zero\n"
+        "E   Чому: ціна\n"
+    )
+    failed = course_run.outcomes(".py", body,"Why", ("Why", "Чому"))[1]
+    assert failed[1].message == "ValueError: UA: погано.\nEN: bad."
+    assert failed[1].why == "Why: a price is never below zero"
+
+
+def test_a_rust_message_over_several_lines_is_whole() -> None:
+    output = RUST_PANIC.replace(
+        "not yet implemented",
+        "assertion `left == right` failed: UA: ні\nEN: no\n  left: 1\n right: 2",
+    )
+    failure = course_run.outcomes(".rs", output)[1][1]
+    assert failure.message == "assertion `left == right` failed: UA: ні\nEN: no"
+
+
+def test_the_printed_commands_keep_the_chosen_language(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tool = course_run.TOOL
+    assert f"{tool} hint one/1 --lang en\n" in run(root, capsys, "check", "one/1")[1]
+    assert f"{tool} check one/1 --lang en\n" in run(root, capsys, "next")[1]
+    with pytest.raises(SystemExit) as stop:
+        _ = run(root, capsys, "check", "nothing")
+    assert str(stop.value).endswith(f"{tool} next --lang en")
+    _ = (root / "blocks/one/ex_numbers.py").write_text(SOLVED_FIRST, "utf-8")
+    assert f"{tool} next --lang en\n" in run(root, capsys, "check", "one/1")[1]
+    assert course.main(["--root", str(root), "next"]) == 0
+    assert "--lang" not in capsys.readouterr().out
+
+
+def test_a_page_in_another_language_names_its_command_with_it(root: Path, tmp_path: Path) -> None:
+    _ = course_site.build_site(root, tmp_path / "site")
+    pages = tmp_path / "site/blocks/one"
+    assert "tools/course.py check one/1 --lang en" in (pages / "en.html").read_text("utf-8")
+    assert "--lang" not in (pages / "uk.html").read_text("utf-8")
+
+
+@pytest.mark.parametrize(
+    ("body", "nothing"),
+    [
+        ("print(v * 2)", True),
+        ("return", True),
+        ("...", True),
+        ("def inner() -> int:\n        return 1\n    inner()", True),
+        ("return v * 2", False),
+        ("return None", False),
+        ("if v:\n        return 1", False),
+        ("yield v", False),
+        ("raise NotImplementedError", False),
+        ("return (", False),
+    ],
+)
+def test_a_function_without_a_result_is_known(body: str, nothing: bool) -> None:
+    assert course_run.returns_nothing(f"def double(v: int) -> int:\n    {body}\n", "double") is nothing
+
+
+@pytest.mark.parametrize("header", ["def double(v: list[int]) -> None:", "def double(v):"])
+def test_a_function_that_promises_no_result_gets_no_word(header: str) -> None:
+    assert not course_run.returns_nothing(f"{header}\n    v.append(1)\n", "double")
+
+
+def test_the_check_says_that_a_function_returns_nothing(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    file = root / "blocks" / "one" / "ex_numbers.py"
+    _ = file.write_text(SOLVED_FIRST.replace("return v * 2", "print(v * 2)"), "utf-8")
+    status, said = run(root, capsys, "check", "one/1", "--lang", "en")
+    assert status == 1
+    assert "`double` returns nothing (`None`): give the result back with `return`" in said
+    _ = file.write_text(SOLVED_FIRST.replace("return v * 2", "return v * 3"), "utf-8")
+    assert "returns nothing" not in run(root, capsys, "check", "one/1", "--lang", "en")[1]
+
+
+def test_a_message_in_three_languages_shows_the_chosen_one() -> None:
+    message = "x UA: Додайте. EN: Add. RU: Сложите."
+    said = [course_run.in_language(message, lang) for lang in ("uk", "en", "ru")]
+    assert said == ["x Додайте.", "x Add.", "x Сложите."]
+    assert course_run.in_language("UA: Додайте. EN: Add.", "ru") == "UA: Додайте. EN: Add."
+
+
+SLIPS = {
+    "comma": ("return v * 0,05", "0,05"),
+    "unit": ("return 200 Wh", "Wh"),
+    "quotes": ("return “two”", "“"),
+    "times": ("return v x 2", "*"),
+}
+WORDS = {"en": "Python cannot read this line", "uk": "Python не може прочитати цей рядок"}
+
+
+@pytest.mark.parametrize("lang", ["en", "uk"])
+@pytest.mark.parametrize("slip", SLIPS)
+def test_a_file_that_python_cannot_read_names_the_line_and_the_change(
+    root: Path, capsys: pytest.CaptureFixture[str], slip: str, lang: str
+) -> None:
+    line, told = SLIPS[slip]
+    _ = (root / "blocks/one/ex_numbers.py").write_text(STUB.replace("raise NotImplementedError", line, 1), "utf-8")
+    say = course_run.words("run", lang)
+    for ref in ("blocks/one/ex_numbers.py", "one", "one/1", "--saved"):
+        status = course.main(["--root", str(root), "check", ref, "--lang", lang])
+        out = capsys.readouterr().out
+        assert status == 1, ref
+        assert f"blocks/one/ex_numbers.py:3: {WORDS[lang]}: {line}" in out, out
+        advice = say[f"slip_{slip}"].split("{")[0]
+        assert advice in out, out
+        assert told in out
+        assert "no exercise there" not in out
+        assert "немає вправи" not in out
+
+
+@pytest.mark.parametrize("action", ["next", "hint"])
+def test_next_and_hint_name_the_unreadable_line(
+    root: Path, capsys: pytest.CaptureFixture[str], action: str
+) -> None:
+    _ = (root / "blocks/one/ex_numbers.py").write_text(STUB.replace("raise NotImplementedError", "return 2 x v", 1), "utf-8")
+    status, out = run(root, capsys, action)
+    assert status == 1
+    assert "blocks/one/ex_numbers.py:3: Python cannot read this line" in out
+
+
+@pytest.mark.parametrize(
+    ("line", "kind"),
+    [("x = 200Wh", "unit"), ("x = 12,5 Вт·год", "unit"), ("x = 3 × 4", "times"), ("x = 2x3", "times"), ("x = (1", "other")],
+)
+def test_the_slip_of_a_line(line: str, kind: str) -> None:
+    found = course_slips.unreadable(line + "\n")
+    assert found is not None
+    assert kind in [one.kind for one in found.slips], found
+
+
+def test_a_comma_that_python_reads_is_named_after_a_failed_test(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _ = (root / "blocks/one/ex_numbers.py").write_text(STUB.replace("raise NotImplementedError", "return 2,5", 1), "utf-8")
+    status, out = run(root, capsys, "check", "one/1")
+    assert status == 1
+    assert "blocks/one/ex_numbers.py:3: Write a decimal number with a dot: 2.5, not 2,5." in out
+
+
+def test_the_exercises_follow_the_blocks_of_every_path(tmp_path: Path) -> None:
+    paths = "".join(
+        f"\n  - {{id: {name}, title: {{uk: S, en: S}}, blocks: [{first}]}}"
+        for name, first in (("start", "three"), ("more", "two"))
+    )
+    write_course(tmp_path, manifest("demo", block("one") + block("two") + block("three"), paths))
+    for name in ("one", "two", "three"):
+        _ = (tmp_path / "blocks" / name / "ex_numbers.py").write_text(STUB, "utf-8")
+    order = dict.fromkeys(target.block["id"] for target in course_run.Work(tmp_path, "en").targets())
+    assert list(order) == ["three", "two", "one"]
+
+
+def test_the_reason_of_a_checker_without_frames_is_shown() -> None:
+    body = "Failed: wrong sum\nWhy: the last number is missing\n---- Captured stdout call ----\nnoise"
+    output = f"___ test_exercise_1_adds ___\n{body}\n"
+    _, failed = course_run.outcomes(".py", output)
+    assert failed[1].message == "Failed: wrong sum\nWhy: the last number is missing"

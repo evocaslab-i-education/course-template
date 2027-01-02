@@ -1,0 +1,19 @@
+:root{color-scheme:light dark;--paper:light-dark(#f6f7fa,#12131a);--card:light-dark(#fff,#1b1d26);--sunk:light-dark(#e6e9f1,#2a2d3a);--ink:light-dark(#15161d,#edeff7);--muted:light-dark(#565b69,#b0b5c6);--line:light-dark(#7c8190,#8b90a2);--accent:light-dark(#8a4b00,#ffc04d);--tint:light-dark(#fdebcf,#43331a);--ok:light-dark(#1a6b3a,#7fd8a0);--bad:light-dark(#a8201a,#ffaaa2)}
+[data-theme=light]{color-scheme:light}[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}
+.home{display:inline-block;flex-basis:100%;padding:.6rem 0;color:var(--accent)}
+@media print{.home{display:none}}
+body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.5 system-ui,sans-serif;overflow-wrap:break-word}
+footer a{overflow-wrap:anywhere}
+[lang]:not(html){display:none}
+html[lang=en] [lang=en],html[lang=uk] [lang=uk],html[lang=ru] [lang=ru]{display:inline}
+/* Without a script the radios still choose the language. */
+html:has(#uk:checked) [lang=en],html:has(#ru:checked) [lang=en]{display:none}html:has(#uk:checked) [lang=uk],html:has(#ru:checked) [lang=ru]{display:inline}
+code,pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.875em}
+button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:.5rem;min-height:2.75rem;padding:.4rem .8rem;cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.langs{display:flex;gap:.4rem}
+.langs label{display:flex;position:relative}
+.langs input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.langs span{display:flex;align-items:center;justify-content:center;min-width:2.75rem;min-height:2.75rem;padding:0 .6rem;border:1px solid var(--line);border-radius:.5rem;background:var(--card)}
+.langs :checked+span{border:2px solid var(--accent);font-weight:700}.langs :focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}

@@ -13,7 +13,7 @@ import course_map
 import course_roadmap
 import course_site
 import course_sources
-from test_course_links import SHARED_HEAD, block, commit, manifest, write_course
+from test_course_links import SHARED_HEAD, block, commit, git, manifest, write_course
 
 QUIZ = """format: quiz/1
 questions:
@@ -60,6 +60,9 @@ WEB_BLOCKS = block("one") + block("two") + block("shared") + block("serve", "sha
 WEB_BLOCKS += block("tail", "serve")
 
 
+OPEN = "visibility: public\n"
+
+
 def publish(remotes: Path, name: str, blocks: str, head: str = SHARED_HEAD) -> str:
     """Make a course repository in the folder that plays github.com; return its commit."""
     root = remotes / f"acme/{name}.git"
@@ -76,7 +79,7 @@ def remotes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 def roadmap_file(tmp_path: Path, remotes: Path, *, web: str = WEB_BLOCKS, base: str = BASE_BLOCKS) -> Path:
     """Write the roadmap over two published courses, locked; the web course names no licence."""
-    pins = {"BASE": publish(remotes, "base-course", base), "WEB": publish(remotes, "web-course", web, "")}
+    pins = {"BASE": publish(remotes, "base-course", base), "WEB": publish(remotes, "web-course", web, OPEN)}
     text = ROADMAP
     for place, sha in pins.items():
         text = text.replace(place, sha)
@@ -208,7 +211,7 @@ def test_a_loop_is_refused(tmp_path: Path, remotes: Path) -> None:
 def test_the_pages_link_to_blocks_trees_and_quizzes(tmp_path: Path, remotes: Path) -> None:
     root = remotes / "acme/web-course.git"
     base = publish(remotes, "base-course", BASE_BLOCKS)
-    write_course(root, manifest("web-course", WEB_BLOCKS, head="title: {uk: Веб, en: The web}\n"))
+    write_course(root, manifest("web-course", WEB_BLOCKS, head=OPEN + "title: {uk: Веб, en: The web}\n"))
     _ = (root / "blocks" / "serve" / "quiz.yaml").write_text(QUIZ, encoding="utf-8")
     _ = (root / "blocks" / "serve" / "page.html").write_text("<script></script>", encoding="utf-8")
     examples = ("Dockerfile", "Dockerfile.dockerignore", "schema.sql")
@@ -248,12 +251,83 @@ def test_the_pages_link_to_blocks_trees_and_quizzes(tmp_path: Path, remotes: Pat
     assert course.main(["roadmap", "site", str(file), "--out", str(out)]) == 0
 
 
+@pytest.mark.parametrize("head", ["", "visibility: private\n", "visibility: Public\n"])
+def test_a_course_not_declared_public_is_named_and_not_built(
+    tmp_path: Path, remotes: Path, head: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pins = {
+        "BASE": publish(remotes, "base-course", BASE_BLOCKS),
+        "WEB": publish(remotes, "web-course", WEB_BLOCKS, head),
+    }
+    text = ROADMAP
+    for place, sha in pins.items():
+        text = text.replace(place, sha)
+    file = tmp_path / "road.yaml"
+    _ = file.write_text(text, encoding="utf-8")
+    course_roadmap.write_lock(file)
+    out = tmp_path / "out"
+
+    assert course.main(["roadmap", "site", str(file), "--out", str(out)]) == 0
+
+    told = capsys.readouterr()
+    assert told.out == f"roadmap: 1 courses in {out}\n"
+    assert "warning: web-course is not declared public: only named" in told.err
+    assert (out / "courses" / "base-course" / "tree.en.html").is_file()
+    assert not (out / "courses" / "web-course").exists()
+    files = [one for one in out.rglob("*") if one.is_file()]
+    assert not any(b"Body of serve" in one.read_bytes() for one in files)
+    for lang, soon in (("en", "not public yet"), ("uk", "ще не публічний")):
+        page = (out / f"index.{lang}.html").read_text(encoding="utf-8")
+        assert f"<a>serve {lang.upper()}</a> <small>({soon})</small>" in page
+        assert "courses/web-course" not in page
+        assert "acme/web-course" not in page
+
+
+def test_a_lock_that_calls_a_private_course_public_builds_nothing(tmp_path: Path, remotes: Path) -> None:
+    pins = {
+        "BASE": publish(remotes, "base-course", BASE_BLOCKS),
+        "WEB": publish(remotes, "web-course", WEB_BLOCKS, ""),
+    }
+    text = ROADMAP
+    for place, sha in pins.items():
+        text = text.replace(place, sha)
+    file = tmp_path / "road.yaml"
+    _ = file.write_text(text, encoding="utf-8")
+    course_roadmap.write_lock(file)
+    call_public(tmp_path / "road.lock.json", "web-course")
+    with pytest.raises(SystemExit, match="acme/web-course: the lock says public"):
+        _ = course_roadmap.build(file, tmp_path / "out")
+    assert not (tmp_path / "out").exists()
+
+
+def call_public(lock: Path, name: str) -> None:
+    """Edit a lock so that it calls a course public, with a right digest."""
+    held = json.loads(lock.read_text(encoding="utf-8"))
+    for source in held["sources"].values():
+        if source["course"] == name:
+            source["visibility"] = "public"
+    held["digest"] = course_map.lock_digest(held["sources"])
+    _ = lock.write_text(json.dumps(held), encoding="utf-8")
+
+
 def test_a_broken_roadmap_is_not_built(tmp_path: Path, remotes: Path) -> None:
     file = roadmap_file(tmp_path, remotes)
     change(file, "needs: [web:serve]", "needs: [web:ghost]")
     with pytest.raises(SystemExit, match="unknown block web:ghost"):
         _ = course_roadmap.build(file, tmp_path / "out")
     assert not (tmp_path / "out").exists()
+
+
+def test_roadmap_site_refuses_non_empty_foreign_folder(tmp_path: Path, remotes: Path) -> None:
+    file = roadmap_file(tmp_path, remotes)
+    out = tmp_path / "foreign"
+    out.mkdir()
+    keep = out / "keep.txt"
+    _ = keep.write_text("mine\n", encoding="utf-8")
+
+    with pytest.raises(SystemExit, match="not an earlier site build"):
+        _ = course_roadmap.build(file, out)
+    assert keep.read_text(encoding="utf-8") == "mine\n"
 
 
 def test_a_lock_that_differs_from_the_pins_is_found(
@@ -284,7 +358,7 @@ def test_a_hostile_course_is_not_built(
     tmp_path: Path, remotes: Path, old: str, new: str, expected: str
 ) -> None:
     root = remotes / "acme/web-course.git"
-    write_course(root, manifest("web-course", WEB_BLOCKS).replace(old, new))
+    write_course(root, manifest("web-course", WEB_BLOCKS, head=OPEN).replace(old, new))
     base = publish(remotes, "base-course", BASE_BLOCKS)
     file = tmp_path / "road.yaml"
     _ = file.write_text(ROADMAP.replace("BASE", base).replace("WEB", commit(root)), encoding="utf-8")
@@ -301,6 +375,36 @@ def test_the_site_of_a_course_escapes_its_address(tmp_path: Path) -> None:
     _ = course_site.build_site(root, tmp_path / "out")
     for page in (tmp_path / "out").rglob("*.html"):
         assert "<script>alert" not in page.read_text(encoding="utf-8"), page
+
+
+def test_a_pinned_course_with_a_bad_name_is_not_built_though_its_lock_looks_right(
+    tmp_path: Path, remotes: Path
+) -> None:
+    file = roadmap_file(tmp_path, remotes)
+    root = remotes / "acme/web-course.git"
+    good = course_map.load(root)
+    old = git(root, "rev-parse", "HEAD")
+    manifest_file = root / "course.yaml"
+    text = manifest_file.read_text(encoding="utf-8")
+    _ = manifest_file.write_text(
+        text.replace("course: web-course", 'course: "../../escaped"'), encoding="utf-8"
+    )
+    bad = commit(root)
+    change(file, old, bad)
+    # Written by hand: the lock keeps the good name, so only the course at the pin is wrong.
+    lock_path = tmp_path / "road.lock.json"
+    lock = json.loads(lock_path.read_text(encoding="utf-8"))
+    entry = lock["sources"].pop(f"acme/web-course@{old}")
+    assert entry["course"] == good["course"]
+    lock["sources"][f"acme/web-course@{bad}"] = entry
+    lock["digest"] = course_map.lock_digest(lock["sources"])
+    _ = lock_path.write_text(json.dumps(lock), encoding="utf-8")
+    assert course_roadmap.check(file) == []
+
+    with pytest.raises(SystemExit, match="not a lower-case slug"):
+        _ = course_roadmap.build(file, tmp_path / "out")
+    assert not (tmp_path / "out").exists()
+    assert not list(tmp_path.rglob("escaped*"))
 
 
 def using(remotes: Path, name: str, blocks: str, repo: str, pin: str, path: str) -> str:

@@ -1,0 +1,8 @@
+# Wrong answers that a beginner may give; `just mistakes` proves that the test refuses each one. Never a right one.
+format: mistakes/1
+exercises:
+  1:
+    prints instead of returning: |
+      print("Goodbye!")
+    the exclamation mark is missing: |
+      return "Goodbye"

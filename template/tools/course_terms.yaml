@@ -1,13 +1,14 @@
 # The words of texts for learners: what `check` asks to write differently (course_terms.py).
-# term: what is meant. uk, en: what to write. avoid_uk, avoid_en: phrases, matched as whole words in
+# term: what is meant. uk, en, ru: what to write. avoid_uk, avoid_en, avoid_ru: phrases, matched as whole words in
 # any case; a word that ends in `*` also matches its longer forms. why: the reason.
 # A course adds entries, or allows one phrase with a reason, under `terms` in its course.yaml.
 # Add a phrase only when it is wrong nearly everywhere: a warning that is often false is not read.
-- {term: production, uk: "сервер, яким користуються справжні люди (production)", en: "the server that real people use (production)", avoid_uk: ["продакшен*", "промислов* сервіс*", "робоч* сервіс*", "робоч* використанн*"], avoid_en: ["for production"], why: "Jargon; the literal Ukrainian reads as factory equipment."}
-- {term: production service, uk: "сервіс для реальних користувачів", en: "a service for real users", avoid_en: ["production service"], why: "The title must say what the learner gets."}
+- {term: production, uk: "сервер, яким користуються справжні люди (production)", en: "the server that real people use (production)", avoid_uk: ["продакшен*", "промислов* сервіс*", "робоч* сервіс*", "робоч* використанн*", "прод-середовищ*"], avoid_en: ["for production", "prod environment"], why: "Jargon; the literal Ukrainian reads as factory equipment."}
+- {term: production service, uk: "сервіс для реальних користувачів", en: "a service for real users", avoid_en: ["production service", "industrial service*"], why: "The title must say what the learner gets."}
 - {term: source (text), uk: "джерело, тобто текст, за яким перевіряємо", en: "the source, that is, the text we check against", avoid_uk: ["джерело мовчить", "джерело каже"], avoid_en: ["the source is silent"], why: "Explain at first use; a text does not speak or keep silent."}
-- {term: source (error), uk: "ланцюжок причин", en: "the chain of causes", avoid_uk: ["ланцюжок джерел", "ланцюжк* джерел"], avoid_en: ["source chain"], why: "The method is `source()`, the meaning is cause."}
-- {term: source code, uk: "вихідний код", en: "source code", avoid_en: ["its source ("], why: "Bare source already means the text we check against."}
+- {term: source (error), uk: "ланцюжок причин", en: "the chain of causes", avoid_uk: ["ланцюжок джерел", "ланцюжк* джерел", "ланцюжок source", "source chain"], avoid_en: ["source chain"], why: "The method is `source()`, the meaning is cause."}
+- {term: cause of an error, uk: "причина помилки", en: "the cause of the error", avoid_uk: ["джерел* помилки", "помилка-джерело", "помилки-джерела"], avoid_en: ["source error*"], why: "Джерело reads as a document or a place."}
+- {term: source code, uk: "вихідний код", en: "source code", avoid_uk: ["сирці", "сирцях", "сирців", "сирцев* код*", "сорси", "сорсів", "вихідники", "вихідників"], avoid_en: ["its source ("], why: "Bare source already means the text we check against; the Ukrainian words are slang."}
 - {term: round, uk: "коло", en: "round", avoid_uk: ["виток", "витку"], avoid_en: ["turn 1", "turn 2", "turn 3"], why: "One word for a pass of the spiral; turn also means one's turn."}
 - {term: health check, uk: "перевірка працездатності (health check)", en: "health check", avoid_uk: ["перевірк* здоров'я", "перевірк* стану"], why: "A calque; and стан is taken by the status code."}
 - {term: liveness, uk: "перевірка «чи жива» (liveness)", en: "liveness check", avoid_uk: ["живучіст*", "живість"], why: "Живучість means being hard to kill."}
@@ -25,11 +26,25 @@
 - {term: traceback, uk: "трасування (traceback)", en: "traceback", avoid_uk: ["жодного traceback"], why: "The other courses say трасування."}
 - {term: public / private key, uk: "публічний ключ / приватний ключ", en: "public key / private key", avoid_uk: ["відкрит* ключ*", "закрит* ключ*", "відкрит* половин*"], why: "One pair in all courses; it matches the file name .pub."}
 - {term: passphrase, uk: "парольна фраза", en: "passphrase", avoid_uk: ["парол* ключа"], why: "Not the account password."}
-- {term: folder, uk: "тека", en: "folder", avoid_uk: ["папк*", "папці"], why: "One word; the other blocks say тека."}
+- {term: folder, uk: "тека", en: "folder", avoid_uk: ["папк*", "папці", "директорі*"], why: "One word; the other blocks say тека."}
 - {term: fork, uk: "форк (fork)", en: "fork", avoid_uk: ["ваш* fork", "свій fork", "сво* fork"], why: "Declined Ukrainian word in prose, the button name stays Fork."}
 - {term: reviewer, uk: "рецензент (reviewer)", en: "reviewer", avoid_uk: ["рев'юер*"], why: "Two words for one person."}
 - {term: green checks, uk: "автоматичні перевірки пройшли", en: "the automatic checks have passed", avoid_uk: ["зелен* перевір*"], avoid_en: ["green checks"], why: "Slang from the colour of an icon."}
 - {term: compromised, uk: "викрадений", en: "stolen", avoid_uk: ["скомпрометован*"], avoid_en: ["compromised"], why: "Security jargon."}
 - {term: model maker, uk: "розробник моделі", en: "model maker", avoid_uk: ["вендор*"], avoid_en: ["vendor", "vendors"], why: "Business jargon; Ukrainian already says розробник."}
-- {term: feature (of a package), uk: "можливість (feature)", en: "feature", avoid_uk: ["фіча", "фічі", "фічу", "фічею", "фіч"], why: "Slang; the testing block already says можливість."}
+- {term: feature (of a package), uk: "можливість (feature)", en: "feature", avoid_uk: ["фіча", "фічі", "фічу", "фічею", "фіч", "фічам", "фічами", "фічах"], why: "Slang; the testing block already says можливість."}
 - {term: SQL statement, uk: "команда", en: "statement", why: "Two English words for one thing."}
+- {term: deployment, uk: "розгортання (deployment)", en: "deployment", avoid_uk: ["деплой*", "задепло*"], why: "A transliteration; Ukrainian has its own word."}
+- {term: build, uk: "збирання (build)", en: "build", avoid_uk: ["білд*"], why: "A transliteration; Ukrainian has its own word."}
+- {term: debugging, uk: "налагодження (debugging)", en: "debugging", avoid_uk: ["дебаг*", "задебаж*"], why: "A transliteration; Ukrainian has its own word."}
+- {term: log, uk: "журнал (log)", en: "log", avoid_uk: ["лог", "логу", "логом", "логи", "логів", "логам", "логами", "логах", "логування"], why: "Two names for one thing read as two things."}
+- {term: default, uk: "типове значення (default)", en: "default", avoid_uk: ["дефолт*"], why: "A transliteration; Ukrainian has its own word."}
+- {term: merge, uk: "злиття (merge)", en: "merge", avoid_uk: ["мерж", "мержі", "мержити", "мердж*", "змерж*", "змердж*"], why: "A transliteration; Ukrainian has its own word."}
+- {term: pull request, uk: "pull request", en: "pull request", avoid_uk: ["пулреквест*", "пул-реквест*", "пул реквест*"], why: "The name on the screen is in English; a transliteration is neither."}
+- {term: handler, uk: "обробник (handler)", en: "handler", avoid_uk: ["хендлер*", "хендлінг*"], why: "A transliteration; Ukrainian has its own word."}
+- {term: user, uk: "користувач", en: "user", avoid_uk: ["юзер*"], why: "Slang."}
+- {term: update, uk: "оновлення", en: "update", avoid_uk: ["апдейт*"], why: "Slang."}
+- {term: bug, uk: "помилка в коді (bug)", en: "bug", avoid_uk: ["баг", "баги", "багу", "багів", "багом"], why: "Slang."}
+- {term: caller, uk: "код, який викликає", en: "caller", avoid_uk: ["викликач*"], why: "A coined word that no Ukrainian text uses."}
+- {term: wall clock, uk: "системний годинник (wall clock)", en: "wall clock", avoid_uk: ["настінн* годинник*", "годинник* на стіні"], why: "A word-for-word translation; a program reads the clock of the system."}
+- {term: push, uk: "зробити push", en: "push", avoid_uk: ["пушити", "пушить", "пушите", "пушать", "пушимо", "запуш*"], why: "Slang made of the command's name."}

@@ -42,8 +42,8 @@ jobs:
         # Check-only flags become fix flags in the runner's copy of the config. What is left over is the gate's to report.
         run: |
           sed -i -e 's/ruff check --no-fix/ruff check --fix --no-unsafe-fixes/' -e 's/ruff format --check/ruff format/' -e 's/needs render --check/needs render/' -e 's/^\( *\)-\( *\)id: markdownlint$/&\n\1 \2args: [--fix]/' .pre-commit-config.yaml
-          uv run prek run ruff-check ruff-format needs markdownlint trailing-whitespace end-of-file-fixer --all-files || true
-          uv run prek run ruff-check ruff-format needs markdownlint trailing-whitespace end-of-file-fixer --all-files || true
+          uv run --group authors prek run ruff-check ruff-format needs markdownlint trailing-whitespace end-of-file-fixer --all-files || true
+          uv run --group authors prek run ruff-check ruff-format needs markdownlint trailing-whitespace end-of-file-fixer --all-files || true
           git checkout -q -- .pre-commit-config.yaml
       - name: Make the patch
         id: patch
