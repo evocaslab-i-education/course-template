@@ -51,7 +51,7 @@ from pathlib import Path
 from course_agent import AGENT_HELP, check_json
 from course_answers import shown_answers
 from course_architecture import architecture
-from course_check import check
+from course_check import check, quiz_lengths
 from course_feedback import repository
 from course_fixes import fix_problems
 from course_map import LOCK_NAME, load, load_all
@@ -522,6 +522,8 @@ def run_check(args: Arguments) -> int:
         return check_json(args.root)
     errors, warnings = check(args.root)
     warnings += nothing_to_try(args.root)
+    for line in quiz_lengths(args.root, load_all(args.root)[""]).shares:
+        print(line, file=sys.stderr)
     for warning in warnings:
         print(f"warning: {warning}", file=sys.stderr)
     return report(errors, f"course check: {len(errors)} errors, {len(warnings)} warnings")
